@@ -37,4 +37,45 @@ describe('readCommand', () => {
     expect(readCommand(['callers', 'add', 'A', '--label']).kind).toBe('invalid');
     expect(readCommand(['callers', 'revoke']).kind).toBe('invalid');
   });
+
+  it('reads reads list with no filter, and with a caller, a fact, a period and a limit', () => {
+    expect(readCommand(['reads', 'list'])).toEqual({
+      kind: 'list_reads',
+      callerId: null,
+      factId: null,
+      readFrom: null,
+      readUntil: null,
+      limit: 100,
+    });
+    expect(
+      readCommand([
+        'reads',
+        'list',
+        '--caller',
+        'c-1',
+        '--fact',
+        'f-1',
+        '--since',
+        '2026-06-01',
+        '--until',
+        '2026-06-02',
+        '--limit',
+        '5',
+      ]),
+    ).toEqual({
+      kind: 'list_reads',
+      callerId: 'c-1',
+      factId: 'f-1',
+      readFrom: '2026-06-01T00:00:00.000Z',
+      readUntil: '2026-06-02T00:00:00.000Z',
+      limit: 5,
+    });
+  });
+
+  it('refuses reads list with a flag it does not know, a date it cannot read, or a limit below 1', () => {
+    expect(readCommand(['reads', 'list', '--query', 'x']).kind).toBe('invalid');
+    expect(readCommand(['reads', 'list', '--since', 'yesterday']).kind).toBe('invalid');
+    expect(readCommand(['reads', 'list', '--limit', '0']).kind).toBe('invalid');
+    expect(readCommand(['reads', 'list', '--caller']).kind).toBe('invalid');
+  });
 });

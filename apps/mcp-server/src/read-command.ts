@@ -1,4 +1,6 @@
+import { parseDateInput, type Timestamp } from '@kronomind/core';
 import type { CallersCommand } from './run-callers-command.ts';
+import type { ReadsCommand } from './run-reads-command.ts';
 
 /** What the entry point is asked to do, from its arguments. */
 export type Command =
@@ -17,10 +19,11 @@ export type Command =
   | { readonly kind: 'import_fhir'; readonly path: string }
   | { readonly kind: 'demo_healthcare' }
   | CallersCommand
+  | ReadsCommand
   | { readonly kind: 'invalid'; readonly message: string };
 
 const USAGE =
-  'Usage: kronomind maintenance | kronomind hook recall | kronomind purge sources <fact-id> | kronomind purge source <source-id> --reason erasure_requested|secret_stored | kronomind proposals list | kronomind proposals approve|reject <proposal-id> | kronomind import fhir <file> | kronomind demo healthcare | kronomind callers add <name> [--label <label>]... | kronomind callers token|revoke <caller-id> | kronomind callers revoke-token <token-id> | kronomind callers list';
+  'Usage: kronomind maintenance | kronomind hook recall | kronomind purge sources <fact-id> | kronomind purge source <source-id> --reason erasure_requested|secret_stored | kronomind proposals list | kronomind proposals approve|reject <proposal-id> | kronomind import fhir <file> | kronomind demo healthcare | kronomind callers add <name> [--label <label>]... | kronomind callers token|revoke <caller-id> | kronomind callers revoke-token <token-id> | kronomind callers list | kronomind reads list [--caller <caller-id>] [--fact <fact-id>] [--since <date>] [--until <date>] [--limit <n>]';
 
 /**
  * Reads the command from the arguments after the script. No argument serves MCP over stdio;
@@ -31,7 +34,8 @@ const USAGE =
  * decides them, so it is never an MCP tool either. `import fhir` imports FHIR R4 resources from a
  * file under the healthcare domain (FL-092). `demo healthcare` runs the demo on invented records
  * in a database of its own (FL-094). `callers` creates, lists and revokes the callers of the HTTP
- * API and their tokens (FL-106); a person runs it, so it is never an MCP tool.
+ * API and their tokens (FL-106); a person runs it, so it is never an MCP tool. `reads list` lists
+ * the read log of the API (FL-109), which only a person reads.
  */
 export function readCommand(args: readonly string[]): Command {
   if (args.length === 0) return { kind: 'serve' };
@@ -40,6 +44,7 @@ export function readCommand(args: readonly string[]): Command {
   if (command === 'hook' && form === 'recall' && args.length === 2) return { kind: 'recall_hook' };
   if (command === 'proposals') return readProposalsCommand(form, id, args.length);
   if (command === 'callers') return readCallersCommand(args.slice(1));
+  if (command === 'reads') return readReadsCommand(args.slice(1));
   if (command === 'demo') {
     return form === 'healthcare' && args.length === 2
       ? { kind: 'demo_healthcare' }
@@ -92,6 +97,35 @@ function readCallersCommand(args: readonly string[]): Command {
   if (form === 'revoke') return { kind: 'revoke_caller', callerId: value };
   if (form === 'revoke-token') return { kind: 'revoke_caller_token', tokenId: value };
   return { kind: 'invalid', message: USAGE };
+}
+
+/** The reads command (FL-109): `list`, then any of five flags, each with a value. A period is half-open. */
+function readReadsCommand(args: readonly string[]): Command {
+  const [form, ...flags] = args;
+  if (form !== 'list') return { kind: 'invalid', message: USAGE };
+  let callerId: string | null = null;
+  let factId: string | null = null;
+  let readFrom: Timestamp | null = null;
+  let readUntil: Timestamp | null = null;
+  let limit = 100;
+  for (let index = 0; index < flags.length; index += 2) {
+    const flag = flags[index];
+    const value = flags[index + 1];
+    if (value === undefined || value === '') return { kind: 'invalid', message: USAGE };
+    if (flag === '--caller') callerId = value;
+    else if (flag === '--fact') factId = value;
+    else if (flag === '--since' || flag === '--until') {
+      const date = parseDateInput(value);
+      if (!date.ok) return { kind: 'invalid', message: `The date "${value}" is not a date. ${USAGE}` };
+      if (flag === '--since') readFrom = date.value;
+      else readUntil = date.value;
+    } else if (flag === '--limit') {
+      limit = Number(value);
+      if (!Number.isInteger(limit) || limit < 1)
+        return { kind: 'invalid', message: `The limit must be a whole number of at least 1. ${USAGE}` };
+    } else return { kind: 'invalid', message: USAGE };
+  }
+  return { kind: 'list_reads', callerId, factId, readFrom, readUntil, limit };
 }
 
 /** The three forms of the proposals command. */
