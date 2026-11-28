@@ -22,6 +22,7 @@ import { runHealthcareDemo } from './run-healthcare-demo.ts';
 import { runPersonCommand } from './run-person-command.ts';
 import { readStandardInput, runRecallHook } from './run-recall-hook.ts';
 import { serveKronomind } from './serve-kronomind.ts';
+import { waitForOutput } from './wait-for-output.ts';
 
 const log: Logger = (message) => {
   process.stderr.write(`kronomind (fake embedder): ${message}\n`);
@@ -32,6 +33,7 @@ if (command.kind === 'demo_healthcare') {
   const directory = mkdtempSync(join(tmpdir(), 'kronomind-demo-'));
   const exitCode = await runHealthcareDemo({ directory, write: (line) => process.stdout.write(`${line}\n`) });
   rmSync(directory, { recursive: true, force: true });
+  await waitForOutput();
   process.exit(exitCode);
 }
 const configuration = readConfiguration(process.env, {
@@ -40,6 +42,7 @@ const configuration = readConfiguration(process.env, {
 });
 if (!configuration.ok) {
   log(configuration.error.message);
+  await waitForOutput();
   process.exit(1);
 }
 const { databasePath, namespace, domain, anthropicApiKey } = configuration.value;
@@ -53,6 +56,7 @@ const opened = openSqliteMemoryStore({
 });
 if (!opened.ok) {
   log(`${opened.error.code}: ${opened.error.message}`);
+  await waitForOutput();
   process.exit(1);
 }
 
@@ -64,6 +68,7 @@ const store =
 
 if (command.kind === 'maintenance') {
   log('This test entry does not run maintenance.');
+  await waitForOutput();
   process.exit(1);
 }
 if (command.kind === 'recall_hook') {
@@ -72,6 +77,7 @@ if (command.kind === 'recall_hook') {
     { standardInput: await readStandardInput(), write: (text) => process.stdout.write(text) },
   );
   await opened.value.close();
+  await waitForOutput();
   process.exit(exitCode);
 }
 if (command.kind !== 'serve') {
@@ -88,6 +94,7 @@ if (command.kind !== 'serve') {
     },
     command,
   );
+  await waitForOutput();
   process.exit(exitCode);
 }
 

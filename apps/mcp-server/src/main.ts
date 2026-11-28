@@ -27,16 +27,11 @@ import { runHealthcareDemo } from './run-healthcare-demo.ts';
 import { runPersonCommand } from './run-person-command.ts';
 import { readStandardInput, runRecallHook } from './run-recall-hook.ts';
 import { serveKronomind } from './serve-kronomind.ts';
+import { waitForOutput } from './wait-for-output.ts';
 
 const log: Logger = (message) => {
   process.stderr.write(`kronomind: ${message}\n`);
 };
-
-/** Says why the server cannot start, and stops it. */
-function stop(message: string): never {
-  log(message);
-  process.exit(1);
-}
 
 const command = readCommand(process.argv.slice(2));
 // The demo reads no configuration and opens no database but its own, in a directory it removes.
@@ -44,13 +39,18 @@ if (command.kind === 'demo_healthcare') {
   const directory = mkdtempSync(join(tmpdir(), 'kronomind-demo-'));
   const exitCode = await runHealthcareDemo({ directory, write: (line) => process.stdout.write(`${line}\n`) });
   rmSync(directory, { recursive: true, force: true });
+  await waitForOutput();
   process.exit(exitCode);
 }
 const configuration = readConfiguration(process.env, {
   homeDirectory: homedir(),
   workingDirectory: process.cwd(),
 });
-if (!configuration.ok) stop(configuration.error.message);
+if (!configuration.ok) {
+  log(configuration.error.message);
+  await waitForOutput();
+  process.exit(1);
+}
 const {
   databasePath,
   namespace,
@@ -69,7 +69,11 @@ const opened = openSqliteMemoryStore({
   embeddingModel: embedder.model,
   embeddingDimensions: embedder.dimensions,
 });
-if (!opened.ok) stop(`${opened.error.code}: ${opened.error.message}`);
+if (!opened.ok) {
+  log(`${opened.error.code}: ${opened.error.message}`);
+  await waitForOutput();
+  process.exit(1);
+}
 
 // The key goes to the Anthropic client and nowhere else. A call's usage is logged without it.
 const llm = createAnthropicLlmClient({
@@ -102,6 +106,7 @@ if (command.kind === 'maintenance') {
   );
   await opened.value.close();
   process.stdout.write(`${JSON.stringify(report)}\n`);
+  await waitForOutput();
   process.exit(report.jobs.some((job) => job.status === 'failed') ? 1 : 0);
 }
 
@@ -111,6 +116,7 @@ if (command.kind === 'recall_hook') {
     { standardInput: await readStandardInput(), write: (text) => process.stdout.write(text) },
   );
   await opened.value.close();
+  await waitForOutput();
   process.exit(exitCode);
 }
 if (command.kind !== 'serve') {
@@ -127,6 +133,7 @@ if (command.kind !== 'serve') {
     },
     command,
   );
+  await waitForOutput();
   process.exit(exitCode);
 }
 

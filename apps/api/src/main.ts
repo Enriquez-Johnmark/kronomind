@@ -16,9 +16,20 @@ const log = (message: string) => {
   process.stderr.write(`kronomind-api: ${message}\n`);
 };
 
+/**
+ * Says why the API cannot start, and resolves once the message has left standard error: a write
+ * to a pipe can still be on its way when the process exits (Q-87). Written here rather than
+ * shared, since `apps/mcp-server`'s copy is in another app and no package holds process output.
+ */
+function sayWhyItStops(message: string): Promise<void> {
+  return new Promise((resolve) => {
+    process.stderr.write(`kronomind-api: ${message}\n`, () => resolve());
+  });
+}
+
 const configuration = readApiConfiguration(process.env, { homeDirectory: homedir() });
 if (!configuration.ok) {
-  log(configuration.error.message);
+  await sayWhyItStops(configuration.error.message);
   process.exit(1);
 }
 const { databasePath, modelCacheDirectory, domain, host, port } = configuration.value;
@@ -31,7 +42,7 @@ const opened = openSqliteMemoryStore({
   embeddingDimensions: embedder.dimensions,
 });
 if (!opened.ok) {
-  log(`${opened.error.code}: ${opened.error.message}`);
+  await sayWhyItStops(`${opened.error.code}: ${opened.error.message}`);
   process.exit(1);
 }
 

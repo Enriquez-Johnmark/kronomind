@@ -1,18 +1,15 @@
+import { waitForWrites } from './wait-for-writes.ts';
+
 /**
  * Writes a last message to a stream and then ends the process with the given code, once the
- * message has been handed on. On POSIX a write to a pipe is asynchronous, so a write followed
- * at once by `process.exit()` can be lost: Node.js documents this in "A note on process I/O"
- * (nodejs.org/api/process.html, read 2026-11-28). The write's callback runs "once the data has
- * been fully handled" (nodejs.org/api/stream.html). On Linux on 2026-11-28, a write of 1,000,000
- * characters to a pipe followed by `process.exit()` delivered 65,536 of them; through this, all.
+ * message has been handed on, so that a pipe receives all of it (Q-87, `waitForWrites`).
  */
 export async function exitAfterWriting(
   stream: NodeJS.WritableStream,
   message: string,
   code: number,
 ): Promise<never> {
-  await new Promise<void>((resolve) => {
-    stream.write(message, () => resolve());
-  });
+  stream.write(message);
+  await waitForWrites(stream);
   process.exit(code);
 }
