@@ -67,7 +67,7 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 | FL-104 | ADR: access labels on sources, inherited by facts | 4 | FL-101 | Completed |
 | FL-105 | ADR: a log of reads, separate from the audit log | 4 | FL-101 | Completed |
 | FL-106 | Callers in the store | 4 | FL-103 | Completed |
-| FL-107 | The HTTP API with caller identity | 4 | FL-106, FL-102 | Pending |
+| FL-107 | The HTTP API with caller identity | 4 | FL-106, FL-102 | Completed |
 | FL-108 | Per-fact access control in the read path | 4 | FL-104, FL-107 | Pending |
 | FL-109 | Read-access auditing | 4 | FL-105, FL-107 | Pending |
 | FL-110 | Two invented clinicians through the API | 4 | FL-108, FL-109 | Pending |
@@ -333,7 +333,7 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-106, FL-102 |
 | Requirements | REQ-32, REQ-34 |
@@ -364,13 +364,25 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 - [`architecture.md`](../../../.claude/rules/architecture.md).
 
 **Acceptance criteria.**
-- [ ] A test calls each route with and without a valid token.
-- [ ] A test shows a caller refused a namespace it is not allowed.
-- [ ] `pnpm check` passes.
+- [x] A test calls each route with and without a valid token.
+- [x] A test shows a caller refused a namespace it is not allowed.
+- [x] `pnpm check` passes.
 
 **Validation.** API tests and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-28 in a cloud session on Linux x64 with Node.js 22, test-first with the `tdd` skill, after the owner settled six questions in a `grilling` round: the embedder and the tools' JSON shapes move to packages; the routes are recall, recording a structured fact, a fact's history and the proposals; the namespace sits in the path; the API listens on `127.0.0.1` by default; callers are still made with the command; and the test seams below.
+
+- **The packages** (`6722d68`, `0ed9e28`): `packages/embedder` holds `createLocalEmbedder`, moved from `apps/mcp-server`, and `packages/transport-json` the JSON of a fact's input and output, a recall and a fact's history, which the MCP tools now share with the API. Lint rules forbid importing either from `graph-rag`, `maintenance` and `storage`.
+- **The app** (`869c547`): `apps/api`, with Hono 4.13.23 and `@hono/node-server` 2.1.11 pinned in the catalog. `create-api.ts` checks the bearer token on every route under `/n/<namespace>/`, then each route translates its input, calls one use case and translates the `Result`; `start-api-server.ts` sets the header and request timeouts, the keep-alive timeout and the header count; `main.ts` is the composition root. The clean install packs only the MCP server among the apps (`c890f29`), since `apps/api` is not for use yet.
+- **The seams, as agreed:** (1) the routes through `app.request`, without a port, on `createTestDeps`; (2) the configuration as a pure function; (3) one test on a real port that the server starts with its limits and closes. Each slice was seen red before it was made green. A test calling all four routes with no token and with an unknown one was added after the first pass (`82cb798`). By hand: with the token check left off the recall and proposals routes, three tests failed; with a missing header answered as an invalid token, the challenge test failed. Both were restored.
+- **Run end to end** on a temporary database: a caller made with `callers add`, the API started with `KRONOMIND_DOMAIN=healthcare`; no token gave 401 with the challenge, the token gave 200 and `{"proposals":[]}`, the same token on another namespace gave 401, and SIGTERM closed the server and the store.
+- **Differs from the item and ADR 0030 as written:** a token for another namespace gets 401 `invalid_token`, not 403, because a caller belongs to one namespace (ADR 0011) and is looked up by digest within the namespace of the path, so a token of another namespace matches no caller there. There is no `timingSafeEqual` step: the store finds the caller by indexed equality on the digest and never returns the digest, so there are no two digests to compare; the token is 256 random bits, and the compared value is its SHA-256. Refused requests are not yet recorded: the read log is FL-109. The recall route records fact usage as the `recall` tool does, and a fact recorded over HTTP has the trigger `agent`.
+- **The documentation:** the app's guide, with the warning that it is not for use until FL-108 and FL-109 and never for patient data; `SYSTEM-BOUNDARIES.md` (`b4130ad`); the note in EPIC-10 that the embedder moved.
+- **CI:** run 255, on `b4130ad`, which holds every code change above, passed all six jobs: the check on Node 22 and 26 on Linux and macOS arm64, and the clean install on both. Run 256, on `82cb798`, which adds only the test file, passed the four checks and the clean install on macOS; its clean install on Linux failed when npm timed out connecting to the network (`ETIMEDOUT`, `ENETUNREACH`), before any of the project's own steps.
+- **Not run:** Node.js 24 and 26 locally.
+- **`pnpm check`:** 154 test files and 1,545 tests passed.
 
 ### FL-108: Per-fact access control in the read path
 
