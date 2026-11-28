@@ -22,21 +22,21 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 
 | Epic | Name | Phases | Work items | Status |
 |---|---|---|---|---|
-| [EPIC-01](epics/EPIC-01.md) | Workspace and tooling | 0-1, 3 | 4 | Pending |
-| [EPIC-02](epics/EPIC-02.md) | Core model and fact operations | 0-1 | 9 | Pending |
-| [EPIC-03](epics/EPIC-03.md) | SQLite storage | 0-1 | 10 | Pending |
-| [EPIC-04](epics/EPIC-04.md) | Remember | 0-1 | 10 | Pending |
-| [EPIC-05](epics/EPIC-05.md) | Recall | 1 | 6 | Pending |
-| [EPIC-06](epics/EPIC-06.md) | MCP server | 1, 3 | 11 | Pending |
-| [EPIC-07](epics/EPIC-07.md) | Evaluation | 0-2 | 10 | Pending |
-| [EPIC-08](epics/EPIC-08.md) | Self-correction | 2 | 13 | Pending |
-| [EPIC-09](epics/EPIC-09.md) | Self-healing | 3 | 14 | Pending |
+| [EPIC-01](epics/EPIC-01.md) | Workspace and tooling | 0-1, 3 | 4 | Completed |
+| [EPIC-02](epics/EPIC-02.md) | Core model and fact operations | 0-1 | 9 | Completed |
+| [EPIC-03](epics/EPIC-03.md) | SQLite storage | 0-1 | 10 | Completed |
+| [EPIC-04](epics/EPIC-04.md) | Remember | 0-1 | 10 | Completed |
+| [EPIC-05](epics/EPIC-05.md) | Recall | 1 | 6 | Completed |
+| [EPIC-06](epics/EPIC-06.md) | MCP server | 1, 3 | 11 | Completed |
+| [EPIC-07](epics/EPIC-07.md) | Evaluation | 0-2 | 10 | Completed |
+| [EPIC-08](epics/EPIC-08.md) | Self-correction | 2 | 13 | Completed |
+| [EPIC-09](epics/EPIC-09.md) | Self-healing | 3 | 14 | Completed |
 | [EPIC-10](epics/EPIC-10.md) | Generic core, Postgres and HTTP API | 4 | Written when the phase is near | Pending |
 | [EPIC-11](epics/EPIC-11.md) | Document management | 5 | Written when the phase is near | Pending |
 | [EPIC-12](epics/EPIC-12.md) | Domain adapters | 6 | Written when the phase is near | Pending |
-| [EPIC-13](epics/EPIC-13.md) | Healthcare proof on invented data | 6 | 8 | Pending |
-| [EPIC-14](epics/EPIC-14.md) | Clinical facts on invented data | 6 | 5 | Pending |
-| [EPIC-15](epics/EPIC-15.md) | Callers, access control and read auditing | 4 | 10 | Pending |
+| [EPIC-13](epics/EPIC-13.md) | Healthcare proof on invented data | 6 | 8 | Completed |
+| [EPIC-14](epics/EPIC-14.md) | Clinical facts on invented data | 6 | 5 | Completed |
+| [EPIC-15](epics/EPIC-15.md) | Callers, access control and read auditing | 4 | 10 | Completed |
 
 ## Work items
 
