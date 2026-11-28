@@ -66,7 +66,7 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 | FL-103 | ADR: how a caller is identified, and the HTTP layer | 4 | FL-102, FL-101 | Completed |
 | FL-104 | ADR: access labels on sources, inherited by facts | 4 | FL-101 | Completed |
 | FL-105 | ADR: a log of reads, separate from the audit log | 4 | FL-101 | Completed |
-| FL-106 | Callers in the store | 4 | FL-103 | Pending |
+| FL-106 | Callers in the store | 4 | FL-103 | Completed |
 | FL-107 | The HTTP API with caller identity | 4 | FL-106, FL-102 | Pending |
 | FL-108 | Per-fact access control in the read path | 4 | FL-104, FL-107 | Pending |
 | FL-109 | Read-access auditing | 4 | FL-105, FL-107 | Pending |
@@ -282,7 +282,7 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-103 |
 | Requirements | REQ-32, REQ-34 |
@@ -311,13 +311,23 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 - [`data.md`](../../../.claude/rules/data.md).
 
 **Acceptance criteria.**
-- [ ] A contract test creates a caller, finds it by its token, revokes it, and no longer finds it, in both stores.
-- [ ] A test shows no token text is stored.
-- [ ] `pnpm check` passes.
+- [x] A contract test creates a caller, finds it by its token, revokes it, and no longer finds it, in both stores.
+- [x] A test shows no token text is stored.
+- [x] `pnpm check` passes.
 
 **Validation.** The storage contract suite and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-28 in a cloud session on Linux x64 with Node.js 22, test-first with the `tdd` skill, after the owner settled the design in a `grilling` round: methods on `MemoryStore`; one namespace per caller (ADR 0011); access labels fixed at creation; callers and tokens in two tables; a `kmt_` prefix the secret check knows; the digest in `core`; the command's five forms; and the four test seams below.
+
+- **The store** (`4f9fdfb`): `Caller` and `CallerToken` with their schemas, `digestToken`, and six methods, `createCaller`, `addCallerToken`, `revokeCaller`, `revokeCallerToken`, `findCallerByTokenDigest` and `listCallers`, written outside `commit` like fact usage, in the in-memory store and in SQLite through migration `0013_add_caller.sql`. `already_invalidated` now also means a caller or token already revoked. The schema inventory classifies the twelve new columns as not content.
+- **The secret check** (`52878ae`): the kind `kronomind_caller_token`, `kmt_` and 43 base64url characters.
+- **The command** (`a2fa9c2`): `callers add|token|revoke|revoke-token|list`. A token is `kmt_` and `randomBytes(32)` in base64url, printed once; only its digest is stored.
+- **The seams, as agreed:** (1) contract cases I1 to I7 in both stores, raising the registered count to 107; (2) `digestToken` against a SHA-256 worked out with Python's `hashlib`; (3) five command tests on an in-memory store, one of which shows an issued token refused by the secret check; (4) `caller-migration.test.ts`. Each slice was seen red before it was made green. By hand: with the token's revocation left out of the SQLite lookup, I2 failed; with any one column clause left out of a revocation trigger, the migration test failed, after a first version of that test was found not to catch it and was strengthened; with the digest format check left out, the format test failed. All were restored.
+- **Differs from the item as written:** `digestToken` uses the Web Crypto global through `hashContent`, not `node:crypto`: `core` imports no Node module, which the owner was told after the grilling round. A caller's name is not erasable by purge, as an entity name is not (Q-84); `SCHEMA.md` says so.
+- **The documentation:** `INTERFACES.md`, `SCHEMA.md`, `SYSTEM-BOUNDARIES.md`, the app's guide, and the glossary terms caller, access label, visible fact and read record.
+- **`pnpm check`:** 151 test files and 1,535 tests passed.
 
 ### FL-107: The HTTP API with caller identity
 
