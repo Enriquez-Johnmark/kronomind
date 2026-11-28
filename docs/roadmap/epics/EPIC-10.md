@@ -19,7 +19,7 @@ Factloom stops assuming one domain, one database and one transport. The software
 - **A Postgres adapter.** A second implementation of `MemoryStore`, with pgvector for the vector lane and Postgres full-text search for the keyword lane, following the translation table under "What differs in Postgres" in [`SCHEMA.md`](../../architecture/SCHEMA.md). Its migrations have the same numbers and names as the SQLite ones.
 - **The storage contract suite in a shared place.** `describeMemoryStoreContract` moves out of `@factloom/storage` when the second adapter exists, and runs against the in-memory store, the SQLite adapter and the Postgres adapter ([`TESTING.md`](../../architecture/TESTING.md)).
 - **An HTTP API application.** `apps/api`, a second composition root. Each route translates its input, calls one use case, and translates the `Result`.
-- **Shared LLM and embedder implementations.** The Anthropic `LlmClient` and the local `Embedder` live in `apps/mcp-server` in phases 1 to 3. They move to a package when the second app needs them, and not before.
+- **Shared LLM and embedder implementations.** The Anthropic `LlmClient` and the local `Embedder` live in `apps/mcp-server` in phases 1 to 3. They move to a package when the second app needs them, and not before. The embedder moved to `packages/embedder` in FL-107, when `apps/api` needed it; `apps/api` calls no LLM, so the LLM client stays in `apps/mcp-server`.
 
 ## Out of scope
 

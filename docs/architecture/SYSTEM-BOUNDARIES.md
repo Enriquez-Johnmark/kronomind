@@ -10,8 +10,11 @@ Which package may import which, how that is enforced, and what each package's pu
 | `@kronomind/graph-rag` | `@kronomind/core`, `zod` | `@kronomind/storage`, `@kronomind/maintenance`, `@kronomind/adapters`. Any database, LLM, embedding or MCP library |
 | `@kronomind/storage` | `@kronomind/core`, `better-sqlite3`, `sqlite-vec` | `@kronomind/graph-rag`, `@kronomind/maintenance`, `@kronomind/adapters`. Any LLM, embedding or MCP library |
 | `@kronomind/maintenance` | `@kronomind/core`, `zod` | `@kronomind/storage`, `@kronomind/graph-rag`, `@kronomind/adapters`. Any database, LLM, embedding or MCP library |
-| `@kronomind/adapters` | `@kronomind/core`, `@kronomind/graph-rag`, `zod` | `@kronomind/storage`, `@kronomind/maintenance`. Any database, LLM, embedding or MCP library. No other package imports it but `apps/mcp-server` ([ADR 0026](adr/0026-healthcare-proof-before-phase-4.md)) |
-| `apps/mcp-server` | Every `@kronomind` package, the MCP SDK, the Anthropic SDK, the embedding library, `zod` | Nothing is forbidden, but it holds no rules about facts |
+| `@kronomind/adapters` | `@kronomind/core`, `@kronomind/graph-rag`, `zod` | `@kronomind/storage`, `@kronomind/maintenance`. Any database, LLM, embedding or MCP library. No other package imports it but the two apps ([ADR 0026](adr/0026-healthcare-proof-before-phase-4.md)) |
+| `@kronomind/embedder` | `@kronomind/core`, the embedding library | Every other `@kronomind` package. Any database, LLM, MCP or HTTP library |
+| `@kronomind/transport-json` | `@kronomind/core`, `@kronomind/graph-rag`, `zod` | `@kronomind/storage`, `@kronomind/maintenance`, `@kronomind/adapters`, `@kronomind/embedder`. Any database, LLM, embedding, MCP or HTTP library |
+| `apps/mcp-server` | Every `@kronomind` package, the MCP SDK, the Anthropic SDK, `zod` | Nothing is forbidden, but it holds no rules about facts |
+| `apps/api` | Every `@kronomind` package but `maintenance`, Hono and its Node.js server, `zod` | Nothing is forbidden, but it holds no rules about facts |
 
 ```
 apps/mcp-server ──► graph-rag ─────► core ◄── storage
@@ -21,6 +24,8 @@ apps/mcp-server ──► graph-rag ─────► core ◄── storage
 ```
 
 `adapters` holds the domain adapters, one module per domain, from the healthcare proof on ([ADR 0026](adr/0026-healthcare-proof-before-phase-4.md)). It sits beside `maintenance` in the drawing: the app imports it, and it imports `core`.
+
+`embedder` holds the local `Embedder`, and `transport-json` the JSON shapes that both apps read and answer with: a fact's input and output, a recall, a fact's history. Each moved out of `apps/mcp-server` when `apps/api` became their second user (FL-107). The graph-rag, maintenance and storage packages may not import either.
 
 `maintenance` is product 2. It changes memory only through the fact operations in `core`, so it cannot import the storage adapter at all.
 
@@ -98,9 +103,26 @@ The SQL, the migration runner and the row mappers are internal. So is the storag
 
 Its prompt and the schema of the model's answer are internal. It builds no `ChangeSet`, calls no `MemoryStore.commit` and contains no SQL: every change it makes is a call to a fact operation in `core`.
 
+### `@kronomind/embedder`
+
+| Group | Exports |
+|---|---|
+| Embedder | `createLocalEmbedder`, with `LocalEmbedderOptions`: the local embedding model behind `Embedder` from `core` (FL-026, moved in FL-107) |
+
+### `@kronomind/transport-json`
+
+| Group | Exports |
+|---|---|
+| Input | `buildFactInputShape`, `readFactInput` and `FactInput`, a fact's input checked against the domain; `readOptionalDate` |
+| Output | `FactOutputSchema`, `toFactOutput` and `FactOutput`; `RecordedFactOutputSchema`, `toRecordedFactOutput`; `RecallOutputSchema`, `toRecallOutput`; `FactHistoryOutputSchema`, `toFactHistoryOutput` |
+
 ### `apps/mcp-server`
 
 An application, not a library. It exports nothing. Its entry point is `src/main.ts`, which reads configuration, builds the store, the LLM client and the embedder, and passes them to the use cases behind each tool.
+
+### `apps/api`
+
+An application, like `apps/mcp-server`. It exports nothing. Its entry point is `src/main.ts`, which reads configuration, builds the store and the embedder, and serves the routes of `src/create-api.ts`, each of which finds the caller by token, then calls one use case ([ADR 0030](adr/0030-a-caller-proves-who-they-are-with-a-hashed-bearer-token.md), FL-107).
 
 ## What crosses each boundary
 
@@ -108,6 +130,8 @@ An application, not a library. It exports nothing. Its entry point is `src/main.
 |---|---|---|
 | Agent | `mcp-server` | Tool input as JSON, checked by a Zod schema |
 | `mcp-server` | `graph-rag` | Plain immutable data and the dependencies the use case needs |
+| Caller | `api` | A request over HTTP with a bearer token; a body as JSON, checked by a Zod schema |
+| `api` | `graph-rag` | Plain immutable data and the dependencies the use case needs |
 | `graph-rag` | `core` | Calls to fact operations and to the three interfaces |
 | `maintenance` | `core` | Calls to fact operations and to the three interfaces |
 | `core` | `storage` | `ChangeSet` values and queries, through `MemoryStore` |
