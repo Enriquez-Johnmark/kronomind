@@ -66,7 +66,7 @@ None. Whether MCP over HTTP follows the API was left out of this epic by the own
 | FL-105 | ADR: a log of reads, separate from the audit log | 4 | FL-101 | Completed |
 | FL-106 | Callers in the store | 4 | FL-103 | Completed |
 | FL-107 | The HTTP API with caller identity | 4 | FL-106, FL-102 | Completed |
-| FL-108 | Per-fact access control in the read path | 4 | FL-104, FL-107 | Pending |
+| FL-108 | Per-fact access control in the read path | 4 | FL-104, FL-107 | Completed |
 | FL-109 | Read-access auditing | 4 | FL-105, FL-107 | Pending |
 | FL-110 | Two invented clinicians through the API | 4 | FL-108, FL-109 | Pending |
 
@@ -386,7 +386,7 @@ None. Whether MCP over HTTP follows the API was left out of this epic by the own
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-104, FL-107 |
 | Requirements | REQ-34 |
@@ -415,13 +415,30 @@ None. Whether MCP over HTTP follows the API was left out of this epic by the own
 - [`data.md`](../../../.claude/rules/data.md).
 
 **Acceptance criteria.**
-- [ ] Contract tests show the rule for each lane, for history and for a count, in both stores.
-- [ ] An API test shows two callers seeing different facts of one namespace.
-- [ ] `pnpm check` passes.
+- [x] Contract tests show the rule for each lane, for history and for a count, in both stores.
+- [x] An API test shows two callers seeing different facts of one namespace.
+- [x] `pnpm check` passes.
 
 **Validation.** The storage contract suite, API tests and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-28 in a cloud session on Linux x64 with Node.js 22, test-first with the `tdd` skill, after the owner settled six questions in a `grilling` round: a required `access` field on the five reads that return facts, `null` for a read with no caller; the labels in `OperationDeps`; only the visible sources of a visible fact, and only explanations from them; hidden facts left out of history with link identifiers kept; a caller's own label on what it records, and writes unfiltered; and the test seams below. The owner then accepted the author's recommendations in advance; the one decision taken that way is that a proposal is listed for a caller only when its own source can be read too. All are in [ADR 0034](../../architecture/adr/0034-what-a-caller-sees-of-a-fact-it-may-read.md).
+
+- **The label** (`e194095`): `AccessLabel`, `Source.accessLabel` and `NewSource.accessLabel`, and migration `0014_add_source_access_label.sql`, whose trigger now names the column, so a purge keeps it. The schema inventory classifies it as not content.
+- **The filter in both stores** (`44fcb02`): `ReadAccess`, `canReadSource` and `canReadFact` in core; `access` on `getFact`, `listFacts`, `searchFactsByVector`, `searchFactsByKeyword` and `listPendingProposals`; in SQLite one `ACCESS_PREDICATE` beside the time predicate, in the same query, so a lane's limit counts only visible facts. Every existing call passes `null`.
+- **Only readable sources** (`39131d9`): both stores drop from a visible fact the sources the reader may not read.
+- **The use cases** (`6b73613`): `OperationDeps.access`; `recall`, `getFactHistory`, including its explanations, and the read-back of `recordStructuredFacts` pass it. The MCP server over stdio, the recall hook, maintenance, the commands and the evals pass `null`. `readLiveFact` and `findConflictCandidates` read every fact, with the reason beside them.
+- **The API** (`b23990b`): each request reads with its caller's labels; `POST facts` takes an optional `source.access_label`, which must be one of the caller's labels, else 400.
+- **The seams, as agreed:** (1) contract cases B1 to B7 in both stores, raising the registered count from 107 to 114: the label read back; a fact from a labelled source left out of the vector lane, the keyword lane, `listFacts` with `time: 'all'` (the read of history and of the graph lane) and `getFact`; visible through any one allowed source; everything with no caller; the filter before the limit; proposals; and only readable sources; (2) `source-access-label-migration.test.ts`; (3) a recall test across all three lanes and two history tests, on the in-memory store; (4) three API tests with two invented callers, `ward:a` and `ward:b`: recall and history, a label not the caller's own, and the proposals; (5) the benchmark below. A query plan test shows the source links searched by their primary key, with no scan. Each slice was seen red before it was made green. By hand: the SQLite predicate made always true, and `canReadFact` made always true, each failed B2, B5 and B6; the source filter left out failed B7; the label left out of the trigger failed the migration test; history explaining from any source, and recall ignoring the caller, each failed its test; the API passing no access, and accepting any label, each failed its test. All were restored.
+- **A count:** no use case or store method returns a count of facts, so none can leak one; the criterion holds with nothing to filter.
+- **The benchmark of REQ-35**, `pnpm bench` on this machine (Linux x64, 4 cores, Node.js 22.23.5, SQLite 3.54.1), before at `9310a0c` and after at `b23990b`, every budget met both times. Recall p95 for no caller: 39.3 and 41.5 ms at 10,000 facts, 253.7 and 239.8 ms at 100,000. A new reported row (`4f8b758`), recall for a caller with a label, all sources open: 44.1 ms at 10,000 and 322.8 ms at 100,000, against the 500 ms budget of recall.
+- **Differs from the item as written:** the FHIR import's labels from `meta.security` moved to FL-110, as the owner decided. The parity test of `interfaces-parity.test.ts` did not fail when the store's queries gained `access`: its check of equal types misses a difference in a method's parameter, and only the reference types were updated. That is left for the review at the end of the epic.
+- **Consequences, as ADR 0034 says:** a caller can see the identifier of a hidden fact in a link, or in the store's conflict message if two writers race; never its text.
+- **The documentation:** ADR 0034, `INTERFACES.md`, `SCHEMA.md`, `SYSTEM-BOUNDARIES.md`, and the API's guide (`c15229c`).
+- **CI:** run 263, on `c15229c`, passed every job.
+- **Not run:** Node.js 24 and 26 locally.
+- **`pnpm check`:** 156 test files and 1,569 tests passed.
 
 ### FL-109: Read-access auditing
 
