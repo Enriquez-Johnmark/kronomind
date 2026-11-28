@@ -63,9 +63,9 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 |---|---|---|---|---|
 | FL-101 | ADR: the safeguards come before Postgres | 4 | None | Completed |
 | FL-102 | HTTP layer and caller identity read in primary sources | 4 | None | Completed |
-| FL-103 | ADR: how a caller is identified, and the HTTP layer | 4 | FL-102, FL-101 | Under Review |
-| FL-104 | ADR: access labels on sources, inherited by facts | 4 | FL-101 | Under Review |
-| FL-105 | ADR: a log of reads, separate from the audit log | 4 | FL-101 | Under Review |
+| FL-103 | ADR: how a caller is identified, and the HTTP layer | 4 | FL-102, FL-101 | Completed |
+| FL-104 | ADR: access labels on sources, inherited by facts | 4 | FL-101 | Completed |
+| FL-105 | ADR: a log of reads, separate from the audit log | 4 | FL-101 | Completed |
 | FL-106 | Callers in the store | 4 | FL-103 | Pending |
 | FL-107 | The HTTP API with caller identity | 4 | FL-106, FL-102 | Pending |
 | FL-108 | Per-fact access control in the read path | 4 | FL-104, FL-107 | Pending |
@@ -159,7 +159,7 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 
 | | |
 |---|---|
-| Status | Under Review |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-102, FL-101 |
 | Requirements | REQ-32, REQ-34 |
@@ -187,20 +187,20 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 - [`architecture.md`](../../../.claude/rules/architecture.md).
 
 **Acceptance criteria.**
-- [ ] ADR 0030 is accepted by the owner.
+- [x] ADR 0030 is accepted by the owner.
 - [x] `pnpm check` passes.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commit and the owner's acceptance.
 
-**Recorded evidence.** Prepared on 2026-11-28. ADR 0030 is written with status proposed and listed in `DECISIONS.md`. Waiting for the owner's acceptance, the one open criterion. `pnpm check` passed.
+**Recorded evidence.** Prepared on 2026-11-28. ADR 0030 is written with status proposed and listed in `DECISIONS.md`. The owner accepted it in the session on 2026-11-28 (`0124673`). `pnpm check` passed.
 
 ### FL-104: ADR: access labels on sources, inherited by facts
 
 | | |
 |---|---|
-| Status | Under Review |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-101 |
 | Requirements | REQ-34 |
@@ -228,20 +228,20 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 - [`data.md`](../../../.claude/rules/data.md).
 
 **Acceptance criteria.**
-- [ ] ADR 0031 is accepted by the owner.
+- [x] ADR 0031 is accepted by the owner.
 - [x] `pnpm check` passes.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commit and the owner's acceptance.
 
-**Recorded evidence.** Prepared on 2026-11-28. ADR 0031 is written with status proposed and listed in `DECISIONS.md`. Waiting for the owner's acceptance, the one open criterion. `pnpm check` passed.
+**Recorded evidence.** Prepared on 2026-11-28. ADR 0031 is written with status proposed and listed in `DECISIONS.md`. The owner accepted it in the session on 2026-11-28 (`0124673`). `pnpm check` passed.
 
 ### FL-105: ADR: a log of reads, separate from the audit log
 
 | | |
 |---|---|
-| Status | Under Review |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-101 |
 | Requirements | REQ-34 |
@@ -269,14 +269,14 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 - [`data.md`](../../../.claude/rules/data.md).
 
 **Acceptance criteria.**
-- [ ] ADR 0032 is accepted by the owner.
+- [x] ADR 0032 is accepted by the owner.
 - [x] `pnpm check` passes.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commit and the owner's acceptance.
 
-**Recorded evidence.** Prepared on 2026-11-28. ADR 0032 is written with status proposed and listed in `DECISIONS.md`. Waiting for the owner's acceptance, the one open criterion. `pnpm check` passed.
+**Recorded evidence.** Prepared on 2026-11-28. ADR 0032 is written with status proposed and listed in `DECISIONS.md`. The owner accepted it in the session on 2026-11-28 (`0124673`). `pnpm check` passed.
 
 ### FL-106: Callers in the store
 
