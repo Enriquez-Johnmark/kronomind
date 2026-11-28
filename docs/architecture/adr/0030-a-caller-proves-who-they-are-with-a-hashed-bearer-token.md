@@ -1,6 +1,6 @@
 # A caller proves who they are with a bearer token stored only as a hash; Hono serves HTTP
 
-Status: proposed.
+Status: accepted, by the owner on 2026-11-28.
 
 A **caller** is a person or a program that uses Kronomind's HTTP API. Each has an identifier, a name for people, the namespaces it may use, and one or more tokens. A token is 32 random bytes from `crypto.randomBytes`, given to the caller once, base64url-encoded. Kronomind stores only its SHA-256 digest, made with `crypto.createHash('sha256')`. A request carries the token in `Authorization: Bearer <token>` (RFC 6750 §2.1); the API hashes it, finds the caller by digest, and confirms with `crypto.timingSafeEqual` on the two 32-byte digests. A revoked caller or token is kept on record with when it was revoked, and is never found again.
 

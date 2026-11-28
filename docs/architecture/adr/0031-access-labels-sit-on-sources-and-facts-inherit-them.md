@@ -1,6 +1,6 @@
 # Access labels sit on sources, facts inherit them, and the read path filters by them
 
-Status: proposed.
+Status: accepted, by the owner on 2026-11-28.
 
 An **access label** is a short text on a source, such as `ward:cardiology`, in a new nullable column `source.access_label`. A source with no label is open to every caller of its namespace. A caller holds a set of labels. A fact is visible to a caller when **at least one of its sources** is open or carries one of the caller's labels; a caller without access to any of a fact's sources does not see the fact at all.
 

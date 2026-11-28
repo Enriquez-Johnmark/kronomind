@@ -1,6 +1,6 @@
 # Every read by a caller is recorded in a read log, separate from the audit log
 
-Status: proposed.
+Status: accepted, by the owner on 2026-11-28.
 
 A read by a caller writes one **read record** to a new table, `read_record`, separate from the audit log: an identifier, the namespace, the caller, when, the kind of read (`recall`, `get_fact`, `fact_history`, `list_proposals`, or a refused request), the outcome (`ok` or the error code), and the identifiers of the facts returned. It holds no query text and no fact text. Rows are never updated or deleted, enforced by triggers like the other tables.
 
