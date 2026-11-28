@@ -91,14 +91,18 @@ export async function runRecallHook(
     return 1;
   }
   if (prompt.trim() === '') return 0;
-  const recalled = await recall(deps, {
-    namespace: deps.namespace,
-    question: prompt.slice(0, QUESTION_LENGTH_LIMIT),
-    validAt: null,
-    knownAt: null,
-    // Twice the limit, so that facts left out as out of date leave room for the next matches.
-    limit: RECALL_HOOK_LIMIT * 2,
-  });
+  // The hook runs for the one user who started it, not for a caller: no access filter (FL-108).
+  const recalled = await recall(
+    { ...deps, access: null },
+    {
+      namespace: deps.namespace,
+      question: prompt.slice(0, QUESTION_LENGTH_LIMIT),
+      validAt: null,
+      knownAt: null,
+      // Twice the limit, so that facts left out as out of date leave room for the next matches.
+      limit: RECALL_HOOK_LIMIT * 2,
+    },
+  );
   if (!recalled.ok) {
     deps.log(`The recall hook failed: ${recalled.error.code}: ${recalled.error.message}`);
     return 1;

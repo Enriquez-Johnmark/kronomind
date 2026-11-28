@@ -330,6 +330,9 @@ type RefCallerToken = {
   readonly revokedAt: Timestamp | null;
 };
 
+/** Phase 4 (FL-108, ADR 0031). A caller's access labels, or null for a read with no caller. */
+type RefReadAccess = readonly string[] | null;
+
 interface RefMemoryStore {
   commit(changeSet: RefChangeSet): Promise<Result<RefCommitReceipt>>;
   findEntities(query: {
@@ -340,6 +343,7 @@ interface RefMemoryStore {
   getFact(query: {
     readonly namespace: RefNamespace;
     readonly factId: RefFactId;
+    readonly access: RefReadAccess;
   }): Promise<Result<RefFactWithSources | null>>;
   listFacts(query: {
     readonly namespace: RefNamespace;
@@ -350,6 +354,7 @@ interface RefMemoryStore {
     readonly time: RefTimeFilter | 'live' | 'all';
     readonly limit: number;
     readonly excludeArchived?: boolean;
+    readonly access: RefReadAccess;
   }): Promise<Result<readonly RefFactWithSources[]>>;
   searchFactsByVector(query: {
     readonly namespace: RefNamespace;
@@ -357,6 +362,7 @@ interface RefMemoryStore {
     readonly time: RefTimeFilter;
     readonly limit: number;
     readonly excludeArchived?: boolean;
+    readonly access: RefReadAccess;
   }): Promise<Result<readonly RefFactWithSources[]>>;
   searchFactsByKeyword(query: {
     readonly namespace: RefNamespace;
@@ -364,6 +370,7 @@ interface RefMemoryStore {
     readonly time: RefTimeFilter;
     readonly limit: number;
     readonly excludeArchived?: boolean;
+    readonly access: RefReadAccess;
   }): Promise<Result<readonly RefFactWithSources[]>>;
   getSource(query: {
     readonly namespace: RefNamespace;
@@ -464,6 +471,7 @@ interface RefMemoryStore {
   }): Promise<Result<readonly RefFactWithSources[]>>;
   listPendingProposals(query: {
     readonly namespace: RefNamespace;
+    readonly access: RefReadAccess;
   }): Promise<
     Result<readonly { readonly proposal: RefProposedChange; readonly storedFact: RefFactWithSources }[]>
   >;
@@ -476,6 +484,7 @@ type RefOperationDeps = {
   readonly domain: RefDomain;
   readonly now: () => Timestamp;
   readonly newId: () => string;
+  readonly access: RefReadAccess;
 };
 
 // --- The check: every line must be `true`, or this file does not compile ---

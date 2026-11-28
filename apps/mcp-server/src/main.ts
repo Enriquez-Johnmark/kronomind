@@ -122,6 +122,8 @@ if (command.kind === 'recall_hook') {
 if (command.kind !== 'serve') {
   const exitCode = await runPersonCommand(
     {
+      // A command a person runs is not a caller of the API: no access filter (FL-108).
+      access: null,
       store: opened.value,
       embedder,
       domain,
@@ -151,6 +153,7 @@ serveKronomind(
     now: () => toTimestamp(new Date()),
     newId: () => randomUUID(),
     log,
+    access: null,
   }),
   KRONOMIND_TOOLS,
 );

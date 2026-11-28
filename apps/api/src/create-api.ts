@@ -22,7 +22,8 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 /** What the API needs: the use cases' dependencies, and a log for what a person should read. */
-export type ApiDeps = OperationDeps & { readonly log: (message: string) => void };
+/** What the API is built with. The access labels are the caller's, so each request adds its own. */
+export type ApiDeps = Omit<OperationDeps, 'access'> & { readonly log: (message: string) => void };
 
 type ApiEnv = { Variables: { caller: Caller; namespace: Namespace } };
 
@@ -147,14 +148,17 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
         code: 'invalid_input',
         message: 'limit must be a whole number from 1 to 100.',
       });
-    const recalled = await recall(deps, {
-      namespace: c.get('namespace'),
-      question: c.req.query('question') ?? '',
-      validAt: validAt.value,
-      knownAt: knownAt.value,
-      limit: limit.data,
-      includeArchived: c.req.query('include_archived') === 'true',
-    });
+    const recalled = await recall(
+      { ...deps, access: null },
+      {
+        namespace: c.get('namespace'),
+        question: c.req.query('question') ?? '',
+        validAt: validAt.value,
+        knownAt: knownAt.value,
+        limit: limit.data,
+        includeArchived: c.req.query('include_archived') === 'true',
+      },
+    );
     if (!recalled.ok) return answerError(c, recalled.error);
     recordUsage(
       deps,
@@ -169,12 +173,15 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
     if (!body.success) return answerError(c, { code: 'invalid_input', message: z.prettifyError(body.error) });
     const fact = readFactInput(body.data.fact);
     if (!fact.ok) return answerError(c, fact.error);
-    const recorded = await recordStructuredFacts(deps, {
-      namespace: c.get('namespace'),
-      facts: [fact.value],
-      source: body.data.source,
-      trigger: 'agent',
-    });
+    const recorded = await recordStructuredFacts(
+      { ...deps, access: null },
+      {
+        namespace: c.get('namespace'),
+        facts: [fact.value],
+        source: body.data.source,
+        trigger: 'agent',
+      },
+    );
     if (!recorded.ok) return answerError(c, recorded.error);
     const [first] = recorded.value.facts;
     if (first === undefined)
@@ -183,10 +190,13 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
   });
 
   app.get('/n/:namespace/facts/:factId/history', async (c) => {
-    const history = await getFactHistory(deps, {
-      namespace: c.get('namespace'),
-      factId: c.req.param('factId'),
-    });
+    const history = await getFactHistory(
+      { ...deps, access: null },
+      {
+        namespace: c.get('namespace'),
+        factId: c.req.param('factId'),
+      },
+    );
     if (!history.ok) return answerError(c, history.error);
     return c.json(toFactHistoryOutput(history.value.entries), 200);
   });

@@ -47,6 +47,7 @@ export async function connectInProcess(options: {
       now: deps.now,
       newId: options.newId,
       log: () => {},
+      access: null,
     },
     options.tools,
   );

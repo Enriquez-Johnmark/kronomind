@@ -17,6 +17,7 @@ function createFakeDeps(): ServerDeps {
     now: deps.now,
     newId: deps.newId,
     log: () => {},
+    access: null,
   };
 }
 

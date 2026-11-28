@@ -1,5 +1,6 @@
 import {
   type AuditEntry,
+  canReadSource,
   err,
   type FactId,
   type FactWithSources,
@@ -7,6 +8,7 @@ import {
   type Namespace,
   type OperationDeps,
   ok,
+  type ReadAccess,
   type Result,
   type SourceId,
 } from '@kronomind/core';
@@ -22,7 +24,11 @@ export type GetFactHistoryInput = { readonly namespace: Namespace; readonly fact
 /** The upper bound of each `listFacts` read. A history is read whole, without paging. */
 const HISTORY_READ_LIMIT = 1000;
 
-type HistoryReadDeps = { readonly store: MemoryStore; readonly namespace: Namespace };
+type HistoryReadDeps = {
+  readonly store: MemoryStore;
+  readonly namespace: Namespace;
+  readonly access: ReadAccess;
+};
 
 /**
  * Follows supersession links in both directions from a fact, and returns every fact reached.
@@ -43,7 +49,7 @@ async function collectLinkedFacts(
       const successor = await deps.store.getFact({
         namespace: deps.namespace,
         factId: successorId,
-        access: null,
+        access: deps.access,
       });
       if (!successor.ok) return successor;
       if (successor.value !== null) waiting.push(successor.value);
@@ -57,7 +63,7 @@ async function collectLinkedFacts(
       supersededByFactId: next.fact.id,
       time: 'all',
       limit: HISTORY_READ_LIMIT,
-      access: null,
+      access: deps.access,
     });
     if (!superseded.ok) return superseded;
     waiting.push(...superseded.value);
@@ -78,7 +84,7 @@ async function listValueTimeline(
     supersededByFactId: null,
     time: 'all',
     limit: HISTORY_READ_LIMIT,
-    access: null,
+    access: deps.access,
   });
 }
 
@@ -110,7 +116,9 @@ async function explainAuditEntries(
     if (!explanations.has(entry.sourceId)) {
       const source = await deps.store.getSource({ namespace: deps.namespace, sourceId: entry.sourceId });
       if (!source.ok) return source;
-      explanations.set(entry.sourceId, source.value?.content ?? null);
+      // A caller gets no explanation from a source it may not read (FL-108).
+      const isReadable = source.value !== null && canReadSource(source.value, deps.access);
+      explanations.set(entry.sourceId, isReadable ? (source.value?.content ?? null) : null);
     }
     explained.push({ ...entry, explanation: explanations.get(entry.sourceId) ?? null });
   }
@@ -136,11 +144,15 @@ function compareHistoryEntries(a: FactWithSources, b: FactWithSources): number {
  * explanation of the change. Ordered by valid time, then by recorded time. Writes nothing.
  */
 export async function getFactHistory(
-  deps: Pick<OperationDeps, 'store' | 'domain'>,
+  deps: Pick<OperationDeps, 'store' | 'domain' | 'access'>,
   input: GetFactHistoryInput,
 ): Promise<Result<{ readonly entries: readonly FactHistoryEntry[] }>> {
-  const reads: HistoryReadDeps = { store: deps.store, namespace: input.namespace };
-  const start = await deps.store.getFact({ namespace: input.namespace, factId: input.factId, access: null });
+  const reads: HistoryReadDeps = { store: deps.store, namespace: input.namespace, access: deps.access };
+  const start = await deps.store.getFact({
+    namespace: input.namespace,
+    factId: input.factId,
+    access: deps.access,
+  });
   if (!start.ok) return start;
   const startFact = start.value;
   if (startFact === null) return err('not_found', `No fact ${input.factId} in this namespace.`);

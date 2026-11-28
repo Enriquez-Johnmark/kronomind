@@ -399,6 +399,62 @@ describe('getFactHistory', () => {
     ]);
   });
 
+  it("leaves out of a caller's history the facts and explanations it may not read, and keeps the link's identifier", async () => {
+    const memory = createMemory();
+    const wrong = await recordOne(
+      memory.on('2026-01-10'),
+      'The shop API depends on jest.',
+      draft({ predicate: 'depends_on', value: 'jest', validFrom: null, createsShop: true }),
+    );
+    const corrected = await invalidateFact(memory.on('2026-02-01'), {
+      namespace: NAMESPACE,
+      trigger: 'agent',
+      reasonCode: 'reported_wrong',
+      factId: wrong,
+      source: { ...note('A billing team note: it uses vitest.', '2026-02-01'), accessLabel: 'team:billing' },
+      replacement: draft({ predicate: 'depends_on', value: 'vitest', validFrom: null }),
+    });
+    if (!corrected.ok) throw new Error(corrected.error.message);
+    const later = memory.on('2026-04-01');
+
+    const withoutAccess = await historyOf({ ...later, access: [] }, wrong);
+    const withAccess = await historyOf({ ...later, access: ['team:billing'] }, wrong);
+
+    expect(factIdsOf(withoutAccess)).toEqual([wrong]);
+    expect(entryOf(withoutAccess, wrong).fact.supersededByFactId).toBe(corrected.value.replacementFactId);
+    expect(entryOf(withoutAccess, wrong).auditEntries.map((entry) => entry.explanation)).toEqual([
+      'The shop API depends on jest.',
+      null,
+    ]);
+    expect(factIdsOf(withAccess).sort()).toEqual([wrong, corrected.value.replacementFactId].sort());
+    expect(entryOf(withAccess, wrong).auditEntries.map((entry) => entry.explanation)).toEqual([
+      'The shop API depends on jest.',
+      'A billing team note: it uses vitest.',
+    ]);
+  });
+
+  it('returns not_found to a caller for a fact it may not read', async () => {
+    const memory = createMemory();
+    const recorded = await recordFacts(memory.on('2026-01-10'), {
+      namespace: NAMESPACE,
+      trigger: 'agent',
+      reasonCode: 'stated',
+      source: { ...note('A billing team note.', '2026-01-10'), accessLabel: 'team:billing' },
+      drafts: [draft({ predicate: 'depends_on', value: 'stripe', validFrom: null, createsShop: true })],
+      restatedFactIds: [],
+    });
+    if (!recorded.ok) throw new Error(recorded.error.message);
+    const [factId] = recorded.value.factIds;
+    if (factId === undefined) throw new Error('No fact was recorded.');
+
+    const history = await getFactHistory(
+      { ...memory.on('2026-04-01'), access: [] },
+      { namespace: NAMESPACE, factId },
+    );
+
+    expect(history.ok ? null : history.error.code).toBe('not_found');
+  });
+
   it('returns the explanation of a retraction although its source is linked to no fact', async () => {
     const memory = createMemory();
     const retracted = await recordRetraction(memory);

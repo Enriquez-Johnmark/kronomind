@@ -541,7 +541,7 @@ describe('recall', () => {
 
     // As-of date: now (2026-04-01). Known-at date: now.
     const ranked = await searchFactsByGraph(
-      { store: memory.store },
+      { store: memory.store, access: null },
       { namespace: NAMESPACE, time: { validAt: at(NOW), knownAt: at(NOW) }, found: [found.value] },
     );
 
@@ -637,7 +637,7 @@ describe('recall', () => {
 
     // As-of date: now (2026-04-01). Known-at date: 2026-01-20, when the purged fact was still believed.
     const ranked = await searchFactsByGraph(
-      { store: memory.store },
+      { store: memory.store, access: null },
       { namespace: NAMESPACE, time: { validAt: at(NOW), knownAt: at('2026-01-20') }, found: [found.value] },
     );
 
@@ -688,6 +688,58 @@ describe('recall', () => {
     expect(recalled.ok).toBe(true);
     if (!recalled.ok) return;
     expect(recalled.value.facts).toHaveLength(55);
+  });
+
+  it('gives a caller no fact taken only from a source it may not read, from any lane', async () => {
+    const memory = createMemory();
+    const january = memory.on('2026-01-10');
+    const redis = await recordOne(
+      january,
+      draft({
+        subject: SHOP,
+        predicate: 'depends_on',
+        object: REDIS,
+        statement: 'The shop API depends on redis.',
+        validFrom: null,
+        newEntities: [SHOP, REDIS],
+      }),
+    );
+    const restricted = await recordFacts(january, {
+      namespace: NAMESPACE,
+      trigger: 'agent',
+      reasonCode: 'stated',
+      source: { ...note('The shop API depends on stripe.', january.now()), accessLabel: 'team:billing' },
+      drafts: [
+        draft({
+          subject: SHOP,
+          predicate: 'depends_on',
+          object: 'stripe',
+          statement: 'The shop API depends on stripe.',
+          validFrom: null,
+        }),
+      ],
+      restatedFactIds: [],
+    });
+    if (!restricted.ok) throw new Error(restricted.error.message);
+    const recallFor = async (access: readonly string[] | null) => {
+      // As-of date: now (2026-04-01). Known-at date: now. The question names the shop API, so the graph lane runs too.
+      const recalled = await recall(
+        { ...memory.on(NOW), access },
+        {
+          namespace: NAMESPACE,
+          question: 'What does the shop API depend on?',
+          validAt: null,
+          knownAt: null,
+          limit: 10,
+        },
+      );
+      if (!recalled.ok) throw new Error(recalled.error.message);
+      return recalled.value.facts.map((found) => found.fact.id).sort();
+    };
+
+    expect(await recallFor([])).toEqual([redis]);
+    expect(await recallFor(['team:billing'])).toEqual([redis, ...restricted.value.factIds].sort());
+    expect(await recallFor(null)).toEqual([redis, ...restricted.value.factIds].sort());
   });
 
   it('does not return a fact from another namespace', async () => {

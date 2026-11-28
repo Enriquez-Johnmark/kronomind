@@ -23,7 +23,7 @@ type Outcome = {
 
 /** Reads each recorded or restated fact after the commit, in the order given, each once. */
 export async function readRememberedFacts(
-  deps: Pick<OperationDeps, 'store'>,
+  deps: Pick<OperationDeps, 'store' | 'access'>,
   input: {
     readonly namespace: Namespace;
     readonly outcomes: readonly Outcome[];
@@ -32,7 +32,7 @@ export async function readRememberedFacts(
   const remembered: RememberedFact[] = [];
   for (const { factId, outcome, supersedes } of input.outcomes) {
     if (remembered.some((fact) => fact.fact.id === factId)) continue;
-    const read = await deps.store.getFact({ namespace: input.namespace, factId, access: null });
+    const read = await deps.store.getFact({ namespace: input.namespace, factId, access: deps.access });
     if (!read.ok) return read;
     if (read.value === null)
       return err('storage_failed', `The fact ${factId} was not found after the commit.`);

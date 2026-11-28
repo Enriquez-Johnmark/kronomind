@@ -80,7 +80,7 @@ function timeEmbedder(inner: Embedder, timeClock: Clock) {
 async function measureRecall(store: MemoryStore, embedder: Embedder, timeClock: Clock): Promise<number[]> {
   const ask = async (question: string) => {
     const result = await recall(
-      { store, embedder, now },
+      { store, embedder, now, access: null },
       { namespace: NAMESPACE, question, validAt: null, knownAt: null, limit: 10 },
     );
     if (!result.ok) throw new Error(`recall failed: ${result.error.code}: ${result.error.message}`);
@@ -105,7 +105,9 @@ async function measureRecordFact(
   timeClock: Clock,
 ): Promise<number[]> {
   const timed = timeEmbedder(embedder, timeClock);
+  // The benchmark of FL-066 measures the MCP server's path, which has no caller.
   const deps = {
+    access: null,
     store,
     embedder: timed.embedder,
     domain: softwareDevelopmentDomain,
@@ -183,6 +185,7 @@ async function measureRemember(
     sendMessage: createAnthropicMessageSender(),
   });
   const deps = {
+    access: null,
     store,
     embedder,
     llm,
