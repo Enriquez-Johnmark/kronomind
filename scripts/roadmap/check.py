@@ -154,8 +154,16 @@ problems = [f"{it['id']} status is {it['status']!r}" for it in items if it["stat
 for path in EPICS:
     m = re.search(r"^\| Status \| (.*) \|$", path.read_text(), re.M)
     if not m or m.group(1).strip() not in ("Pending", "Completed", "Under Review"):
-        problems.append(f"{path.stem} status is not Pending")
-report("(g) every status is Pending, Completed or Under Review", problems)
+        problems.append(f"{path.stem} status is not Pending, Completed or Under Review")
+    else:
+        # docs/roadmap/README.md, "Status": an epic is Completed when all its work items are, Pending otherwise.
+        own = [it for it in items if it["epic"] == path.stem]
+        unfinished = [it["id"] for it in own if it["status"] != "Completed"]
+        should_be = "Completed" if own and not unfinished else "Pending"
+        if m.group(1).strip() != should_be:
+            reason = f"unfinished work items: {', '.join(unfinished)}" if unfinished else ("every work item is Completed" if own else "no work items yet")
+            problems.append(f"{path.stem} is {m.group(1).strip()} but should be {should_be}: {reason}")
+report("(g) every status is Pending, Completed or Under Review, and an epic's follows its work items", problems)
 
 # (h)
 problems = []

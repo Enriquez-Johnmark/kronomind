@@ -6,7 +6,9 @@ items=json.load(open(os.path.join(tempfile.gettempdir(),'kronomind-roadmap-items
 epics={}
 for p in sorted(glob.glob(R+'epics/EPIC-*.md')):
     t=open(p).read(); m=re.match(r'# (EPIC-\d\d): (.*)',t); ph=re.search(r'\| Phases? \| (.*?) \|',t)
-    epics[m.group(1)]={'title':m.group(2).strip(),'phases':ph.group(1).strip(),'file':'epics/'+p.split('/')[-1],'text':t}
+    # The epic's own status, as its file's table gives it; check.py holds it to its work items.
+    st=re.search(r'^\| Status \| (.*?) \|$',t,re.M)
+    epics[m.group(1)]={'title':m.group(2).strip(),'phases':ph.group(1).strip(),'status':st.group(1).strip(),'file':'epics/'+p.split('/')[-1],'text':t}
 def slug(h): return re.sub(r'[^a-z0-9 -]','',h.lower()).replace(' ','-')
 def link(i): return f"[{i['id']}]({epics[i['epic']]['file']}#{slug(i['id']+' '+i['title'])})"
 def deps(i): return ', '.join(i['depends_on']) or 'None'
@@ -39,7 +41,7 @@ w("\n## Epics\n")
 w("| Epic | Name | Phases | Work items | Status |\n|---|---|---|---|---|")
 for e,v in epics.items():
     n=sum(1 for i in items if i['epic']==e)
-    w(f"| [{e}]({v['file']}) | {v['title']} | {v['phases']} | {n if n else 'Written when the phase is near'} | Pending |")
+    w(f"| [{e}]({v['file']}) | {v['title']} | {v['phases']} | {n if n else 'Written when the phase is near'} | {v['status']} |")
 w("\n## Work items\n")
 # A later phase is listed once it has work items, such as the healthcare proof brought forward into phase 6.
 for k,n in [(k,v[0]) for k,v in PH.items()]+[(k,v[0]) for k,v in LATER.items() if any(i['phase']==k for i in items)]:
