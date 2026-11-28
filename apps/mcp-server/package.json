@@ -17,10 +17,11 @@
     "@anthropic-ai/sdk": "catalog:",
     "@kronomind/adapters": "workspace:*",
     "@kronomind/core": "workspace:*",
+    "@kronomind/embedder": "workspace:*",
     "@kronomind/graph-rag": "workspace:*",
     "@kronomind/maintenance": "workspace:*",
     "@kronomind/storage": "workspace:*",
-    "@huggingface/transformers": "catalog:",
+    "@kronomind/transport-json": "workspace:*",
     "@modelcontextprotocol/server": "catalog:",
     "zod": "catalog:"
   },

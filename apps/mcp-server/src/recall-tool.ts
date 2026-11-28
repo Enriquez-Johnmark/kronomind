@@ -1,10 +1,9 @@
 import { recall } from '@kronomind/graph-rag';
 import { z } from 'zod';
 import type { RegisterTool, ServerDeps } from './create-kronomind-server.ts';
-import { readOptionalDate } from './read-optional-date.ts';
-import { FactOutputSchema, toFactOutput } from './to-fact-output.ts';
 import { toToolError } from './to-tool-error.ts';
 import { toToolSuccess } from './to-tool-success.ts';
+import { FactOutputSchema, readOptionalDate, toFactOutput } from '@kronomind/transport-json';
 
 const DATE_FORMS =
   'A full UTC timestamp such as 2026-03-15T09:30:00.000Z, or a calendar date such as 2026-03-15.';

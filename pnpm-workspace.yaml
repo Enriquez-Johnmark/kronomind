@@ -22,7 +22,7 @@ overrides:
 catalog:
   # The Anthropic API client, used only by apps/mcp-server for the LlmClient. It releases often, so it is pinned and upgraded on purpose.
   "@anthropic-ai/sdk": 1.8.0
-  # The local embedding model runtime (Transformers.js), used only by apps/mcp-server for the Embedder. See ADR 0014.
+  # The local embedding model runtime (Transformers.js), used only by packages/embedder for the Embedder. See ADR 0014.
   "@huggingface/transformers": 4.3.2
   # Mutation testing of core, run by hand with `pnpm mutate:core`, never by `pnpm check` (FL-077). Development only.
   "@stryker-mutator/core": 10.1.1

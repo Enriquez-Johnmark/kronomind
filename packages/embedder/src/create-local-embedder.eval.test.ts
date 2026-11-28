@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createLocalEmbedder } from './create-local-embedder.ts';
 
-const appDirectory = join(import.meta.dirname, '..');
-const cacheDirectory = join(appDirectory, '..', '..', '.cache', 'models');
+const packageDirectory = join(import.meta.dirname, '..');
+const cacheDirectory = join(packageDirectory, '..', '..', '.cache', 'models');
 const embedder = createLocalEmbedder({ cacheDirectory, allowDownload: true });
 
 /** The first load can include the download. */
@@ -120,7 +120,7 @@ describe('createLocalEmbedder with the real model', () => {
       ].join('\n');
 
       const standardOutput = execFileSync(process.execPath, ['--input-type=module', '--eval', script], {
-        cwd: appDirectory,
+        cwd: packageDirectory,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'inherit'],
       });

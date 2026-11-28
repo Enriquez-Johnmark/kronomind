@@ -16,7 +16,7 @@ import {
   createAnthropicMessageSender,
   DEFAULT_LLM_MODELS,
 } from './create-anthropic-llm-client.ts';
-import { createLocalEmbedder } from './create-local-embedder.ts';
+import { createLocalEmbedder } from '@kronomind/embedder';
 import { exitAfterWriting } from './exit-after-writing.ts';
 
 const givenKey = process.env.ANTHROPIC_API_KEY;

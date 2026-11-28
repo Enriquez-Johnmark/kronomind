@@ -22,7 +22,7 @@ import {
   createAnthropicMessageSender,
   DEFAULT_LLM_MODELS,
 } from './create-anthropic-llm-client.ts';
-import { createLocalEmbedder } from './create-local-embedder.ts';
+import { createLocalEmbedder } from '@kronomind/embedder';
 import { INITIALIZE_REQUEST, startServerProcess, waitFor } from './testing/server-process.ts';
 
 /** The one place in the evals that reads the real time: durations, in milliseconds. */

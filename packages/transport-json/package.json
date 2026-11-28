@@ -1,0 +1,23 @@
+{
+  "name": "@kronomind/transport-json",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kronomind/core": "workspace:*",
+    "@kronomind/graph-rag": "workspace:*",
+    "zod": "catalog:"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "publishConfig": {
+    "exports": {
+      ".": "./dist/index.js"
+    }
+  }
+}

@@ -19,7 +19,7 @@ import type { Logger } from './create-kronomind-server.ts';
 import { KRONOMIND_TOOLS } from './kronomind-tools.ts';
 import { createFileSourceAnchorer } from './anchor-file-source.ts';
 import { createGitRepositoryReader } from './create-git-repository-reader.ts';
-import { createLocalEmbedder } from './create-local-embedder.ts';
+import { createLocalEmbedder } from '@kronomind/embedder';
 import { buildMaintenanceJobs } from './maintenance-jobs.ts';
 import { readCommand } from './read-command.ts';
 import { readConfiguration } from './read-configuration.ts';

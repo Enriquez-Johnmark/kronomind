@@ -7,7 +7,7 @@ import { DEFAULT_RECALL_SETTINGS } from '@kronomind/graph-rag';
 import { describe, expect, it } from 'vitest';
 import { measureRetrieval, RETRIEVAL_EVAL_SETTINGS } from '../evals/retrieval/measure-retrieval.ts';
 import { readRetrievalCases } from '../evals/retrieval/retrieval-cases.ts';
-import { createLocalEmbedder } from './create-local-embedder.ts';
+import { createLocalEmbedder } from '@kronomind/embedder';
 
 const cacheDirectory = join(import.meta.dirname, '..', '..', '..', '.cache', 'models');
 

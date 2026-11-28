@@ -13,7 +13,7 @@ import {
   formatEntityReport,
 } from '../evals/run-entity-eval.ts';
 import { DEFAULT_LLM_MODELS } from './create-anthropic-llm-client.ts';
-import { createLocalEmbedder } from './create-local-embedder.ts';
+import { createLocalEmbedder } from '@kronomind/embedder';
 
 const cacheDirectory = join(import.meta.dirname, '..', '..', '..', '.cache', 'models');
 

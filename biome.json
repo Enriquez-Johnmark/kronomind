@@ -79,10 +79,12 @@
                       "@kronomind/storage",
                       "@kronomind/maintenance",
                       "@kronomind/adapters",
+                      "@kronomind/embedder",
+                      "@kronomind/transport-json",
                       "@kronomind/*/**",
                       "**/src/**"
                     ],
-                    "message": "graph-rag must not import @kronomind/storage, @kronomind/maintenance or @kronomind/adapters, and imports other packages by name only. It reaches storage through the MemoryStore interface in core."
+                    "message": "graph-rag must not import @kronomind/storage, @kronomind/maintenance, @kronomind/adapters, @kronomind/embedder or @kronomind/transport-json, and imports other packages by name only. It reaches storage through the MemoryStore interface in core."
                   },
                   {
                     "group": [
@@ -115,10 +117,12 @@
                       "@kronomind/storage",
                       "@kronomind/graph-rag",
                       "@kronomind/adapters",
+                      "@kronomind/embedder",
+                      "@kronomind/transport-json",
                       "@kronomind/*/**",
                       "**/src/**"
                     ],
-                    "message": "maintenance must not import @kronomind/storage, @kronomind/graph-rag or @kronomind/adapters, and imports other packages by name only. It changes memory only through the fact operations in core."
+                    "message": "maintenance must not import @kronomind/storage, @kronomind/graph-rag, @kronomind/adapters, @kronomind/embedder or @kronomind/transport-json, and imports other packages by name only. It changes memory only through the fact operations in core."
                   },
                   {
                     "group": [
@@ -168,6 +172,84 @@
       }
     },
     {
+      "includes": ["packages/embedder/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@kronomind/storage",
+                      "@kronomind/graph-rag",
+                      "@kronomind/maintenance",
+                      "@kronomind/adapters",
+                      "@kronomind/transport-json",
+                      "@kronomind/*/**",
+                      "**/src/**"
+                    ],
+                    "message": "embedder imports @kronomind/core only, by name. It implements the Embedder interface and knows nothing else."
+                  },
+                  {
+                    "group": [
+                      "better-sqlite3",
+                      "sqlite-vec",
+                      "@modelcontextprotocol/*",
+                      "@anthropic-ai/*",
+                      "hono",
+                      "@hono/*"
+                    ],
+                    "message": "embedder must not import a database, LLM, MCP or HTTP library."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/transport-json/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@kronomind/storage",
+                      "@kronomind/maintenance",
+                      "@kronomind/adapters",
+                      "@kronomind/embedder",
+                      "@kronomind/*/**",
+                      "**/src/**"
+                    ],
+                    "message": "transport-json imports @kronomind/core and @kronomind/graph-rag only, by name: it shapes the JSON that the MCP tools and the HTTP routes take and give, and holds no rule about facts."
+                  },
+                  {
+                    "group": [
+                      "better-sqlite3",
+                      "sqlite-vec",
+                      "@modelcontextprotocol/*",
+                      "@anthropic-ai/*",
+                      "@huggingface/*",
+                      "hono",
+                      "@hono/*"
+                    ],
+                    "message": "transport-json must not import a database, LLM, embedding, MCP or HTTP library."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/storage/**"],
       "linter": {
         "rules": {
@@ -181,10 +263,12 @@
                       "@kronomind/graph-rag",
                       "@kronomind/maintenance",
                       "@kronomind/adapters",
+                      "@kronomind/embedder",
+                      "@kronomind/transport-json",
                       "@kronomind/*/**",
                       "**/src/**"
                     ],
-                    "message": "storage must not import @kronomind/graph-rag, @kronomind/maintenance or @kronomind/adapters, and imports other packages by name only."
+                    "message": "storage must not import @kronomind/graph-rag, @kronomind/maintenance, @kronomind/adapters, @kronomind/embedder or @kronomind/transport-json, and imports other packages by name only."
                   },
                   {
                     "group": ["@modelcontextprotocol/*", "@anthropic-ai/*", "@huggingface/*"],

@@ -7,7 +7,7 @@ import { type ChangeSet, createInMemoryStore, parseDateInput } from '@kronomind/
 import { openSqliteMemoryStore } from '@kronomind/storage';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createLocalEmbedder } from './create-local-embedder.ts';
+import { createLocalEmbedder } from '@kronomind/embedder';
 import { KRONOMIND_TOOLS } from './kronomind-tools.ts';
 import { connectInProcess, UNREACHABLE_LLM } from './testing/connect-in-process.ts';
 import { startServerProcess } from './testing/server-process.ts';

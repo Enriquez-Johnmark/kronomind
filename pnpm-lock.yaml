@@ -245,15 +245,15 @@ importers:
       '@anthropic-ai/sdk':
         specifier: 'catalog:'
         version: 1.8.0(zod@4.6.7)
-      '@huggingface/transformers':
-        specifier: 'catalog:'
-        version: 4.3.2(@types/node@22.19.0)
       '@kronomind/adapters':
         specifier: workspace:*
         version: link:../../packages/adapters
       '@kronomind/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@kronomind/embedder':
+        specifier: workspace:*
+        version: link:../../packages/embedder
       '@kronomind/graph-rag':
         specifier: workspace:*
         version: link:../../packages/graph-rag
@@ -263,6 +263,9 @@ importers:
       '@kronomind/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      '@kronomind/transport-json':
+        specifier: workspace:*
+        version: link:../../packages/transport-json
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.4.0
@@ -304,6 +307,15 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
 
+  packages/embedder:
+    dependencies:
+      '@huggingface/transformers':
+        specifier: 'catalog:'
+        version: 4.3.2(@types/node@22.19.0)
+      '@kronomind/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/graph-rag:
     dependencies:
       '@kronomind/core':
@@ -343,6 +355,18 @@ importers:
       fast-check:
         specifier: 'catalog:'
         version: 4.10.2
+
+  packages/transport-json:
+    dependencies:
+      '@kronomind/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kronomind/graph-rag':
+        specifier: workspace:*
+        version: link:../graph-rag
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
 packages:
 

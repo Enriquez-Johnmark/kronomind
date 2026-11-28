@@ -24,6 +24,12 @@
     },
     {
       "path": "../../packages/adapters/tsconfig.build.json"
+    },
+    {
+      "path": "../../packages/embedder/tsconfig.build.json"
+    },
+    {
+      "path": "../../packages/transport-json/tsconfig.build.json"
     }
   ]
 }
