@@ -16,20 +16,22 @@ import {
   createAnthropicMessageSender,
   DEFAULT_LLM_MODELS,
 } from './create-anthropic-llm-client.ts';
+import { exitAfterWriting } from './exit-after-writing.ts';
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
-if (apiKey === undefined || apiKey === '') {
-  process.stderr.write(
-    'ANTHROPIC_API_KEY is not set. Set it to record the verification cases; nothing was recorded.\n',
-  );
-  process.exit(1);
-}
+const givenKey = process.env.ANTHROPIC_API_KEY;
+const apiKey =
+  givenKey !== undefined && givenKey !== ''
+    ? givenKey
+    : await exitAfterWriting(
+        process.stderr,
+        'ANTHROPIC_API_KEY is not set. Set it to record the verification cases; nothing was recorded.\n',
+        1,
+      );
 
-const cases = loadVerificationCases(VERIFICATION_CASES_DIRECTORY);
-if (!cases.ok) {
-  process.stderr.write(`${cases.error.message}\n`);
-  process.exit(1);
-}
+const loaded = loadVerificationCases(VERIFICATION_CASES_DIRECTORY);
+const cases = loaded.ok
+  ? loaded.value
+  : await exitAfterWriting(process.stderr, `${loaded.error.message}\n`, 1);
 
 const inner = createAnthropicLlmClient({
   apiKey,
@@ -45,7 +47,7 @@ const llm = createRecordingLlmClient({
   inner,
 });
 
-const rows = await verifyCases(cases.value, llm);
+const rows = await verifyCases(cases, llm);
 process.stdout.write(
   `Verification cases, model ${DEFAULT_LLM_MODELS.verification}:\n${formatVerificationReport(rows)}\n`,
 );

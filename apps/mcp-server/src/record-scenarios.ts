@@ -12,20 +12,22 @@ import {
   createAnthropicMessageSender,
   DEFAULT_LLM_MODELS,
 } from './create-anthropic-llm-client.ts';
+import { exitAfterWriting } from './exit-after-writing.ts';
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
-if (apiKey === undefined || apiKey === '') {
-  process.stderr.write(
-    'ANTHROPIC_API_KEY is not set. Set it to record the scenarios; nothing was recorded.\n',
-  );
-  process.exit(1);
-}
+const givenKey = process.env.ANTHROPIC_API_KEY;
+const apiKey =
+  givenKey !== undefined && givenKey !== ''
+    ? givenKey
+    : await exitAfterWriting(
+        process.stderr,
+        'ANTHROPIC_API_KEY is not set. Set it to record the scenarios; nothing was recorded.\n',
+        1,
+      );
 
-const scenarios = loadScenarios(SCENARIOS_DIRECTORY, softwareDevelopmentDomain);
-if (!scenarios.ok) {
-  process.stderr.write(`${scenarios.error.message}\n`);
-  process.exit(1);
-}
+const loaded = loadScenarios(SCENARIOS_DIRECTORY, softwareDevelopmentDomain);
+const scenarios = loaded.ok
+  ? loaded.value
+  : await exitAfterWriting(process.stderr, `${loaded.error.message}\n`, 1);
 
 const inner = createAnthropicLlmClient({
   apiKey,
@@ -35,7 +37,7 @@ const inner = createAnthropicLlmClient({
 });
 
 const runs = [];
-for (const { file, scenario } of scenarios.value) {
+for (const { file, scenario } of scenarios) {
   const { llm, judge } = createScenarioLlm({
     file,
     extractionModel: DEFAULT_LLM_MODELS.extraction,

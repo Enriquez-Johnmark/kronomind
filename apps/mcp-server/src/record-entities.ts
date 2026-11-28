@@ -17,20 +17,22 @@ import {
   DEFAULT_LLM_MODELS,
 } from './create-anthropic-llm-client.ts';
 import { createLocalEmbedder } from './create-local-embedder.ts';
+import { exitAfterWriting } from './exit-after-writing.ts';
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
-if (apiKey === undefined || apiKey === '') {
-  process.stderr.write(
-    'ANTHROPIC_API_KEY is not set. Set it to record the entity pairs; nothing was recorded.\n',
-  );
-  process.exit(1);
-}
+const givenKey = process.env.ANTHROPIC_API_KEY;
+const apiKey =
+  givenKey !== undefined && givenKey !== ''
+    ? givenKey
+    : await exitAfterWriting(
+        process.stderr,
+        'ANTHROPIC_API_KEY is not set. Set it to record the entity pairs; nothing was recorded.\n',
+        1,
+      );
 
-const pairs = loadEntityPairs(ENTITY_PAIRS_DIRECTORY);
-if (!pairs.ok) {
-  process.stderr.write(`${pairs.error.message}\n`);
-  process.exit(1);
-}
+const loaded = loadEntityPairs(ENTITY_PAIRS_DIRECTORY);
+const pairs = loaded.ok
+  ? loaded.value
+  : await exitAfterWriting(process.stderr, `${loaded.error.message}\n`, 1);
 
 const inner = createAnthropicLlmClient({
   apiKey,
@@ -50,7 +52,7 @@ const embedder = createLocalEmbedder({
   allowDownload: true,
 });
 
-const rows = await evaluateEntityPairs(pairs.value, { embedder, llm });
+const rows = await evaluateEntityPairs(pairs, { embedder, llm });
 process.stdout.write(
   `Entity pairs, model ${DEFAULT_LLM_MODELS.entity_matching}:\n${formatEntityReport(rows)}\n`,
 );

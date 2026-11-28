@@ -18,20 +18,22 @@ import {
   createAnthropicMessageSender,
   DEFAULT_LLM_MODELS,
 } from './create-anthropic-llm-client.ts';
+import { exitAfterWriting } from './exit-after-writing.ts';
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
-if (apiKey === undefined || apiKey === '') {
-  process.stderr.write(
-    'ANTHROPIC_API_KEY is not set. Set it to record the judge cases; nothing was recorded.\n',
-  );
-  process.exit(1);
-}
+const givenKey = process.env.ANTHROPIC_API_KEY;
+const apiKey =
+  givenKey !== undefined && givenKey !== ''
+    ? givenKey
+    : await exitAfterWriting(
+        process.stderr,
+        'ANTHROPIC_API_KEY is not set. Set it to record the judge cases; nothing was recorded.\n',
+        1,
+      );
 
-const cases = loadJudgeCases(JUDGE_CASES_DIRECTORY, softwareDevelopmentDomain);
-if (!cases.ok) {
-  process.stderr.write(`${cases.error.message}\n`);
-  process.exit(1);
-}
+const loaded = loadJudgeCases(JUDGE_CASES_DIRECTORY, softwareDevelopmentDomain);
+const cases = loaded.ok
+  ? loaded.value
+  : await exitAfterWriting(process.stderr, `${loaded.error.message}\n`, 1);
 
 const inner = createAnthropicLlmClient({
   apiKey,
@@ -47,9 +49,7 @@ const llm = createRecordingLlmClient({
   inner,
 });
 
-const rows = await judgeCases(cases.value, softwareDevelopmentDomain, (input) =>
-  judgeConflicts({ llm }, input),
-);
+const rows = await judgeCases(cases, softwareDevelopmentDomain, (input) => judgeConflicts({ llm }, input));
 process.stdout.write(
   `Judge cases, model ${DEFAULT_LLM_MODELS.conflict_detection}:\n${formatJudgeReport(rows)}\n`,
 );
