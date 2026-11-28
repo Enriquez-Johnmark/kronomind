@@ -56,7 +56,7 @@ The conventions are in `.claude/rules/` and are the only copy. Each loads when i
 - Do not state a version, an API or a command from memory. Check it, and cite where.
 - Build only what the current phase needs.
 - `spikes/` holds throwaway scripts that verify a claim. They are not the implementation.
-- When brainstorming or discussing a plan or design with the owner, use the `grill-with-docs` skill, or `grill-me` when no document is involved. The owner asked for this on 2026-11-28.
+- When brainstorming or discussing a plan or design with the owner, grill them with the `grilling` skill, and record what is settled with `domain-modeling` (glossary and ADRs). `grill-me` and `grill-with-docs` do the same but only the owner can start them, with `/grill-me` or `/grill-with-docs`. The owner asked for this on 2026-11-28.
 
 ## Agent skills
 
