@@ -73,7 +73,7 @@ describe('the HTTP API', () => {
     expect(response.headers.get('www-authenticate')).toBe('Bearer realm="kronomind"');
   });
 
-  it('answers an unknown token, a revoked one, and one of another namespace with 401 invalid_token, and records nothing', async () => {
+  it('answers an unknown token, a revoked one, and one of another namespace with 401 invalid_token, and records no fact', async () => {
     const { deps, send } = await createSession();
     const revoked = await deps.store.revokeCallerToken({
       namespace: NAMESPACE,

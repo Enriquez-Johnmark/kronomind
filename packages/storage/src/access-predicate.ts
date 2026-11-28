@@ -3,7 +3,7 @@ import type { ReadAccess } from '@kronomind/core';
 /**
  * The access predicate of ADR 0031, for a fact row aliased `f`: with no caller, `@access` is
  * null and every fact passes; otherwise a fact passes when at least one of its sources has no
- * label or one of the labels in `@access`, a JSON array. It sits in the same query as the time
+ * access label or one of the access labels in `@access`, a JSON array. It sits in the same query as the time
  * predicate, so a lane's limit counts only facts the caller may read. This is the only place
  * the condition is written; `canReadFact` in core is the same rule for the in-memory store.
  */

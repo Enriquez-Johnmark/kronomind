@@ -206,7 +206,10 @@ export async function recall(
   // lane length on its own.
   const laneListLength = Math.max(DEFAULT_RECALL_SETTINGS.laneListLength, input.limit);
   const recalled = await recallWithSettings(deps, input, { ...DEFAULT_RECALL_SETTINGS, laneListLength });
-  return recordReadOfCaller(deps, { namespace: input.namespace, kind: 'recall' }, recalled, (value) =>
-    value.facts.map((found) => found.fact.id),
-  );
+  return recordReadOfCaller(deps, {
+    namespace: input.namespace,
+    kind: 'recall',
+    result: recalled,
+    factIdsOf: (value) => value.facts.map((found) => found.fact.id),
+  });
 }

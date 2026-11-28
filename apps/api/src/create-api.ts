@@ -21,8 +21,10 @@ import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-/** What the API needs: the use cases' dependencies, and a log for what a person should read. */
-/** What the API is built with. The access labels are the caller's, so each request adds its own. */
+/**
+ * What the API is built with: the use cases' dependencies but the caller, which each request
+ * adds as the caller its token names, and a log for what a person should read.
+ */
 export type ApiDeps = Omit<OperationDeps, 'caller'> & { readonly log: (message: string) => void };
 
 type ApiEnv = { Variables: { caller: Caller; namespace: Namespace } };
@@ -30,7 +32,7 @@ type ApiEnv = { Variables: { caller: Caller; namespace: Namespace } };
 /** RFC 6750 §2.1: "Bearer", one or more spaces, and a b64token. */
 const BEARER = /^Bearer +([A-Za-z0-9\-._~+/]+=*)$/u;
 const REALM = 'Bearer realm="kronomind"';
-/** A request body larger than this is refused with 413, so a client cannot fill memory with one request. */
+/** A request body larger than this is refused with 413, so one request cannot fill memory. */
 const BODY_LIMIT_BYTES = 1024 * 1024;
 const DEFAULT_LIMIT = 10;
 
@@ -101,7 +103,7 @@ const RecordFactBodySchema = (deps: ApiDeps) =>
       kind: z.string().min(1),
       locator: z.string().min(1).nullable().default(null),
       version: z.string().min(1).nullable().default(null),
-      // FL-108: one of the caller's own labels, checked in the route; left out, the source is open.
+      // FL-108: one of the caller's own access labels, checked by recordStructuredFacts; left out, the source is open.
       access_label: z.string().min(1).optional(),
     }),
   });
@@ -153,7 +155,11 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
       namespace: namespace.data,
       digest: await digestToken(token),
     });
-    if (!found.ok) return answerError(c, found.error);
+    if (!found.ok) {
+      // The requester is not known yet, so the store's own message goes to the log, not to them.
+      deps.log(`The token could not be checked: ${found.error.message}`);
+      return answerError(c, { code: 'storage_failed', message: 'The request could not be checked.' });
+    }
     if (found.value === null) return refuseAndRecord(true);
     c.set('caller', found.value);
     c.set('namespace', namespace.data);
@@ -201,13 +207,7 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
     const fact = readFactInput(body.data.fact);
     if (!fact.ok) return answerError(c, fact.error);
     const { access_label: accessLabel, ...source } = body.data.source;
-    const caller = c.get('caller');
-    if (accessLabel !== undefined && !caller.accessLabels.includes(accessLabel))
-      return answerError(c, {
-        code: 'invalid_input',
-        message: 'The access label must be one of the labels of the caller.',
-      });
-    const recorded = await recordStructuredFacts(forCaller(deps, caller), {
+    const recorded = await recordStructuredFacts(forCaller(deps, c.get('caller')), {
       namespace: c.get('namespace'),
       facts: [fact.value],
       source: accessLabel === undefined ? source : { ...source, accessLabel },

@@ -151,9 +151,12 @@ export async function getFactHistory(
   input: GetFactHistoryInput,
 ): Promise<Result<{ readonly entries: readonly FactHistoryEntry[] }>> {
   const history = await readFactHistory(deps, input);
-  return recordReadOfCaller(deps, { namespace: input.namespace, kind: 'fact_history' }, history, (value) =>
-    value.entries.map((entry) => entry.fact.id),
-  );
+  return recordReadOfCaller(deps, {
+    namespace: input.namespace,
+    kind: 'fact_history',
+    result: history,
+    factIdsOf: (value) => value.entries.map((entry) => entry.fact.id),
+  });
 }
 
 /** The history itself, read with the caller's access; `getFactHistory` records the read. */

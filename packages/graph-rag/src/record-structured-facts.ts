@@ -116,6 +116,11 @@ export async function recordStructuredFacts(
   const problem = findInputProblem(deps.domain, input.facts);
   if (problem !== null) return err('invalid_input', problem);
   if (input.source.kind.trim() === '') return err('invalid_input', 'The source kind is empty.');
+  // ADR 0034: a caller labels what it records only with its own access labels.
+  const { accessLabel } = input.source;
+  if (deps.caller !== null && accessLabel !== undefined && !deps.caller.accessLabels.includes(accessLabel)) {
+    return err('invalid_input', 'The access label must be one of the access labels of the caller.');
+  }
   const secrets = checkForSecrets(listCheckedFields(input));
   if (!secrets.ok) return secrets;
 

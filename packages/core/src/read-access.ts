@@ -15,7 +15,7 @@ export function readAccessOf(caller: Pick<Caller, 'accessLabels'> | null): ReadA
 
 /**
  * Whether a reader may read a source: always with no caller, otherwise when the source has no
- * label or one of the caller's. Every store applies exactly this, with `canReadFact`.
+ * access label or one of the caller's. Every store applies exactly this, with `canReadFact`.
  */
 export function canReadSource(source: Pick<Source, 'accessLabel'>, access: ReadAccess): boolean {
   return access === null || source.accessLabel === null || access.includes(source.accessLabel);

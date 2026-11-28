@@ -26,10 +26,10 @@ export async function listPendingProposals(
     access: readAccessOf(deps.caller),
   });
   const proposals = listed.ok ? ok({ proposals: listed.value }) : listed;
-  return recordReadOfCaller(
-    deps,
-    { namespace: input.namespace, kind: 'list_proposals' },
-    proposals,
-    (value) => value.proposals.map((pending) => pending.storedFact.fact.id),
-  );
+  return recordReadOfCaller(deps, {
+    namespace: input.namespace,
+    kind: 'list_proposals',
+    result: proposals,
+    factIdsOf: (value) => value.proposals.map((pending) => pending.storedFact.fact.id),
+  });
 }

@@ -217,7 +217,7 @@ export async function changeFact(
     content: input.explanation,
     observedAt: deps.now(),
   };
-  // A report from a labelled record keeps its label, so its explanation stays as hidden as the record (FL-110).
+  // A report from a labelled record keeps its access label, so its explanation stays as hidden as the record (FL-110).
   const accessLabel = input.source?.accessLabel;
   const source: NewSource = accessLabel === undefined ? base : { ...base, accessLabel };
 

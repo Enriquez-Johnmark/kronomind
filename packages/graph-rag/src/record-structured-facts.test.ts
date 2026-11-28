@@ -1,4 +1,10 @@
-import { createTestDeps, type MemoryStore, parseDateInput, type Timestamp } from '@kronomind/core';
+import {
+  createTestCaller,
+  createTestDeps,
+  type MemoryStore,
+  parseDateInput,
+  type Timestamp,
+} from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
 import { recordStructuredFacts } from './record-structured-facts.ts';
 import type { StructuredFactInput } from './structured-fact-input.ts';
@@ -88,6 +94,39 @@ describe('recordStructuredFacts', () => {
     expect(fact?.sources.map((source) => [source.kind, source.content, source.observedAt])).toEqual([
       ['agent_note', null, at('2026-01-10')],
     ]);
+  });
+
+  it("refuses a caller's source labelled with an access label that is not the caller's own", async () => {
+    const deps = createTestDeps({ now: '2026-06-01' });
+    const caller = await createTestCaller(deps.store, { namespace: NAMESPACE, accessLabels: ['ward:a'] });
+
+    const refused = await recordStructuredFacts(
+      { ...deps, caller },
+      {
+        namespace: NAMESPACE,
+        facts: [dependsOn('zod')],
+        source: { ...SOURCE, accessLabel: 'ward:b' },
+        trigger: 'agent',
+      },
+    );
+    const own = await recordStructuredFacts(
+      { ...deps, caller },
+      {
+        namespace: NAMESPACE,
+        facts: [dependsOn('vitest')],
+        source: { ...SOURCE, accessLabel: 'ward:a' },
+        trigger: 'agent',
+      },
+    );
+    const forNoCaller = await recordStructuredFacts(deps, {
+      namespace: NAMESPACE,
+      facts: [dependsOn('jest')],
+      source: { ...SOURCE, accessLabel: 'ward:b' },
+      trigger: 'agent',
+    });
+
+    expect(refused.ok ? null : refused.error.code).toBe('invalid_input');
+    expect([own.ok, forNoCaller.ok]).toEqual([true, true]);
   });
 
   it('attaches the source to a live fact that is given again', async () => {

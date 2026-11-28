@@ -8,10 +8,16 @@ import type { FactId, Namespace, OperationDeps, ReadKind, Result } from '@kronom
  */
 export async function recordReadOfCaller<T>(
   deps: Pick<OperationDeps, 'store' | 'now' | 'newId' | 'caller'>,
-  read: { readonly namespace: Namespace; readonly kind: Exclude<ReadKind, 'refused'> },
-  result: Result<T>,
-  factIdsOf: (value: T) => readonly FactId[],
+  read: {
+    readonly namespace: Namespace;
+    readonly kind: Exclude<ReadKind, 'refused'>;
+    /** What the read returned, to record and then to answer with. */
+    readonly result: Result<T>;
+    /** The facts a successful read returned. */
+    readonly factIdsOf: (value: T) => readonly FactId[];
+  },
 ): Promise<Result<T>> {
+  const { result, factIdsOf } = read;
   if (deps.caller === null) return result;
   const recorded = await deps.store.recordRead({
     id: deps.newId(),
