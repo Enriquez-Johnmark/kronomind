@@ -67,7 +67,7 @@ None. Whether MCP over HTTP follows the API was left out of this epic by the own
 | FL-106 | Callers in the store | 4 | FL-103 | Completed |
 | FL-107 | The HTTP API with caller identity | 4 | FL-106, FL-102 | Completed |
 | FL-108 | Per-fact access control in the read path | 4 | FL-104, FL-107 | Completed |
-| FL-109 | Read-access auditing | 4 | FL-105, FL-107 | Pending |
+| FL-109 | Read-access auditing | 4 | FL-105, FL-107 | Completed |
 | FL-110 | Two invented clinicians through the API | 4 | FL-108, FL-109 | Pending |
 
 ### FL-101: ADR: the safeguards come before Postgres
@@ -444,7 +444,7 @@ None. Whether MCP over HTTP follows the API was left out of this epic by the own
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-105, FL-107 |
 | Requirements | REQ-34 |
@@ -473,13 +473,30 @@ None. Whether MCP over HTTP follows the API was left out of this epic by the own
 - [`data.md`](../../../.claude/rules/data.md).
 
 **Acceptance criteria.**
-- [ ] A test shows one record per recall, naming the caller and the facts returned.
-- [ ] A test shows a refused read recorded.
-- [ ] `pnpm check` passes.
+- [x] A test shows one record per recall, naming the caller and the facts returned.
+- [x] A test shows a refused read recorded.
+- [x] `pnpm check` passes.
 
 **Validation.** Contract and API tests, `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-28 in a cloud session on Linux x64 with Node.js 22, test-first with the `tdd` skill. The owner accepted the author's recommendations in advance, before going away, so no `grilling` round was held: the five decisions are in [ADR 0035](../../architecture/adr/0035-a-read-is-answered-only-once-it-is-recorded.md) for the owner to review. They are that the caller travels in the dependencies, that a read is answered only once it is recorded, that a failed read is recorded with its error code, that a refused request is recorded by the API without waiting on the log, and that a record's facts are a JSON array.
+
+- **The caller in the dependencies** (`da24cc0`): `OperationDeps.caller` replaces the `access` of FL-108, with `readAccessOf` in core; behaviour unchanged.
+- **The store** (`4eb48d3`, `45fec01`): `ReadRecord`, `recordRead` and `listReadRecords` in both stores, outside `commit`, and migration `0015_add_read_record.sql`, whose checks tie a refused request to no caller and no facts, and whose triggers refuse every update and delete. `45fec01` counts the new shape in the parity test, which `4eb48d3` was committed without: a check failed and the commit went ahead, because the command chained the commit with `;`. It was not pushed, and was fixed in a new commit, not by rewriting it.
+- **The use cases** (`8909cbd`): `recall` and `getFactHistory` record each read by a caller through one helper, `recordReadOfCaller`, and fail with the store's error when the record cannot be written. The recall hook gains an identifier generator.
+- **The API** (`52ed22f`): every refused request is recorded with no caller; the proposals route goes through a new use case, `listPendingProposals`, which records the read.
+- **The command** (`5fd8b67`): `reads list`, by caller, fact or half-open period, with a limit.
+- **The seams:** (1) contract cases J1 to J5 in both stores, raising the registered count from 114 to 119; (2) `read-record-migration.test.ts`; (3) four recall tests, two history tests and two proposals tests on the in-memory store: one record per read with the caller, the time and the facts, none with no caller, a failed read with its code, and a read that cannot be recorded answered with the failure; (4) an API test with two invented callers that reads the log after a recall, a hidden fact's history, the proposals, a bad token and no token; (5) the parser and the command. Each slice was seen red before it was made green, but the migration test, written after the migration and then broken by hand. By hand: the refused-request check and the update trigger left out of the migration each failed it; the helper answering although the record failed, and recording nothing, each failed the use-case tests; the API refusing without recording failed its test. All were restored.
+- **Run end to end** on a temporary database: an invented caller made with `callers add`, the API started, one recall with its token and one request with a bad token, then `reads list` printed the recall with the caller's identifier and the refusal with `-`.
+- **The benchmark of REQ-35**, `pnpm bench` at `5fd8b67` with the fix of `d98f28b`, every budget met: recall for a caller with a label, now with its record, 45.7 ms p95 at 10,000 facts and 320.6 ms at 100,000, against 44.1 and 322.8 without the record in FL-108. Recall for no caller: 39.3 and 246.3 ms. The first run failed: the benchmark made a new identifier counter for every question, so the second record reused an identifier. `pnpm check` does not run the benchmark, so only the run found it.
+- **Q-88:** 2,000 refused requests through the app in one process took 0.42 s, about 4,700 records a second, the same on two runs. The limit is not decided; the API's guide now says to put a limit in front of it.
+- **Differs from the item and ADR 0032 as written:** there is no `get_fact` kind, since no route reads one fact on its own; a request with no token at all is recorded as refused, as a bad token is; and a path whose namespace is not valid is refused without a record, since it names no namespace.
+- **The documentation:** ADR 0035, `INTERFACES.md`, `SCHEMA.md`, `SYSTEM-BOUNDARIES.md`, the glossary's read record, both apps' guides, and Q-88 (`d68251b`).
+- **CI:** run 266, on `d68251b`, passed every job.
+- **Not run:** Node.js 24 and 26 locally.
+- **`pnpm check`:** 159 test files and 1,595 tests passed.
 
 ### FL-110: Two invented clinicians through the API
 
