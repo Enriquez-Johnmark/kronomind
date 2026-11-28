@@ -785,10 +785,14 @@ export function createInMemoryStore(): MemoryStore {
 
   /**
    * Builds what a read returns for one fact, with its confidence at the read's known-at date,
-   * or its latest confidence when the read has none. Copies, so a caller cannot change memory
+   * or its latest confidence when the read has none, and the sources the reader may read. Copies, so a caller cannot change memory
    * through a result.
    */
-  const withSources = (stored: Fact, knownAt: Timestamp | null): FactWithSources | null => {
+  const withSources = (
+    stored: Fact,
+    knownAt: Timestamp | null,
+    access: ReadAccess,
+  ): FactWithSources | null => {
     const fact = { ...stored, confidence: confidenceAt(state.confidences, stored, knownAt) };
     // Shown under the entity it resolves to through merges; the fact row keeps its own identifiers.
     const subject = state.entities.get(resolveEntityId(state.merges, fact.subjectEntityId));
@@ -797,9 +801,10 @@ export function createInMemoryStore(): MemoryStore {
       fact.object.kind === 'entity'
         ? (state.entities.get(resolveEntityId(state.merges, fact.object.entityId)) ?? null)
         : null;
+    // A caller sees only the sources it may read of a fact it may read (FL-108).
     const sources = (state.factSources.get(fact.id) ?? []).flatMap((sourceId) => {
       const source = state.sources.get(sourceId);
-      return source === undefined ? [] : [source];
+      return source === undefined || !canReadSource(source, access) ? [] : [source];
     });
     const archivedAt = findOpenArchive(state, fact.id)?.archivedAt ?? null;
     return structuredClone({ fact, subject, objectEntity, sources, archivedAt });
@@ -835,12 +840,13 @@ export function createInMemoryStore(): MemoryStore {
     ranked: readonly { readonly fact: Fact; readonly rank: number }[],
     limit: number,
     knownAt: Timestamp,
+    access: ReadAccess,
   ): FactWithSources[] =>
     [...ranked]
       .sort((a, b) => a.rank - b.rank)
       .slice(0, limit)
       .flatMap(({ fact }) => {
-        const result = withSources(fact, knownAt);
+        const result = withSources(fact, knownAt, access);
         return result === null ? [] : [result];
       });
 
@@ -895,7 +901,7 @@ export function createInMemoryStore(): MemoryStore {
       const fact = state.facts.get(query.factId);
       if (fact === undefined || fact.namespace !== query.namespace || !isVisible(fact, query.access))
         return Promise.resolve(ok(null));
-      return Promise.resolve(ok(withSources(fact, null)));
+      return Promise.resolve(ok(withSources(fact, null, query.access)));
     },
 
     listFacts(query) {
@@ -939,7 +945,7 @@ export function createInMemoryStore(): MemoryStore {
         .slice(0, query.limit);
       const knownAt = typeof time === 'string' ? null : time.knownAt;
       const results = newestFirst.flatMap(({ fact }) => {
-        const result = withSources(fact, knownAt);
+        const result = withSources(fact, knownAt, query.access);
         return result === null ? [] : [result];
       });
       return Promise.resolve(ok(results));
@@ -964,7 +970,7 @@ export function createInMemoryStore(): MemoryStore {
         const vector = state.vectors.get(fact.id);
         return vector === undefined ? [] : [{ fact, rank: cosineDistance(query.vector, vector) }];
       });
-      return Promise.resolve(ok(rankedResults(ranked, query.limit, query.time.knownAt)));
+      return Promise.resolve(ok(rankedResults(ranked, query.limit, query.time.knownAt, query.access)));
     },
 
     searchFactsByKeyword(query) {
@@ -983,7 +989,7 @@ export function createInMemoryStore(): MemoryStore {
         // More matching words rank first, so the rank is the negative count.
         return matching === 0 ? [] : [{ fact, rank: -matching }];
       });
-      return Promise.resolve(ok(rankedResults(ranked, query.limit, query.time.knownAt)));
+      return Promise.resolve(ok(rankedResults(ranked, query.limit, query.time.knownAt, query.access)));
     },
 
     getSource(query) {
@@ -1007,7 +1013,7 @@ export function createInMemoryStore(): MemoryStore {
       const results = [...state.facts.values()].flatMap((fact) => {
         if (fact.namespace !== query.namespace) return [];
         if (!(state.factSources.get(fact.id) ?? []).some((sourceId) => wanted.has(sourceId))) return [];
-        const result = withSources(fact, null);
+        const result = withSources(fact, null, null);
         return result === null ? [] : [result];
       });
       return Promise.resolve(ok(results));
@@ -1143,7 +1149,7 @@ export function createInMemoryStore(): MemoryStore {
             ownSource !== undefined &&
             canReadSource(ownSource, query.access);
           if (!isReadable) return [];
-          const storedFact = withSources(stored, null);
+          const storedFact = withSources(stored, null, query.access);
           return storedFact === null ? [] : [{ proposal, storedFact }];
         });
       return Promise.resolve(ok(structuredClone(pending)));
@@ -1189,7 +1195,7 @@ export function createInMemoryStore(): MemoryStore {
         })
         .slice(0, query.limit)
         .flatMap((fact) => {
-          const result = withSources(fact, null);
+          const result = withSources(fact, null, null);
           return result === null ? [] : [result];
         });
       return Promise.resolve(ok(results));
@@ -1217,7 +1223,7 @@ export function createInMemoryStore(): MemoryStore {
         .sort((a, b) => (a.verifiedAt === b.verifiedAt ? 0 : a.verifiedAt < b.verifiedAt ? -1 : 1))
         .slice(0, query.limit)
         .flatMap(({ fact }) => {
-          const result = withSources(fact, null);
+          const result = withSources(fact, null, null);
           return result === null ? [] : [result];
         });
       return Promise.resolve(ok(results));
@@ -1239,7 +1245,7 @@ export function createInMemoryStore(): MemoryStore {
         )
         .slice(0, query.limit)
         .flatMap((fact) => {
-          const result = withSources(fact, null);
+          const result = withSources(fact, null, null);
           return result === null ? [] : [result];
         });
       return Promise.resolve(ok(results));

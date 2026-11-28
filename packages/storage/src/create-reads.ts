@@ -4,6 +4,7 @@ import {
   type FactWithSources,
   type MemoryStore,
   normaliseEntityName,
+  type ReadAccess,
   ok,
   type Result,
   TimestampSchema,
@@ -285,8 +286,13 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
   );
   const listStatements = new Map<string, Statement<[Record<string, unknown>], FactRow>>();
 
-  // Three queries for any number of facts: the facts are given, then their entities, then their sources.
-  const withSources = (rows: readonly FactRow[], namespace: string): FactWithSources[] => {
+  // Three queries for any number of facts: the facts are given, then their entities, then their
+  // sources, of which a caller gets only those it may read (FL-108).
+  const withSources = (
+    rows: readonly FactRow[],
+    namespace: string,
+    access: ReadAccess,
+  ): FactWithSources[] => {
     if (rows.length === 0) return [];
     const recorded = new Set<string>();
     for (const row of rows) {
@@ -308,8 +314,10 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
     );
     const sourcesOf = new Map<string, ReturnType<typeof toSource>[]>();
     for (const row of selectSourcesOfFacts.all(namespace, JSON.stringify(rows.map((fact) => fact.id)))) {
+      const source = toSource(row);
+      if (!canReadSource(source, access)) continue;
       const sources = sourcesOf.get(row.fact_id) ?? [];
-      sources.push(toSource(row));
+      sources.push(source);
       sourcesOf.set(row.fact_id, sources);
     }
     const archivedAt = new Map(
@@ -350,7 +358,7 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
         namespace: query.namespace,
         access: toAccessParameter(query.access),
       });
-      return row === undefined ? null : (withSources([row], query.namespace)[0] ?? null);
+      return row === undefined ? null : (withSources([row], query.namespace, query.access)[0] ?? null);
     },
 
     listFacts(query) {
@@ -384,7 +392,7 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
         parameters.validAt = query.time.validAt;
         parameters.knownAt = query.time.knownAt;
       }
-      return ok(withSources(statement.all(parameters), query.namespace));
+      return ok(withSources(statement.all(parameters), query.namespace, query.access));
     },
 
     searchFactsByVector(query) {
@@ -404,7 +412,7 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
         excludeArchived: query.excludeArchived === true ? 1 : 0,
         access: toAccessParameter(query.access),
       });
-      return ok(withSources(rows, query.namespace));
+      return ok(withSources(rows, query.namespace, query.access));
     },
 
     searchFactsByKeyword(query) {
@@ -420,7 +428,7 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
         excludeArchived: query.excludeArchived === true ? 1 : 0,
         access: toAccessParameter(query.access),
       });
-      return ok(withSources(rows, query.namespace));
+      return ok(withSources(rows, query.namespace, query.access));
     },
 
     getSource(query) {
@@ -436,6 +444,7 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
       return withSources(
         selectFactsOfSources.all(query.namespace, JSON.stringify(query.sourceIds)),
         query.namespace,
+        null,
       );
     },
 
@@ -455,7 +464,8 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
           namespace: query.namespace,
           access,
         });
-        const storedFact = stored === undefined ? undefined : withSources([stored], query.namespace)[0];
+        const storedFact =
+          stored === undefined ? undefined : withSources([stored], query.namespace, query.access)[0];
         return storedFact === undefined ? [] : [{ proposal, storedFact }];
       });
     },
@@ -486,7 +496,7 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
         unusedSince: query.unusedSince,
         limit: query.limit,
       });
-      return ok(withSources(rows, query.namespace));
+      return ok(withSources(rows, query.namespace, null));
     },
 
     listVerifications(query) {
@@ -503,13 +513,13 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
         confidenceBelow: query.confidenceBelow,
         limit: query.limit,
       });
-      return ok(withSources(rows, query.namespace));
+      return ok(withSources(rows, query.namespace, null));
     },
 
     listOrphanedFacts(query) {
       if (!Number.isInteger(query.limit) || query.limit < 1) return invalidLimit();
       const rows = selectOrphanedFacts.all({ namespace: query.namespace, limit: query.limit });
-      return ok(withSources(rows, query.namespace));
+      return ok(withSources(rows, query.namespace, null));
     },
   };
 }

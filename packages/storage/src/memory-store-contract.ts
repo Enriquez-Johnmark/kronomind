@@ -11,6 +11,7 @@ import type {
   Entity,
   Fact,
   FactVerification,
+  FactWithSources,
   Feedback,
   MemoryStore,
   ProposedChange,
@@ -1759,6 +1760,41 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     expect(await pendingFor([])).toEqual([]);
     expect(await pendingFor(['ward:a'])).toEqual(['p-hidden-fact', 'p-hidden-source']);
     expect(await pendingFor(null)).toEqual(['p-hidden-fact', 'p-hidden-source']);
+  });
+
+  test('B7: a caller reads a visible fact with only the sources it may read, and a read with no caller with all', async () => {
+    await recordWardFacts();
+    const sourceIdsFor = async (access: readonly string[] | null) => {
+      const byId = await store.getFact({ namespace: NAMESPACE, factId: 'a-and-open', access });
+      const listed = await store.listFacts({
+        namespace: NAMESPACE,
+        subjectEntityId: null,
+        predicate: 'ward_note',
+        touchingEntityIds: null,
+        supersededByFactId: null,
+        time: 'all',
+        limit: 10,
+        access,
+      });
+      const byVector = await store.searchFactsByVector({
+        namespace: NAMESPACE,
+        vector: new Float32Array([0, 0, 1, 0]),
+        time: currentTime,
+        limit: 1,
+        access,
+      });
+      if (!byId.ok || !listed.ok || !byVector.ok) throw new Error('A read failed.');
+      const ids = (found: FactWithSources | undefined | null) => found?.sources.map((kept) => kept.id).sort();
+      return [
+        ids(byId.value),
+        ids(listed.value.find((found) => found.fact.id === 'a-and-open')),
+        ids(byVector.value.find((found) => found.fact.id === 'a-and-open')),
+      ];
+    };
+
+    expect(await sourceIdsFor([])).toEqual([['s-1'], ['s-1'], ['s-1']]);
+    expect(await sourceIdsFor(['ward:a'])).toEqual([['s-1', 's-ward-a'], ['s-1', 's-ward-a'], undefined]);
+    expect(await sourceIdsFor(null)).toEqual([['s-1', 's-ward-a'], ['s-1', 's-ward-a'], undefined]);
   });
 
   // --- A unit beside a value (FL-099, ADR 0028) ---
