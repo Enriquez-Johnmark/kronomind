@@ -1,0 +1,473 @@
+# EPIC-15: Callers, access control and read auditing
+
+| | |
+|---|---|
+| Status | Pending |
+| Phases | 4 |
+| Packages | `apps/api`, `@kronomind/core`, `@kronomind/storage`, `@kronomind/graph-rag` |
+| Requirements | REQ-32, REQ-34 |
+
+Terms in bold are defined in [`GLOSSARY.md`](../../../GLOSSARY.md). Where another document disagrees with [`INTERFACES.md`](../../architecture/INTERFACES.md), `INTERFACES.md` wins.
+
+The first part of phase 4, ahead of the Postgres store of [EPIC-10](EPIC-10.md), as [ADR 0029](../../architecture/adr/0029-the-safeguards-come-before-postgres.md) proposes. **Nothing here makes Kronomind ready for patient data**; tests and demos use invented data only ([ADR 0026](../../architecture/adr/0026-healthcare-proof-before-phase-4.md)).
+
+## Outcome
+
+An HTTP API serves the use cases to several callers. Each request names a **caller** who proves who they are; a caller reads only the facts their access allows; and every read is recorded. These are the three technical safeguards the healthcare proof found missing ([`healthcare-rules.md`](../../research/industries/healthcare-rules.md), H2, H3).
+
+## Scope
+
+- Research and three ADRs: caller identity and the HTTP layer, access labels, the read log (FL-102 to FL-105).
+- Callers in the store, the HTTP API, access control in the read path, and the read log (FL-106 to FL-109).
+- A test with two invented clinicians (FL-110).
+
+## Out of scope
+
+- The Postgres store and the shared contract suite: [EPIC-10](EPIC-10.md).
+- `remember` and MCP over HTTP.
+- Encryption, private deployment and agreements with subprocessors.
+
+## Boundaries and constraints
+
+- **Writes go through one door** and **only a domain adapter knows its domain** ([`architecture.md`](../../../.claude/rules/architecture.md)).
+- **Schema changes are new migrations**, in both stores, with the contract suite extended ([`data.md`](../../../.claude/rules/data.md)).
+- **The access filter is in the read path every lane shares**, never only in a route (ADR 0029).
+- **No token is stored, only its hash.**
+
+## Dependencies
+
+| Epic | Why |
+|---|---|
+| [EPIC-14](EPIC-14.md) | The healthcare proof the safeguards are shown on |
+| [EPIC-10](EPIC-10.md) | Its open decisions on identity and the HTTP framework move here |
+
+## Deliverables
+
+- ADR 0029 to ADR 0032 and one research document.
+- `apps/api`, migrations for callers, labels and the read log, and the contract cases.
+
+## Success criteria
+
+- The criteria of EPIC-12 for per-fact access control and read-access auditing pass, in both stores.
+- A request without a valid identity touches no memory.
+
+## Open decisions
+
+| Decision | What is known |
+|---|---|
+| Whether MCP over HTTP follows the API | [ADR 0016](../../architecture/adr/0016-mcp-stdio-server-with-five-tools.md) defers it to phase 4 "with the API"; FL-102 checks what the SDK provides |
+
+## Work items
+
+| ID | Title | Phase | Depends on | Status |
+|---|---|---|---|---|
+| FL-101 | ADR: the safeguards come before Postgres | 4 | None | Pending |
+| FL-102 | HTTP layer and caller identity read in primary sources | 4 | None | Pending |
+| FL-103 | ADR: how a caller is identified, and the HTTP layer | 4 | FL-102, FL-101 | Pending |
+| FL-104 | ADR: access labels on sources, inherited by facts | 4 | FL-101 | Pending |
+| FL-105 | ADR: a log of reads, separate from the audit log | 4 | FL-101 | Pending |
+| FL-106 | Callers in the store | 4 | FL-103 | Pending |
+| FL-107 | The HTTP API with caller identity | 4 | FL-106, FL-102 | Pending |
+| FL-108 | Per-fact access control in the read path | 4 | FL-104, FL-107 | Pending |
+| FL-109 | Read-access auditing | 4 | FL-105, FL-107 | Pending |
+| FL-110 | Two invented clinicians through the API | 4 | FL-108, FL-109 | Pending |
+
+### FL-101: ADR: the safeguards come before Postgres
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 4 |
+| Depends on | None |
+| Requirements | REQ-32, REQ-34 |
+| Components | `docs/architecture/` |
+
+**Objective.** Record why phase 4 starts with caller identity, access control and read auditing on SQLite, and Postgres follows.
+
+**Background.** EPIC-10 puts Postgres first and leaves identity open. The healthcare proof showed that the HIPAA technical safeguards are what Kronomind lacks ([`healthcare-rules.md`](../../research/industries/healthcare-rules.md), H2, H3).
+
+**Outcome.** An accepted ADR 0029, and EPIC-10 and the index agreeing with it.
+
+**Scope.**
+- ADR 0029, listed in `DECISIONS.md`.
+- EPIC-10 says what moved to this epic.
+
+**Non-goals.**
+- Any code.
+
+**Functional requirements.**
+1. The ADR names the alternatives rejected.
+
+**Technical requirements.**
+- The format of the other ADRs.
+
+**Constraints.**
+- [Engineering principles](../../../.claude/rules/engineering-principles.md).
+
+**Acceptance criteria.**
+- [ ] ADR 0029 is accepted by the owner.
+- [ ] `pnpm check` passes.
+
+**Validation.** `pnpm check`.
+
+**Completion evidence.** The commits and the owner's acceptance.
+
+### FL-102: HTTP layer and caller identity read in primary sources
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 4 |
+| Depends on | None |
+| Requirements | REQ-32 |
+| Components | `docs/research/` |
+
+**Objective.** Record what Node.js, the candidate frameworks and RFC 6750 say about the HTTP layer and bearer tokens, so that the ADRs rest on confirmed findings.
+
+**Background.** EPIC-10 lists the HTTP framework, or none, as not researched.
+
+**Outcome.** A research document with each finding labelled and cited.
+
+**Scope.**
+- `docs/research/technical/http-and-identity.md`.
+
+**Non-goals.**
+- Choosing; the ADR of FL-103 chooses.
+
+**Functional requirements.**
+1. Each finding has a URL, an access date and a label.
+
+**Technical requirements.**
+- The format of the other research documents.
+
+**Constraints.**
+- [Engineering principles](../../../.claude/rules/engineering-principles.md), "Accuracy".
+
+**Acceptance criteria.**
+- [ ] The document exists and every finding is labelled.
+- [ ] `pnpm check` passes.
+
+**Validation.** `pnpm check`.
+
+**Completion evidence.** The commit.
+
+### FL-103: ADR: how a caller is identified, and the HTTP layer
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 4 |
+| Depends on | FL-102, FL-101 |
+| Requirements | REQ-32, REQ-34 |
+| Components | `docs/architecture/` |
+
+**Objective.** Decide how a request proves who is calling, how that identity reaches the use cases, and what serves HTTP.
+
+**Background.** The MCP server takes its namespace at start-up and has no caller identity ([`MCP-TOOLS.md`](../../architecture/MCP-TOOLS.md)). HIPAA requires unique user identification and person or entity authentication (H2). FL-102 reads the options.
+
+**Outcome.** An accepted ADR.
+
+**Scope.**
+- ADR 0030: the caller, its token, where tokens are kept and how they are compared, the namespaces a caller may use, and the HTTP layer.
+
+**Non-goals.**
+- Single sign-on, OAuth and external identity providers.
+
+**Functional requirements.**
+1. The ADR says what a caller is, how one is created and revoked, and what a request without a valid identity receives.
+
+**Technical requirements.**
+- The format of the other ADRs.
+
+**Constraints.**
+- [`architecture.md`](../../../.claude/rules/architecture.md).
+
+**Acceptance criteria.**
+- [ ] ADR 0030 is accepted by the owner.
+- [ ] `pnpm check` passes.
+
+**Validation.** `pnpm check`.
+
+**Completion evidence.** The commit and the owner's acceptance.
+
+### FL-104: ADR: access labels on sources, inherited by facts
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 4 |
+| Depends on | FL-101 |
+| Requirements | REQ-34 |
+| Components | `docs/architecture/` |
+
+**Objective.** Decide what an access label is, how a fact gets it from its sources, and where the filter sits.
+
+**Background.** The research found per-fact access control additive: "a nullable label column plus a filter inside the single read path" ([`other-industries.md`](../../research/industries/other-industries.md)). EPIC-12 asks that a caller without access to a source gets no fact taken only from it, from any lane, from history or from a count.
+
+**Outcome.** An accepted ADR.
+
+**Scope.**
+- ADR 0031: the label, its inheritance by a fact with several sources, the caller's labels, and the read path that applies it.
+
+**Non-goals.**
+- Checking labels again when a source's permissions change later (EPIC-12, open).
+
+**Functional requirements.**
+1. The ADR says what a fact with sources of different labels shows to whom.
+
+**Technical requirements.**
+- The format of the other ADRs.
+
+**Constraints.**
+- [`data.md`](../../../.claude/rules/data.md).
+
+**Acceptance criteria.**
+- [ ] ADR 0031 is accepted by the owner.
+- [ ] `pnpm check` passes.
+
+**Validation.** `pnpm check`.
+
+**Completion evidence.** The commit and the owner's acceptance.
+
+### FL-105: ADR: a log of reads, separate from the audit log
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 4 |
+| Depends on | FL-101 |
+| Requirements | REQ-34 |
+| Components | `docs/architecture/` |
+
+**Objective.** Decide what a read record holds, where it is written, and how long it is kept.
+
+**Background.** HIPAA audit controls "record and examine activity" (H2). The research says read-access auditing should be "a new, separate log table; high volume". FHIR R4 records reads and queries in AuditEvent (F9).
+
+**Outcome.** An accepted ADR.
+
+**Scope.**
+- ADR 0032: the read record, its writer, and its retention.
+
+**Non-goals.**
+- Examining the log: a report a person runs comes later.
+
+**Functional requirements.**
+1. The ADR says what one recall writes, and that a read that fails is recorded too.
+
+**Technical requirements.**
+- The format of the other ADRs.
+
+**Constraints.**
+- [`data.md`](../../../.claude/rules/data.md).
+
+**Acceptance criteria.**
+- [ ] ADR 0032 is accepted by the owner.
+- [ ] `pnpm check` passes.
+
+**Validation.** `pnpm check`.
+
+**Completion evidence.** The commit and the owner's acceptance.
+
+### FL-106: Callers in the store
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 4 |
+| Depends on | FL-103 |
+| Requirements | REQ-32, REQ-34 |
+| Components | `@kronomind/core`, `@kronomind/storage` |
+
+**Objective.** Store callers and their token hashes as ADR 0030 decides, in both stores.
+
+**Background.** ADR 0030.
+
+**Outcome.** A caller can be created, found by token and revoked, through the store interface.
+
+**Scope.**
+- A migration, the store methods, the contract cases, and a command a person runs to create and revoke a caller.
+
+**Non-goals.**
+- The API: FL-107.
+
+**Functional requirements.**
+1. A token is never stored, only its hash.
+2. A revoked caller is never found by its token.
+
+**Technical requirements.**
+- A new numbered migration.
+
+**Constraints.**
+- [`data.md`](../../../.claude/rules/data.md).
+
+**Acceptance criteria.**
+- [ ] A contract test creates a caller, finds it by its token, revokes it, and no longer finds it, in both stores.
+- [ ] A test shows no token text is stored.
+- [ ] `pnpm check` passes.
+
+**Validation.** The storage contract suite and `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+### FL-107: The HTTP API with caller identity
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 4 |
+| Depends on | FL-106, FL-102 |
+| Requirements | REQ-32, REQ-34 |
+| Components | `apps/api` |
+
+**Objective.** Serve the use cases over HTTP, to callers who prove who they are.
+
+**Background.** EPIC-10, "An HTTP API application"; ADR 0030.
+
+**Outcome.** `apps/api`, a second composition root, with routes for recall, recording a structured fact, a fact's history and the proposals.
+
+**Scope.**
+- The app, its routes, its configuration, and its tests without a network port where the HTTP layer allows.
+
+**Non-goals.**
+- `remember` over HTTP, which sends text to an LLM.
+- MCP over HTTP.
+
+**Functional requirements.**
+1. A request without a valid token gets 401 and touches no memory.
+2. A caller uses only the namespaces it is allowed.
+3. Each route translates its input, calls one use case, and translates the `Result`.
+
+**Technical requirements.**
+- The HTTP layer of ADR 0030.
+
+**Constraints.**
+- [`architecture.md`](../../../.claude/rules/architecture.md).
+
+**Acceptance criteria.**
+- [ ] A test calls each route with and without a valid token.
+- [ ] A test shows a caller refused a namespace it is not allowed.
+- [ ] `pnpm check` passes.
+
+**Validation.** API tests and `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+### FL-108: Per-fact access control in the read path
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 4 |
+| Depends on | FL-104, FL-107 |
+| Requirements | REQ-34 |
+| Components | `@kronomind/core`, `@kronomind/storage`, `@kronomind/graph-rag`, `apps/api` |
+
+**Objective.** Let a caller read only the facts its access allows, as ADR 0031 decides.
+
+**Background.** ADR 0031; the success criterion of EPIC-12 for per-fact access control.
+
+**Outcome.** Every read returns only what the caller may see.
+
+**Scope.**
+- A migration for the label, the filter in both stores' read path, the caller's labels in the read query, and the API passing them.
+
+**Non-goals.**
+- Re-checking labels when a source changes.
+
+**Functional requirements.**
+1. A caller without access to a source gets no fact taken only from that source, from any retrieval lane, from fact history, or from a count.
+
+**Technical requirements.**
+- A new numbered migration; the contract suite gains the cases.
+
+**Constraints.**
+- [`data.md`](../../../.claude/rules/data.md).
+
+**Acceptance criteria.**
+- [ ] Contract tests show the rule for each lane, for history and for a count, in both stores.
+- [ ] An API test shows two callers seeing different facts of one namespace.
+- [ ] `pnpm check` passes.
+
+**Validation.** The storage contract suite, API tests and `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+### FL-109: Read-access auditing
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 4 |
+| Depends on | FL-105, FL-107 |
+| Requirements | REQ-34 |
+| Components | `@kronomind/core`, `@kronomind/storage`, `apps/api` |
+
+**Objective.** Record every read, as ADR 0032 decides.
+
+**Background.** ADR 0032; the success criterion of EPIC-12: "one record per recall, naming the caller and the facts returned".
+
+**Outcome.** A person can list who read which facts and when.
+
+**Scope.**
+- A migration for the read log, its write on every read, and a command a person runs to list it.
+
+**Non-goals.**
+- Alerts and analysis of the log.
+
+**Functional requirements.**
+1. Each recall writes one record naming the caller and the facts returned.
+2. A read refused for access is recorded too.
+
+**Technical requirements.**
+- A new numbered migration.
+
+**Constraints.**
+- [`data.md`](../../../.claude/rules/data.md).
+
+**Acceptance criteria.**
+- [ ] A test shows one record per recall, naming the caller and the facts returned.
+- [ ] A test shows a refused read recorded.
+- [ ] `pnpm check` passes.
+
+**Validation.** Contract and API tests, `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+### FL-110: Two invented clinicians through the API
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 4 |
+| Depends on | FL-108, FL-109 |
+| Requirements | REQ-34 |
+| Components | `apps/api`, `apps/mcp-server/evals` |
+
+**Objective.** Show, on invented data, the three safeguards working together.
+
+**Background.** The healthcare proof of EPIC-13 and EPIC-14, now with callers.
+
+**Outcome.** A test, and a section of the demo, in which two invented clinicians with different access read one invented patient's memory.
+
+**Scope.**
+- An API test on invented FHIR records with two callers and two labels.
+
+**Non-goals.**
+- Real data of any kind.
+
+**Functional requirements.**
+1. Each clinician sees only what their labels allow, and the read log names both.
+
+**Technical requirements.**
+- Invented data only, as ADR 0026 requires.
+
+**Constraints.**
+- [ADR 0026](../../architecture/adr/0026-healthcare-proof-before-phase-4.md).
+
+**Acceptance criteria.**
+- [ ] The test passes and shows both clinicians' reads in the log.
+- [ ] `pnpm check` passes.
+
+**Validation.** The API test and `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
