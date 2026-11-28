@@ -287,3 +287,44 @@ describe('the HTTP API, for callers with access labels', () => {
     expect(await listedBy(WARD_B_TOKEN)).toEqual([]);
   });
 });
+
+describe('the HTTP API, and the read log', () => {
+  it("records each caller's read with the facts it returned, and each refused request with no caller", async () => {
+    const { deps, send } = await createWardSession();
+    const fromA = RecordedSchema.parse(
+      await (await send(WARD_A_TOKEN, 'facts', factAbout('ward-a-app', 'ward:a'))).json(),
+    );
+
+    await send(WARD_A_TOKEN, 'recall?question=deployed');
+    await send(WARD_B_TOKEN, `facts/${encodeURIComponent(fromA.fact.fact_id)}/history`);
+    await send(WARD_B_TOKEN, 'proposals');
+    await send(`kmt_${'E'.repeat(43)}`, 'recall?question=deployed');
+    await app(deps).request(path('proposals'));
+    const records = await deps.store.listReadRecords({
+      namespace: NAMESPACE,
+      callerId: null,
+      factId: null,
+      readFrom: null,
+      readUntil: null,
+      limit: 10,
+    });
+
+    expect(
+      records.ok &&
+        records.value
+          .map(({ callerId, kind, outcome, factIds }) => ({ callerId, kind, outcome, factIds }))
+          .reverse(),
+    ).toEqual([
+      { callerId: 'c-a', kind: 'recall', outcome: 'ok', factIds: [fromA.fact.fact_id] },
+      { callerId: 'c-b', kind: 'fact_history', outcome: 'not_found', factIds: [] },
+      { callerId: 'c-b', kind: 'list_proposals', outcome: 'ok', factIds: [] },
+      { callerId: null, kind: 'refused', outcome: 'unauthorized', factIds: [] },
+      { callerId: null, kind: 'refused', outcome: 'unauthorized', factIds: [] },
+    ]);
+  });
+});
+
+/** The API on the given dependencies, for a request sent without the session's helper. */
+function app(deps: ReturnType<typeof createTestDeps>) {
+  return createApi({ ...deps, log: () => {} });
+}

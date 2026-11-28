@@ -12,6 +12,8 @@ export type { ExplainedAuditEntry, FactHistoryEntry, GetFactHistoryInput } from 
 export type { GiveFeedbackDeps, GiveFeedbackInput } from './give-feedback.ts';
 export { giveFeedback } from './give-feedback.ts';
 export { getFactHistory } from './get-fact-history.ts';
+export type { PendingProposal } from './list-pending-proposals.ts';
+export { listPendingProposals } from './list-pending-proposals.ts';
 export type { RecalledFact, RecallInput, RecallSettings } from './recall.ts';
 export { DEFAULT_RECALL_SETTINGS, recall, recallWithSettings } from './recall.ts';
 export type { RememberedFact } from './read-remembered-facts.ts';

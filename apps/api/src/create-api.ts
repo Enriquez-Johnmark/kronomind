@@ -7,7 +7,7 @@ import {
   NamespaceSchema,
   type OperationDeps,
 } from '@kronomind/core';
-import { getFactHistory, recall, recordStructuredFacts } from '@kronomind/graph-rag';
+import { getFactHistory, listPendingProposals, recall, recordStructuredFacts } from '@kronomind/graph-rag';
 import {
   buildFactInputShape,
   readFactInput,
@@ -106,6 +106,23 @@ const RecordFactBodySchema = (deps: ApiDeps) =>
     }),
   });
 
+/**
+ * Records a refused request in the read log (ADR 0032). The request is refused whether or not
+ * the record is written, so a failure is logged and the answer stays 401.
+ */
+async function recordRefusal(deps: ApiDeps, namespace: Namespace): Promise<void> {
+  const recorded = await deps.store.recordRead({
+    id: deps.newId(),
+    namespace,
+    callerId: null,
+    readAt: deps.now(),
+    kind: 'refused',
+    outcome: 'unauthorized',
+    factIds: [],
+  });
+  if (!recorded.ok) deps.log(`A refused request was not recorded: ${recorded.error.message}`);
+}
+
 /** The dependencies of one request: the API's, with the access labels of the caller making it (ADR 0031). */
 function forCaller(deps: ApiDeps, caller: Caller): OperationDeps {
   return { ...deps, caller };
@@ -116,23 +133,28 @@ function forCaller(deps: ApiDeps, caller: Caller): OperationDeps {
  * request names a caller of that namespace with a bearer token (ADR 0030). Each route translates
  * its input, calls one use case, and translates the result into the JSON the MCP tools return
  * (`@kronomind/transport-json`). Each request reads with its caller's access labels (ADR 0031,
- * FL-108). There is no read log yet: FL-109.
+ * FL-108); each read, and each refused request, is recorded in the read log (ADR 0032, FL-109).
  */
 export function createApi(deps: ApiDeps): Hono<ApiEnv> {
   const app = new Hono<ApiEnv>();
 
   app.use('/n/:namespace/*', async (c, next) => {
     const namespace = NamespaceSchema.safeParse(c.req.param('namespace'));
+    // ADR 0032 and 0033: a refused request is recorded with no caller, in the namespace it named.
+    const refuseAndRecord = async (withToken: boolean) => {
+      if (namespace.success) await recordRefusal(deps, namespace.data);
+      return refuse(c, withToken);
+    };
     const header = c.req.header('authorization');
-    if (header === undefined) return refuse(c, false);
+    if (header === undefined) return refuseAndRecord(false);
     const token = BEARER.exec(header)?.[1];
-    if (token === undefined || !namespace.success) return refuse(c, true);
+    if (token === undefined || !namespace.success) return refuseAndRecord(true);
     const found = await deps.store.findCallerByTokenDigest({
       namespace: namespace.data,
       digest: await digestToken(token),
     });
     if (!found.ok) return answerError(c, found.error);
-    if (found.value === null) return refuse(c, true);
+    if (found.value === null) return refuseAndRecord(true);
     c.set('caller', found.value);
     c.set('namespace', namespace.data);
     return next();
@@ -208,14 +230,13 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
   });
 
   app.get('/n/:namespace/proposals', async (c) => {
-    const pending = await deps.store.listPendingProposals({
+    const pending = await listPendingProposals(forCaller(deps, c.get('caller')), {
       namespace: c.get('namespace'),
-      access: c.get('caller').accessLabels,
     });
     if (!pending.ok) return answerError(c, pending.error);
     return c.json(
       {
-        proposals: pending.value.map(({ proposal, storedFact }) => ({
+        proposals: pending.value.proposals.map(({ proposal, storedFact }) => ({
           proposal_id: proposal.id,
           kind: proposal.supersession.kind,
           proposed_at: proposal.proposedAt,
