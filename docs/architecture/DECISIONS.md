@@ -33,9 +33,10 @@ The index of architecture decision records. Each record is short: what was decid
 | [0027](adr/0027-a-negated-clinical-fact-is-a-specific-predicate.md) | A negated clinical fact is a specific predicate | Accepted |
 | [0028](adr/0028-a-measured-value-is-a-fact-about-a-measurement-series.md) | A measured value is a fact about a measurement series, with a unit beside its value | Accepted |
 | [0029](adr/0029-the-safeguards-come-before-postgres.md) | Caller identity, access control and read auditing come before Postgres | Accepted |
-| [0030](adr/0030-a-caller-proves-who-they-are-with-a-hashed-bearer-token.md) | A caller proves who they are with a bearer token stored only as a hash; Hono serves HTTP | Accepted |
+| [0030](adr/0030-a-caller-proves-who-they-are-with-a-hashed-bearer-token.md) | A caller proves who they are with a bearer token stored only as a hash; Hono serves HTTP | Accepted; two points superseded by 0033 |
 | [0031](adr/0031-access-labels-sit-on-sources-and-facts-inherit-them.md) | Access labels sit on sources, facts inherit them, and the read path filters by them | Accepted |
 | [0032](adr/0032-every-read-by-a-caller-is-recorded-in-a-read-log.md) | Every read by a caller is recorded in a read log, separate from the audit log | Accepted |
+| [0033](adr/0033-a-token-is-looked-up-within-its-namespace.md) | A token is looked up within the namespace of the request, and found by its digest alone | Accepted |
 
 ## How the research questions were settled
 
