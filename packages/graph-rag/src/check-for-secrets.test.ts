@@ -30,6 +30,7 @@ const SAMPLES: Record<SecretKind, string> = {
   slack_token: ['xox', 'b-', '1234567890-', '1234567890-', filler(24)].join(''),
   url_credentials: ['https://', 'deploy', ':', 'hunter2horse', '@', 'git.example.com/shop.git'].join(''),
   credential_assignment: ['DB_PASS', 'WORD = "', 'correct horse battery', '"'].join(''),
+  kronomind_caller_token: ['km', 't_', filler(43, 'aB3dE5gH7jK9mN1pQ2rS4tU6vW8xY0z-_')].join(''),
 };
 
 /** Places a secret inside an ordinary note, as an agent would send it. */

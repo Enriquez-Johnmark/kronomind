@@ -9,7 +9,8 @@ export type SecretKind =
   | 'openai_api_key'
   | 'slack_token'
   | 'url_credentials'
-  | 'credential_assignment';
+  | 'credential_assignment'
+  | 'kronomind_caller_token';
 
 export type SecretPattern = {
   readonly kind: SecretKind;
@@ -93,6 +94,12 @@ export const SECRET_PATTERNS: readonly SecretPattern[] = [
       // Gitleaks rule `github-fine-grained-pat`.
       /github_pat_\w{82}/,
     ],
+  },
+  {
+    kind: 'kronomind_caller_token',
+    description: 'a Kronomind caller token',
+    // ADR 0030: `kmt_` and 32 random bytes in base64url, 43 characters.
+    regexes: [/\bkmt_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/],
   },
   {
     kind: 'anthropic_api_key',
