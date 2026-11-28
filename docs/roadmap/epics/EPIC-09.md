@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 3 |
 | Packages | `packages/maintenance`, `@factloom/core`, `@factloom/storage`, `@factloom/graph-rag`, `apps/mcp-server` |
 | Requirements | REQ-20, REQ-21, REQ-22, REQ-23, REQ-24 (absorbing REQ-CA-05, REQ-CA-09) |

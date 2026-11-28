@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 0-1 |
 | Packages | `@factloom/graph-rag`, `apps/mcp-server` |
 | Requirements | REQ-13, REQ-14, REQ-19, REQ-26, REQ-30, REQ-31, REQ-36 |

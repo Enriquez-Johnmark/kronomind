@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 1, 3 |
 | Packages | `apps/mcp-server`; FL-082 also `@factloom/graph-rag` and `@factloom/maintenance` |
 | Requirements | REQ-04, REQ-09, REQ-10, REQ-11, REQ-12, REQ-13, REQ-25, REQ-29, REQ-35, REQ-36, REQ-37 |

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 0-2 |
 | Packages | `apps/mcp-server` (the directory `evals/`), exercising `packages/graph-rag`, `packages/core` and `packages/storage` |
 | Requirements | REQ-30, REQ-35, REQ-37, REQ-38 |

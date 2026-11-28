@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 0-1 |
 | Packages | `packages/core` |
 | Requirements | REQ-01, REQ-02, REQ-06, REQ-07, REQ-08, REQ-09, REQ-14, REQ-15, REQ-24, REQ-25, REQ-26, REQ-27 |

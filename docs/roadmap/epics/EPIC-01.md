@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 0-1, 3 |
 | Packages | Repository root, and every package: `packages/core`, `packages/graph-rag`, `packages/storage`, `apps/mcp-server` |
 | Requirements | REQ-12, REQ-28, REQ-29 |
