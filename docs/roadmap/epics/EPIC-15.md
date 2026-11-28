@@ -53,9 +53,7 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 
 ## Open decisions
 
-| Decision | What is known |
-|---|---|
-| Whether MCP over HTTP follows the API | [ADR 0016](../../architecture/adr/0016-mcp-stdio-server-with-five-tools.md) defers it to phase 4 "with the API"; FL-102 checks what the SDK provides |
+None. Whether MCP over HTTP follows the API was left out of this epic by the owner on 2026-11-28, and stays an open decision of [EPIC-10](EPIC-10.md).
 
 ## Work items
 
@@ -404,6 +402,7 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 - A migration for the label, the filter in both stores' read path, the caller's labels in the read query, and the API passing them.
 
 **Non-goals.**
+- Reading a label from a FHIR record's `meta.security`: FL-110, its first use. Tests set labels directly.
 - Re-checking labels when a source changes.
 
 **Functional requirements.**
@@ -448,7 +447,7 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 
 **Functional requirements.**
 1. Each recall writes one record naming the caller and the facts returned.
-2. A read refused for access is recorded too.
+2. A read refused for access is recorded too. A refused request whose token matches no caller in the namespace, including a token of another namespace, is recorded with no caller, the namespace of its path, the outcome `unauthorized` and no facts ([ADR 0033](../../architecture/adr/0033-a-token-is-looked-up-within-its-namespace.md)). Whether many such requests can fill the log is Q-88.
 
 **Technical requirements.**
 - A new numbered migration.
@@ -483,6 +482,7 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 
 **Scope.**
 - An API test on invented FHIR records with two callers and two labels.
+- The FHIR import reading a source's access label from the record's `meta.security`, where the person importing asks it to ([ADR 0031](../../architecture/adr/0031-access-labels-sit-on-sources-and-facts-inherit-them.md)).
 
 **Non-goals.**
 - Real data of any kind.
