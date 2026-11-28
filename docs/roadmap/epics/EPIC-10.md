@@ -90,9 +90,9 @@ Each must be decided, and recorded in an ADR where it is a design decision, befo
 | Where the storage contract suite lives | [`SYSTEM-BOUNDARIES.md`](../../architecture/SYSTEM-BOUNDARIES.md) says "a shared place". It needs a test framework, which `core` must not import |
 | How Postgres is provided to `pnpm check` locally and in CI | Not decided. The check must stay one command |
 | Whether data moves from an existing SQLite file to Postgres | Not required by REQ-32. If it is wanted, it is its own work item |
-| The HTTP framework, or none | Not researched |
-| How a request names its namespace and proves who is calling | The MCP server takes its namespace at start-up and has no caller identity. An API serving several callers needs both. This also prepares [EPIC-11](EPIC-11.md) |
-| Whether read-access auditing belongs in the API layer or in the core | Left open by the [research on other domains](../../research/industries/other-industries.md). Needed by some domains in [EPIC-12](EPIC-12.md), not by this epic |
+| The HTTP framework, or none | Moved to [EPIC-15](EPIC-15.md), FL-102 and FL-103 ([ADR 0029](../../architecture/adr/0029-the-safeguards-come-before-postgres.md)) |
+| How a request names its namespace and proves who is calling | Moved to [EPIC-15](EPIC-15.md), FL-103 ([ADR 0029](../../architecture/adr/0029-the-safeguards-come-before-postgres.md)) |
+| Whether read-access auditing belongs in the API layer or in the core (moved to [EPIC-15](EPIC-15.md), FL-105) | Left open by the [research on other domains](../../research/industries/other-industries.md). Needed by some domains in [EPIC-12](EPIC-12.md), not by this epic |
 | Whether phase 4 also gives the MCP server an HTTP transport | [ADR 0016](../../architecture/adr/0016-mcp-stdio-server-with-five-tools.md) defers an HTTP transport to phase 4 "with the API". REQ-32 names only the HTTP API |
 | Which package holds the LLM client and the embedder, and whether `apps/api` needs them at all | They move only when a second app needs them |
 | Whether private deployment and row-level security are part of this phase | The [research on other domains](../../research/industries/other-industries.md) says both are "already planned for phase 4". REQ-32 does not include them |
