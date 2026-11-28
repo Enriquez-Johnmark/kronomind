@@ -101,14 +101,22 @@ const RecordFactBodySchema = (deps: ApiDeps) =>
       kind: z.string().min(1),
       locator: z.string().min(1).nullable().default(null),
       version: z.string().min(1).nullable().default(null),
+      // FL-108: one of the caller's own labels, checked in the route; left out, the source is open.
+      access_label: z.string().min(1).optional(),
     }),
   });
+
+/** The dependencies of one request: the API's, with the access labels of the caller making it (ADR 0031). */
+function forCaller(deps: ApiDeps, caller: Caller): OperationDeps {
+  return { ...deps, access: caller.accessLabels };
+}
 
 /**
  * The HTTP API of FL-107, as a Hono app: every route is under `/n/:namespace/`, and every
  * request names a caller of that namespace with a bearer token (ADR 0030). Each route translates
  * its input, calls one use case, and translates the result into the JSON the MCP tools return
- * (`@kronomind/transport-json`). There is no access filter and no read log yet: FL-108 and FL-109.
+ * (`@kronomind/transport-json`). Each request reads with its caller's access labels (ADR 0031,
+ * FL-108). There is no read log yet: FL-109.
  */
 export function createApi(deps: ApiDeps): Hono<ApiEnv> {
   const app = new Hono<ApiEnv>();
@@ -148,17 +156,14 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
         code: 'invalid_input',
         message: 'limit must be a whole number from 1 to 100.',
       });
-    const recalled = await recall(
-      { ...deps, access: null },
-      {
-        namespace: c.get('namespace'),
-        question: c.req.query('question') ?? '',
-        validAt: validAt.value,
-        knownAt: knownAt.value,
-        limit: limit.data,
-        includeArchived: c.req.query('include_archived') === 'true',
-      },
-    );
+    const recalled = await recall(forCaller(deps, c.get('caller')), {
+      namespace: c.get('namespace'),
+      question: c.req.query('question') ?? '',
+      validAt: validAt.value,
+      knownAt: knownAt.value,
+      limit: limit.data,
+      includeArchived: c.req.query('include_archived') === 'true',
+    });
     if (!recalled.ok) return answerError(c, recalled.error);
     recordUsage(
       deps,
@@ -173,15 +178,19 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
     if (!body.success) return answerError(c, { code: 'invalid_input', message: z.prettifyError(body.error) });
     const fact = readFactInput(body.data.fact);
     if (!fact.ok) return answerError(c, fact.error);
-    const recorded = await recordStructuredFacts(
-      { ...deps, access: null },
-      {
-        namespace: c.get('namespace'),
-        facts: [fact.value],
-        source: body.data.source,
-        trigger: 'agent',
-      },
-    );
+    const { access_label: accessLabel, ...source } = body.data.source;
+    const caller = c.get('caller');
+    if (accessLabel !== undefined && !caller.accessLabels.includes(accessLabel))
+      return answerError(c, {
+        code: 'invalid_input',
+        message: 'The access label must be one of the labels of the caller.',
+      });
+    const recorded = await recordStructuredFacts(forCaller(deps, caller), {
+      namespace: c.get('namespace'),
+      facts: [fact.value],
+      source: accessLabel === undefined ? source : { ...source, accessLabel },
+      trigger: 'agent',
+    });
     if (!recorded.ok) return answerError(c, recorded.error);
     const [first] = recorded.value.facts;
     if (first === undefined)
@@ -190,19 +199,19 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
   });
 
   app.get('/n/:namespace/facts/:factId/history', async (c) => {
-    const history = await getFactHistory(
-      { ...deps, access: null },
-      {
-        namespace: c.get('namespace'),
-        factId: c.req.param('factId'),
-      },
-    );
+    const history = await getFactHistory(forCaller(deps, c.get('caller')), {
+      namespace: c.get('namespace'),
+      factId: c.req.param('factId'),
+    });
     if (!history.ok) return answerError(c, history.error);
     return c.json(toFactHistoryOutput(history.value.entries), 200);
   });
 
   app.get('/n/:namespace/proposals', async (c) => {
-    const pending = await deps.store.listPendingProposals({ namespace: c.get('namespace'), access: null });
+    const pending = await deps.store.listPendingProposals({
+      namespace: c.get('namespace'),
+      access: c.get('caller').accessLabels,
+    });
     if (!pending.ok) return answerError(c, pending.error);
     return c.json(
       {

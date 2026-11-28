@@ -42,6 +42,8 @@ export async function findConflictCandidates(
       `The valid period must end after it starts: ${input.validFrom} to ${input.validTo} was given.`,
     );
   }
+  // Every live fact, whoever the operation runs for: the store enforces the single-value rule
+  // over all of them at commit, so a candidate a caller may not read must still be found (FL-108).
   const listed = await deps.store.listFacts({
     namespace: input.namespace,
     subjectEntityId: input.subjectEntityId,

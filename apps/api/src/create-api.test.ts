@@ -1,5 +1,5 @@
 // The HTTP API of FL-107 through Hono's app.request, with no network port. Every caller is invented.
-import { createTestDeps, digestToken } from '@kronomind/core';
+import { createTestDeps, digestToken, proposeChange } from '@kronomind/core';
 import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import {
   FactHistoryOutputSchema,
@@ -159,5 +159,131 @@ describe('the HTTP API', () => {
     expect([invalid.status, missing.status]).toEqual([400, 404]);
     expect(ErrorSchema.parse(await invalid.json()).error.code).toBe('invalid_input');
     expect(ErrorSchema.parse(await missing.json()).error.code).toBe('not_found');
+  });
+});
+
+const WARD_A_TOKEN = `kmt_${'C'.repeat(43)}`;
+const WARD_B_TOKEN = `kmt_${'D'.repeat(43)}`;
+
+/** An API with two invented callers in one namespace: one holds `ward:a`, the other `ward:b`. */
+async function createWardSession() {
+  const deps = createTestDeps({ now: '2026-06-01', domain: softwareDevelopmentDomain });
+  for (const [id, label, token] of [
+    ['c-a', 'ward:a', WARD_A_TOKEN],
+    ['c-b', 'ward:b', WARD_B_TOKEN],
+  ] as const) {
+    const created = await deps.store.createCaller({
+      caller: {
+        id,
+        namespace: NAMESPACE,
+        name: `Invented caller of ${label}`,
+        accessLabels: [label],
+        createdAt: deps.now(),
+        revokedAt: null,
+      },
+      token: {
+        id: `t-${id}`,
+        callerId: id,
+        namespace: NAMESPACE,
+        digest: await digestToken(token),
+        createdAt: deps.now(),
+        revokedAt: null,
+      },
+    });
+    if (!created.ok) throw new Error(created.error.message);
+  }
+  const app = createApi({ ...deps, log: () => {} });
+  const send = (token: string, rest: string, body?: unknown) =>
+    app.request(path(rest), {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  return { deps, send };
+}
+
+/** A fact about a repository of the given name, from an agent note with the given access label, if any. */
+function factAbout(repository: string, accessLabel?: string) {
+  return {
+    fact: {
+      subject: { type: 'repository', name: repository },
+      predicate: 'deploys_to',
+      object: { value: 'Fly.io' },
+      statement: `${repository} is deployed to Fly.io.`,
+    },
+    source: { kind: 'agent_note', ...(accessLabel === undefined ? {} : { access_label: accessLabel }) },
+  };
+}
+
+const RecordedSchema = z.object({ fact: RecordedFactOutputSchema });
+
+describe('the HTTP API, for callers with access labels', () => {
+  it('shows each caller only the facts of the sources it may read, in recall and in history', async () => {
+    const { send } = await createWardSession();
+    const fromA = RecordedSchema.parse(
+      await (await send(WARD_A_TOKEN, 'facts', factAbout('ward-a-app', 'ward:a'))).json(),
+    );
+    const fromB = RecordedSchema.parse(
+      await (await send(WARD_B_TOKEN, 'facts', factAbout('ward-b-app', 'ward:b'))).json(),
+    );
+    const open = RecordedSchema.parse(
+      await (await send(WARD_A_TOKEN, 'facts', factAbout('shared-app'))).json(),
+    );
+    const recalledBy = async (token: string) =>
+      RecallOutputSchema.parse(await (await send(token, 'recall?question=deployed')).json())
+        .facts.map((found) => found.fact_id)
+        .sort();
+
+    const historyOfBByA = await send(WARD_A_TOKEN, `facts/${encodeURIComponent(fromB.fact.fact_id)}/history`);
+    const historyOfBByB = await send(WARD_B_TOKEN, `facts/${encodeURIComponent(fromB.fact.fact_id)}/history`);
+
+    expect(await recalledBy(WARD_A_TOKEN)).toEqual([fromA.fact.fact_id, open.fact.fact_id].sort());
+    expect(await recalledBy(WARD_B_TOKEN)).toEqual([fromB.fact.fact_id, open.fact.fact_id].sort());
+    expect([historyOfBByA.status, historyOfBByB.status]).toEqual([404, 200]);
+  });
+
+  it("refuses an access label that is not one of the caller's own with 400, and records nothing", async () => {
+    const { send } = await createWardSession();
+
+    const refused = await send(WARD_A_TOKEN, 'facts', factAbout('ward-b-app', 'ward:b'));
+    const recalled = await send(WARD_B_TOKEN, 'recall?question=deployed');
+
+    expect(refused.status).toBe(400);
+    expect(ErrorSchema.parse(await refused.json()).error.code).toBe('invalid_input');
+    expect(RecallOutputSchema.parse(await recalled.json()).facts).toEqual([]);
+  });
+
+  it('lists a pending proposal only to a caller who may read the fact it would change', async () => {
+    const { deps, send } = await createWardSession();
+    const fromA = RecordedSchema.parse(
+      await (await send(WARD_A_TOKEN, 'facts', factAbout('ward-a-app', 'ward:a'))).json(),
+    );
+    const proposed = await proposeChange(deps, {
+      namespace: NAMESPACE,
+      trigger: 'maintenance',
+      reasonCode: 'judged_wrong',
+      storedFactId: fromA.fact.fact_id,
+      supersession: { kind: 'retraction' },
+      newFact: null,
+      source: {
+        kind: 'agent_note',
+        locator: null,
+        version: null,
+        content: 'An invented note.',
+        observedAt: deps.now(),
+      },
+    });
+    if (!proposed.ok) throw new Error(proposed.error.message);
+    const ProposalsSchema = z.object({ proposals: z.array(z.object({ proposal_id: z.string() })) });
+    const listedBy = async (token: string) =>
+      ProposalsSchema.parse(await (await send(token, 'proposals')).json()).proposals.map(
+        (pending) => pending.proposal_id,
+      );
+
+    expect(await listedBy(WARD_A_TOKEN)).toEqual([proposed.value.proposalId]);
+    expect(await listedBy(WARD_B_TOKEN)).toEqual([]);
   });
 });
