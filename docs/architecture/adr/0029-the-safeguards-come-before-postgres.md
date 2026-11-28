@@ -1,6 +1,6 @@
 # Caller identity, access control and read auditing come before Postgres
 
-Status: proposed.
+Status: accepted, by the owner on 2026-11-28.
 
 Phase 4 is split. Its first part, [EPIC-15](../../roadmap/epics/EPIC-15.md), builds an HTTP API on the SQLite store with three safeguards: every request names a caller who proves who they are, a caller reads only the facts their access allows, and every read is recorded. Its second part, [EPIC-10](../../roadmap/epics/EPIC-10.md), keeps the Postgres store, the shared contract suite and the move of the software development domain. The MCP server over stdio stays as it is: one user, one namespace, no caller identity.
 
