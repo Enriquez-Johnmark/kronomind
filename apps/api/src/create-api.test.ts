@@ -104,6 +104,25 @@ describe('the HTTP API', () => {
     expect(facts.ok && facts.value).toEqual([]);
   });
 
+  it('refuses every route with 401 when the token is missing or unknown', async () => {
+    const { send } = await createSession();
+    const routes = [
+      { rest: 'recall?question=deploy' },
+      { rest: 'facts', body: FACT },
+      { rest: 'facts/f-1/history' },
+      { rest: 'proposals' },
+    ];
+
+    const statuses = [];
+    for (const route of routes) {
+      for (const token of [null, OTHER_TOKEN]) {
+        statuses.push((await send(route.rest, { token, body: route.body })).status);
+      }
+    }
+
+    expect(statuses).toEqual(Array.from({ length: 8 }, () => 401));
+  });
+
   it('records a fact, recalls it, and shows its history, in the JSON of the MCP tools', async () => {
     const { send } = await createSession();
 
