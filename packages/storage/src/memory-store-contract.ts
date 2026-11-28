@@ -3,6 +3,8 @@
 // The suite calls only MemoryStore methods and builds every change set by hand, except the
 // purge cases, which run purgeContent of core: what they test is what it leaves readable.
 import type {
+  Caller,
+  CallerToken,
   AuditEntry,
   Change,
   ChangeSet,
@@ -1455,6 +1457,130 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     const listed = await store.listPendingProposals({ namespace: NAMESPACE });
     expect(listed.ok && listed.value.map((pending) => pending.proposal)).toEqual([retraction]);
   });
+  // --- Callers (FL-106, ADR 0030) ---
+  const DIGEST_A = 'a'.repeat(64);
+  const DIGEST_B = 'b'.repeat(64);
+  const caller = (id: string, fields: Partial<Caller> = {}): Caller => ({
+    id,
+    namespace: NAMESPACE,
+    name: `Invented clinician ${id}`,
+    accessLabels: ['ward:cardiology'],
+    createdAt: at('2026-06-01'),
+    revokedAt: null,
+    ...fields,
+  });
+  const token = (
+    id: string,
+    callerId: string,
+    digest: string,
+    fields: Partial<CallerToken> = {},
+  ): CallerToken => ({
+    id,
+    callerId,
+    namespace: NAMESPACE,
+    digest,
+    createdAt: at('2026-06-01'),
+    revokedAt: null,
+    ...fields,
+  });
+
+  test('I1: a caller created with a token is found by its digest, and no caller by another digest', async () => {
+    const created = await store.createCaller({ caller: caller('c-1'), token: token('t-1', 'c-1', DIGEST_A) });
+
+    const found = await store.findCallerByTokenDigest({ namespace: NAMESPACE, digest: DIGEST_A });
+    const other = await store.findCallerByTokenDigest({ namespace: NAMESPACE, digest: DIGEST_B });
+    expect(created.ok).toBe(true);
+    expect(found.ok && found.value).toEqual(caller('c-1'));
+    expect(other.ok && other.value).toBeNull();
+  });
+
+  const createWithTwoTokens = async () => {
+    const created = await store.createCaller({ caller: caller('c-1'), token: token('t-1', 'c-1', DIGEST_A) });
+    const added = await store.addCallerToken(token('t-2', 'c-1', DIGEST_B, { createdAt: at('2026-06-02') }));
+    if (!created.ok || !added.ok) throw new Error('The caller could not be created.');
+  };
+  const findBy = async (digest: string, namespace = NAMESPACE) => {
+    const found = await store.findCallerByTokenDigest({ namespace, digest });
+    if (!found.ok) throw new Error(found.error.message);
+    return found.value?.id ?? null;
+  };
+
+  test('I2: a revoked token no longer finds its caller, and the other token of the caller still does', async () => {
+    await createWithTwoTokens();
+
+    const revoked = await store.revokeCallerToken({
+      namespace: NAMESPACE,
+      tokenId: 't-1',
+      revokedAt: at('2026-06-03'),
+    });
+
+    expect(revoked.ok).toBe(true);
+    expect([await findBy(DIGEST_A), await findBy(DIGEST_B)]).toEqual([null, 'c-1']);
+  });
+  test('I3: a revoked caller is found by none of its tokens', async () => {
+    await createWithTwoTokens();
+
+    const revoked = await store.revokeCaller({
+      namespace: NAMESPACE,
+      callerId: 'c-1',
+      revokedAt: at('2026-06-03'),
+    });
+
+    expect(revoked.ok).toBe(true);
+    expect([await findBy(DIGEST_A), await findBy(DIGEST_B)]).toEqual([null, null]);
+  });
+  test('I4: a token whose digest is already recorded returns already_exists and changes nothing', async () => {
+    await createWithTwoTokens();
+
+    const again = await store.createCaller({ caller: caller('c-2'), token: token('t-3', 'c-2', DIGEST_A) });
+
+    expect(again.ok ? null : again.error.code).toBe('already_exists');
+    expect(await findBy(DIGEST_A)).toBe('c-1');
+  });
+  test('I5: a caller is found in its own namespace only', async () => {
+    await createWithTwoTokens();
+
+    expect(await findBy(DIGEST_A, 'repo:other')).toBeNull();
+  });
+  test('I6: revoking a caller or a token twice returns already_invalidated, and an unknown one not_found', async () => {
+    await createWithTwoTokens();
+    await store.revokeCaller({ namespace: NAMESPACE, callerId: 'c-1', revokedAt: at('2026-06-03') });
+    await store.revokeCallerToken({ namespace: NAMESPACE, tokenId: 't-1', revokedAt: at('2026-06-03') });
+
+    const results = [
+      await store.revokeCaller({ namespace: NAMESPACE, callerId: 'c-1', revokedAt: at('2026-06-04') }),
+      await store.revokeCallerToken({ namespace: NAMESPACE, tokenId: 't-1', revokedAt: at('2026-06-04') }),
+      await store.revokeCaller({ namespace: NAMESPACE, callerId: 'c-missing', revokedAt: at('2026-06-04') }),
+      await store.addCallerToken(token('t-9', 'c-1', 'c'.repeat(64))),
+    ];
+
+    expect(results.map((result) => (result.ok ? null : result.error.code))).toEqual([
+      'already_invalidated',
+      'already_invalidated',
+      'not_found',
+      'already_invalidated',
+    ]);
+  });
+
+  test('I7: listing callers gives each with its tokens by identifier and dates, and no digest', async () => {
+    await createWithTwoTokens();
+    await store.revokeCallerToken({ namespace: NAMESPACE, tokenId: 't-1', revokedAt: at('2026-06-03') });
+
+    const listed = await store.listCallers({ namespace: NAMESPACE });
+    const elsewhere = await store.listCallers({ namespace: 'repo:other' });
+
+    expect(listed.ok && listed.value).toEqual([
+      {
+        caller: caller('c-1'),
+        tokens: [
+          { id: 't-1', createdAt: at('2026-06-01'), revokedAt: at('2026-06-03') },
+          { id: 't-2', createdAt: at('2026-06-02'), revokedAt: null },
+        ],
+      },
+    ]);
+    expect(elsewhere.ok && elsewhere.value).toEqual([]);
+  });
+
   // --- A unit beside a value (FL-099, ADR 0028) ---
   const measured = fact('hba1c-1', 'measured_as', '6.8', {
     object: { kind: 'value', value: '6.8', unit: '%' },

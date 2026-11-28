@@ -1,3 +1,4 @@
+import type { Caller, CallerToken } from './caller.ts';
 import type { AuditAction, AuditEntry } from './audit.ts';
 import { type Change, type ChangeSet, ChangeSetSchema } from './change-set.ts';
 import { normaliseEntityName } from './entity-name.ts';
@@ -777,6 +778,9 @@ export function createInMemoryStore(): MemoryStore {
   // Usage is bookkeeping, not memory, so it is kept beside the state, not in it.
   const factUsage = new Map<string, FactUsage>();
   const usageTrackingStart = new Map<Namespace, Timestamp>();
+  // Callers are not memory either (ADR 0030): kept beside the state, by identifier.
+  const callers = new Map<string, Caller>();
+  const callerTokens = new Map<string, CallerToken>();
 
   /**
    * Builds what a read returns for one fact, with its confidence at the read's known-at date,
@@ -987,6 +991,88 @@ export function createInMemoryStore(): MemoryStore {
       return Promise.resolve(ok(structuredClone(found)));
     },
 
+    createCaller({ caller, token }) {
+      if (token.callerId !== caller.id || token.namespace !== caller.namespace) {
+        return Promise.resolve(
+          err('invalid_input', `The token ${token.id} is not of the caller ${caller.id} in its namespace.`),
+        );
+      }
+      const digestTaken = [...callerTokens.values()].some((stored) => stored.digest === token.digest);
+      if (callers.has(caller.id) || callerTokens.has(token.id) || digestTaken) {
+        return Promise.resolve(
+          err('already_exists', `The caller ${caller.id} or its token is already recorded.`),
+        );
+      }
+      callers.set(caller.id, caller);
+      callerTokens.set(token.id, token);
+      return Promise.resolve(ok(null));
+    },
+    addCallerToken(token) {
+      const owner = callers.get(token.callerId);
+      if (owner === undefined || owner.namespace !== token.namespace) {
+        return Promise.resolve(err('not_found', `No caller ${token.callerId} in this namespace.`));
+      }
+      if (owner.revokedAt !== null) {
+        return Promise.resolve(err('already_invalidated', `The caller ${owner.id} is revoked.`));
+      }
+      if (
+        callerTokens.has(token.id) ||
+        [...callerTokens.values()].some((stored) => stored.digest === token.digest)
+      ) {
+        return Promise.resolve(
+          err('already_exists', `The token ${token.id} or its digest is already recorded.`),
+        );
+      }
+      callerTokens.set(token.id, token);
+      return Promise.resolve(ok(null));
+    },
+    revokeCaller(input) {
+      const stored = callers.get(input.callerId);
+      if (stored === undefined || stored.namespace !== input.namespace) {
+        return Promise.resolve(err('not_found', `No caller ${input.callerId} in this namespace.`));
+      }
+      if (stored.revokedAt !== null) {
+        return Promise.resolve(
+          err('already_invalidated', `The caller ${input.callerId} is already revoked.`),
+        );
+      }
+      callers.set(stored.id, { ...stored, revokedAt: input.revokedAt });
+      return Promise.resolve(ok(null));
+    },
+    revokeCallerToken(input) {
+      const stored = callerTokens.get(input.tokenId);
+      if (stored === undefined || stored.namespace !== input.namespace) {
+        return Promise.resolve(err('not_found', `No caller token ${input.tokenId} in this namespace.`));
+      }
+      if (stored.revokedAt !== null) {
+        return Promise.resolve(err('already_invalidated', `The token ${input.tokenId} is already revoked.`));
+      }
+      callerTokens.set(stored.id, { ...stored, revokedAt: input.revokedAt });
+      return Promise.resolve(ok(null));
+    },
+    listCallers(query) {
+      const byCreation = <T extends { readonly createdAt: string; readonly id: string }>(a: T, b: T) =>
+        a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
+      const listed = [...callers.values()]
+        .filter((stored) => stored.namespace === query.namespace)
+        .sort(byCreation)
+        .map((stored) => ({
+          caller: stored,
+          tokens: [...callerTokens.values()]
+            .filter((one) => one.callerId === stored.id)
+            .sort(byCreation)
+            .map(({ id, createdAt, revokedAt }) => ({ id, createdAt, revokedAt })),
+        }));
+      return Promise.resolve(ok(listed));
+    },
+    findCallerByTokenDigest(query) {
+      const found = [...callerTokens.values()].find(
+        (stored) =>
+          stored.digest === query.digest && stored.namespace === query.namespace && stored.revokedAt === null,
+      );
+      const owner = found === undefined ? undefined : callers.get(found.callerId);
+      return Promise.resolve(ok(owner === undefined || owner.revokedAt !== null ? null : owner));
+    },
     recordFactUsage(usage) {
       // Bookkeeping outside the state that commit replaces: no change set, no audit entry.
       let wrote = false;

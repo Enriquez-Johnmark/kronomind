@@ -2,7 +2,7 @@
 export const ERROR_CODES = [
   'invalid_input', // the input failed its schema, or names a type or predicate the domain does not have
   'not_found', // a fact, entity, source or merge does not exist in the namespace
-  'already_invalidated', // the fact is no longer live
+  'already_invalidated', // the fact is no longer live, or the caller or token is already revoked
   'already_exists', // an entity with that name and type, or a row with that identifier, exists
   'conflict', // a live fact for the same subject and single-valued predicate overlaps in valid time
   'embedding_model_mismatch', // the embedder differs from the one the database was built with

@@ -114,3 +114,6 @@ export type { UndoEntityMergeInput } from './operations/undo-entity-merge.ts';
 export { undoEntityMerge } from './operations/undo-entity-merge.ts';
 export type { FindConflictCandidatesInput } from './operations/find-conflict-candidates.ts';
 export { findConflictCandidates } from './operations/find-conflict-candidates.ts';
+export { digestToken } from './digest-token.ts';
+export type { Caller, CallerToken } from './caller.ts';
+export { CallerSchema, CallerTokenSchema } from './caller.ts';

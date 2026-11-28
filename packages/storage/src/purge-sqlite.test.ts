@@ -125,6 +125,18 @@ const NOT_CONTENT_COLUMNS = [
   'schema_migration.applied_at',
   'sqlite_sequence.name',
   'sqlite_sequence.seq',
+  'caller.id',
+  'caller.namespace',
+  'caller.name',
+  'caller.access_labels',
+  'caller.created_at',
+  'caller.revoked_at',
+  'caller_token.id',
+  'caller_token.caller_id',
+  'caller_token.namespace',
+  'caller_token.digest',
+  'caller_token.created_at',
+  'caller_token.revoked_at',
 ];
 
 function listTables(db: Database.Database): string[] {

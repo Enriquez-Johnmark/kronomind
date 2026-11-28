@@ -3,6 +3,7 @@ import { err, type MemoryStore, ok, type Result, toTimestamp } from '@kronomind/
 import type { Database } from 'better-sqlite3';
 import { createCommit } from './create-commit.ts';
 import { createReads } from './create-reads.ts';
+import { createCallers } from './create-callers.ts';
 import { createUsage } from './create-usage.ts';
 import { findEmbeddingModelMismatch } from './embedding-model.ts';
 import { openConnection } from './open-connection.ts';
@@ -59,6 +60,16 @@ export function openSqliteMemoryStore(options: SqliteMemoryStoreOptions): Result
     const commit = createCommit(db, embeddingModel);
     const reads = createReads(db, embeddingModel);
     const usageMethods = createUsage(db);
+    const callerMethods = createCallers(db);
+    // A caller write is outside `commit`, like a usage write; a driver error is storage_failed.
+    const writeCallers = (run: () => Result<null>): Promise<Result<null>> => {
+      try {
+        return Promise.resolve(run());
+      } catch (cause) {
+        const reason = cause instanceof Error ? cause.message : String(cause);
+        return Promise.resolve(err('storage_failed', `The caller write failed. ${reason}`, { cause }));
+      }
+    };
     const store: MemoryStore = {
       commit: (changeSet) => Promise.resolve(commit(changeSet)),
       findEntities: (query) => read(() => ok(reads.findEntities(query))),
@@ -87,6 +98,12 @@ export function openSqliteMemoryStore(options: SqliteMemoryStoreOptions): Result
           return Promise.resolve(err('storage_failed', `The usage write failed. ${reason}`, { cause }));
         }
       },
+      createCaller: (input) => writeCallers(() => callerMethods.createCaller(input)),
+      addCallerToken: (token) => writeCallers(() => callerMethods.addCallerToken(token)),
+      revokeCaller: (input) => writeCallers(() => callerMethods.revokeCaller(input)),
+      revokeCallerToken: (input) => writeCallers(() => callerMethods.revokeCallerToken(input)),
+      listCallers: (query) => read(() => ok(callerMethods.listCallers(query))),
+      findCallerByTokenDigest: (query) => read(() => ok(callerMethods.findCallerByTokenDigest(query))),
       getFactUsage: (query) => read(() => ok(usageMethods.getFactUsage(query))),
       getUsageTrackingStart: (query) => read(() => ok(usageMethods.getUsageTrackingStart(query))),
       close: () => {

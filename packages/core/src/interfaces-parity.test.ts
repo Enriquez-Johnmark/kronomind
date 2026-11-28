@@ -29,6 +29,7 @@ import type { MemoryStore } from './memory-store.ts';
 import type { OperationDeps } from './operation-deps.ts';
 import type { Result } from './result.ts';
 import type { Timestamp } from './timestamp.ts';
+import type { Caller, CallerToken } from './caller.ts';
 
 /** True when each type is assignable to the other. */
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -309,6 +310,24 @@ interface RefEmbedder {
   ): Promise<Result<readonly Float32Array[]>>;
 }
 
+type RefCaller = {
+  readonly id: string;
+  readonly namespace: RefNamespace;
+  readonly name: string;
+  readonly accessLabels: readonly string[];
+  readonly createdAt: Timestamp;
+  readonly revokedAt: Timestamp | null;
+};
+
+type RefCallerToken = {
+  readonly id: string;
+  readonly callerId: string;
+  readonly namespace: RefNamespace;
+  readonly digest: string;
+  readonly createdAt: Timestamp;
+  readonly revokedAt: Timestamp | null;
+};
+
 interface RefMemoryStore {
   commit(changeSet: RefChangeSet): Promise<Result<RefCommitReceipt>>;
   findEntities(query: {
@@ -366,6 +385,45 @@ interface RefMemoryStore {
     readonly factIds: readonly RefFactId[];
     readonly recalledAt: Timestamp;
   }): Promise<Result<null>>;
+  createCaller(input: { readonly caller: RefCaller; readonly token: RefCallerToken }): Promise<Result<null>>;
+  /**
+   * EPIC-15. Adds a token to a live caller. `not_found` for no such caller in the namespace,
+   * `already_invalidated` for a revoked one, `already_exists` for a taken identifier or digest.
+   */
+  addCallerToken(token: RefCallerToken): Promise<Result<null>>;
+
+  /** EPIC-15. Revokes a caller and so all its tokens, once. `not_found`, or `already_invalidated` when already revoked. */
+  revokeCaller(input: {
+    readonly namespace: RefNamespace;
+    readonly callerId: string;
+    readonly revokedAt: Timestamp;
+  }): Promise<Result<null>>;
+
+  /** EPIC-15. Revokes one token, once. `not_found`, or `already_invalidated` when already revoked. */
+  revokeCallerToken(input: {
+    readonly namespace: RefNamespace;
+    readonly tokenId: string;
+    readonly revokedAt: Timestamp;
+  }): Promise<Result<null>>;
+
+  /** EPIC-15. Every caller of a namespace with its tokens, oldest first; a token by identifier and dates, never its digest. */
+  listCallers(query: { readonly namespace: RefNamespace }): Promise<
+    Result<
+      readonly {
+        readonly caller: RefCaller;
+        readonly tokens: readonly {
+          readonly id: string;
+          readonly createdAt: Timestamp;
+          readonly revokedAt: Timestamp | null;
+        }[];
+      }[]
+    >
+  >;
+
+  findCallerByTokenDigest(query: {
+    readonly namespace: RefNamespace;
+    readonly digest: string;
+  }): Promise<Result<RefCaller | null>>;
   getFactUsage(query: {
     readonly namespace: RefNamespace;
     readonly factId: RefFactId;
@@ -442,6 +500,8 @@ const parity: {
   readonly FactUsage: Same<FactUsage, RefFactUsage>;
   readonly FactVerification: Same<FactVerification, RefFactVerification>;
   readonly ProposedChange: Same<ProposedChange, RefProposedChange>;
+  readonly Caller: Same<Caller, RefCaller>;
+  readonly CallerToken: Same<CallerToken, RefCallerToken>;
   readonly Change: Same<Change, RefChange>;
   readonly ChangeSet: Same<ChangeSet, RefChangeSet>;
   readonly CommitReceipt: Same<CommitReceipt, RefCommitReceipt>;
@@ -472,6 +532,8 @@ const parity: {
   FactUsage: true,
   FactVerification: true,
   ProposedChange: true,
+  Caller: true,
+  CallerToken: true,
   Change: true,
   ChangeSet: true,
   CommitReceipt: true,
@@ -486,6 +548,6 @@ describe('the types derived from the schemas', () => {
   it('have the shapes that INTERFACES.md commits to', () => {
     // The real check is the type of `parity` above, made by the compiler.
     expect(Object.values(parity).every((same) => same === true)).toBe(true);
-    expect(Object.keys(parity)).toHaveLength(29);
+    expect(Object.keys(parity)).toHaveLength(31);
   });
 });
