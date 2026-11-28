@@ -1,6 +1,6 @@
 # A caller's read is answered only once it is recorded, and the caller travels in the dependencies
 
-Status: accepted on 2026-11-28. The owner accepted the author's recommendations for FL-109 in advance on that day, and this record holds them for the owner's review. It refines [ADR 0032](0032-every-read-by-a-caller-is-recorded-in-a-read-log.md), which decides that every read by a caller is recorded, and what a record holds.
+Status: accepted, by the owner on 2026-11-28: accepted in advance, and confirmed after review on the same day. It refines [ADR 0032](0032-every-read-by-a-caller-is-recorded-in-a-read-log.md), which decides that every read by a caller is recorded, and what a record holds.
 
 1. **The caller travels in the dependencies.** `OperationDeps.caller` is the caller an operation runs for, or null for none, as [ADR 0030](0030-a-caller-proves-who-they-are-with-a-hashed-bearer-token.md) says. A read takes its access labels from it, and its record takes its identifier. It replaces the `access` field FL-108 added, so that the labels a read filters by and the caller it records cannot disagree.
 2. **A read is answered only once it is recorded.** `recall`, `getFactHistory` and `listPendingProposals` record the read after it, through `MemoryStore.recordRead`, with the facts returned or the code of the error. When the record cannot be written, the read fails with that error and returns nothing.

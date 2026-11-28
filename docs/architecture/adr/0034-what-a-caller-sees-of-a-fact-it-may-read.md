@@ -1,6 +1,6 @@
 # A caller sees only the sources it may read, and writes are not filtered
 
-Status: accepted, by the owner on 2026-11-28, in the grilling round of FL-108. The rule for proposals was the author's recommendation, accepted by the owner in advance on the same day. It refines [ADR 0031](0031-access-labels-sit-on-sources-and-facts-inherit-them.md), which decides when a fact is visible.
+Status: accepted, by the owner on 2026-11-28, in the grilling round of FL-108. The rule for proposals was the author's recommendation, accepted by the owner in advance and confirmed after review on the same day. It refines [ADR 0031](0031-access-labels-sit-on-sources-and-facts-inherit-them.md), which decides when a fact is visible.
 
 ADR 0031 decides that a fact is visible to a caller when at least one of its sources is open or carries one of the caller's labels. This record decides what the caller then sees of it, and what stays unfiltered:
 
