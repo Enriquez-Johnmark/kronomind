@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 4 |
 | Packages | `apps/api`, `@kronomind/core`, `@kronomind/storage`, `@kronomind/graph-rag` |
 | Requirements | REQ-32, REQ-34 |
@@ -54,6 +54,14 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 ## Open decisions
 
 None. Whether MCP over HTTP follows the API was left out of this epic by the owner on 2026-11-28, and stays an open decision of [EPIC-10](EPIC-10.md).
+
+## Review
+
+On 2026-11-28, after FL-110, the `code-review` skill reviewed everything since `ee709df` on two axes, standards and spec, each by an agent with a fresh context.
+
+- **Fixed** (`0aa9550`, `004cdcb`, `840df49`): the stdio server's exit now waits for its output (Q-87); the two invented clinicians run on the SQLite store as well as in memory, so the criteria of EPIC-12 run in both stores through the API; the rule that a caller labels only with its own access labels moved from the HTTP route into `recordStructuredFacts`; `recordReadOfCaller` takes one object instead of four arguments; a store failure while checking a token no longer sends the store's message to a requester not yet known; stale comments, a test name that said nothing was recorded, and comments that said "label" for access label.
+- **Recorded:** the answer to `POST facts`, and requests the API refuses for their input, write no read record (Q-89, for the owner). ADR 0032 lists a kind `get_fact` that no route needs, and migration 15 leaves it out (FL-109 evidence).
+- **Not pursued, with the reason:** the checks that an identifier or digest is taken read across namespaces, as `create-commit.ts` does for sources: identifiers are unique in the whole database. The internal helpers `withSources`, `factsInTime` and `rankedResults` of the stores take three or four arguments; they are local functions of one file. The CHECK on `read_record.outcome` is a length only; the schema in core checks its value, and a released migration is not edited. The judgement-call smells (duplicated `try`/`catch` and usage recording, strings for caller identifiers, a one-variant command type) were left as they are. The new packages `embedder` and `transport-json`, the secret pattern for caller tokens and `changeFact` keeping an access label were not named by a work item; each is in the evidence of the item that needed it.
 
 ## Work items
 
