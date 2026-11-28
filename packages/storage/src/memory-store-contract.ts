@@ -15,6 +15,7 @@ import type {
   Feedback,
   MemoryStore,
   ProposedChange,
+  ReadRecord,
   Source,
   TimeFilter,
   Timestamp,
@@ -1795,6 +1796,145 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     expect(await sourceIdsFor([])).toEqual([['s-1'], ['s-1'], ['s-1']]);
     expect(await sourceIdsFor(['ward:a'])).toEqual([['s-1', 's-ward-a'], ['s-1', 's-ward-a'], undefined]);
     expect(await sourceIdsFor(null)).toEqual([['s-1', 's-ward-a'], ['s-1', 's-ward-a'], undefined]);
+  });
+
+  // --- The read log (FL-109, ADR 0032) ---
+  const read = (id: string, readAt: string, fields: Partial<ReadRecord> = {}): ReadRecord => ({
+    id,
+    namespace: NAMESPACE,
+    callerId: 'c-1',
+    readAt: at(readAt),
+    kind: 'recall',
+    outcome: 'ok',
+    factIds: ['pg16'],
+    ...fields,
+  });
+  const createCallerOne = async () => {
+    const created = await store.createCaller({ caller: caller('c-1'), token: token('t-1', 'c-1', DIGEST_A) });
+    if (!created.ok) throw new Error(created.error.message);
+  };
+  type ReadQuery = Parameters<MemoryStore['listReadRecords']>[0];
+  const readIds = async (filters: Partial<ReadQuery> = {}) => {
+    const listed = await store.listReadRecords({
+      namespace: NAMESPACE,
+      callerId: null,
+      factId: null,
+      readFrom: null,
+      readUntil: null,
+      limit: 100,
+      ...filters,
+    });
+    if (!listed.ok) throw new Error(listed.error.message);
+    return listed.value.map((record) => record.id);
+  };
+
+  test('J1: a read record is listed as it was recorded, newest first, in its namespace only', async () => {
+    await createCallerOne();
+    const older = read('r-1', '2026-06-01', { kind: 'fact_history', factIds: ['pg14', 'pg16'] });
+    const refused = read('r-2', '2026-06-02', {
+      callerId: null,
+      kind: 'refused',
+      outcome: 'unauthorized',
+      factIds: [],
+    });
+    const failed = read('r-3', '2026-06-03', { kind: 'fact_history', outcome: 'not_found', factIds: [] });
+
+    const results = [
+      await store.recordRead(older),
+      await store.recordRead(refused),
+      await store.recordRead(failed),
+    ];
+    const listed = await store.listReadRecords({
+      namespace: NAMESPACE,
+      callerId: null,
+      factId: null,
+      readFrom: null,
+      readUntil: null,
+      limit: 10,
+    });
+    const elsewhere = await store.listReadRecords({
+      namespace: 'repo:other',
+      callerId: null,
+      factId: null,
+      readFrom: null,
+      readUntil: null,
+      limit: 10,
+    });
+
+    expect(results.map((result) => result.ok)).toEqual([true, true, true]);
+    expect(listed.ok && listed.value).toEqual([failed, refused, older]);
+    expect(elsewhere.ok && elsewhere.value).toEqual([]);
+  });
+
+  test('J2: read records are listed by caller, by a fact they returned, and by a half-open period of reading', async () => {
+    await createCallerOne();
+    const second = await store.createCaller({ caller: caller('c-2'), token: token('t-2', 'c-2', DIGEST_B) });
+    expect(second.ok).toBe(true);
+    for (const record of [
+      read('r-1', '2026-06-01', { factIds: ['pg14'] }),
+      read('r-2', '2026-06-02', { callerId: 'c-2', factIds: ['pg16', 'node22'] }),
+      read('r-3', '2026-06-03', { factIds: ['node22'] }),
+    ]) {
+      expect((await store.recordRead(record)).ok).toBe(true);
+    }
+
+    expect(await readIds({ callerId: 'c-1' })).toEqual(['r-3', 'r-1']);
+    expect(await readIds({ factId: 'node22' })).toEqual(['r-3', 'r-2']);
+    expect(await readIds({ readFrom: at('2026-06-02'), readUntil: at('2026-06-03') })).toEqual(['r-2']);
+    expect(await readIds({ limit: 1 })).toEqual(['r-3']);
+  });
+
+  test('J3: a record that breaks the rules of a read is refused with invalid_input, and nothing is recorded', async () => {
+    await createCallerOne();
+    const broken = [
+      read('r-1', '2026-06-01', { callerId: null }),
+      read('r-2', '2026-06-01', { kind: 'refused', outcome: 'unauthorized', factIds: [] }),
+      read('r-3', '2026-06-01', {
+        callerId: null,
+        kind: 'refused',
+        outcome: 'unauthorized',
+        factIds: ['pg16'],
+      }),
+      malformed<ReadRecord>({ ...read('r-4', '2026-06-01'), outcome: 'fine' }),
+    ];
+
+    const codes = [];
+    for (const record of broken) {
+      const result = await store.recordRead(record);
+      codes.push(result.ok ? null : result.error.code);
+    }
+
+    expect(codes).toEqual(['invalid_input', 'invalid_input', 'invalid_input', 'invalid_input']);
+    expect(await readIds()).toEqual([]);
+  });
+
+  test('J4: a taken identifier gives already_exists, and a caller not in the namespace gives not_found', async () => {
+    await createCallerOne();
+    expect((await store.recordRead(read('r-1', '2026-06-01'))).ok).toBe(true);
+
+    const again = await store.recordRead(read('r-1', '2026-06-02'));
+    const unknown = await store.recordRead(read('r-2', '2026-06-02', { callerId: 'c-unknown' }));
+    const elsewhere = await store.recordRead(read('r-3', '2026-06-02', { namespace: 'repo:other' }));
+
+    expect([again, unknown, elsewhere].map((result) => (result.ok ? null : result.error.code))).toEqual([
+      'already_exists',
+      'not_found',
+      'not_found',
+    ]);
+    expect(await readIds()).toEqual(['r-1']);
+  });
+
+  test('J5: listing read records refuses a limit below 1', async () => {
+    const listed = await store.listReadRecords({
+      namespace: NAMESPACE,
+      callerId: null,
+      factId: null,
+      readFrom: null,
+      readUntil: null,
+      limit: 0,
+    });
+
+    expect(listed.ok ? null : listed.error.code).toBe('invalid_input');
   });
 
   // --- A unit beside a value (FL-099, ADR 0028) ---

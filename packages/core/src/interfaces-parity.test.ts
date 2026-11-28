@@ -27,7 +27,8 @@ import type {
 import type { LlmClient } from './llm-client.ts';
 import type { MemoryStore } from './memory-store.ts';
 import type { OperationDeps } from './operation-deps.ts';
-import type { Result } from './result.ts';
+import type { ErrorCode, Result } from './result.ts';
+import type { ReadRecord } from './read-record.ts';
 import type { Timestamp } from './timestamp.ts';
 import type { Caller, CallerToken } from './caller.ts';
 
@@ -330,6 +331,17 @@ type RefCallerToken = {
   readonly revokedAt: Timestamp | null;
 };
 
+/** Phase 4 (FL-109, ADR 0032). One read by a caller, or one refused request. */
+type RefReadRecord = {
+  readonly id: string;
+  readonly namespace: RefNamespace;
+  readonly callerId: string | null;
+  readonly readAt: Timestamp;
+  readonly kind: 'recall' | 'fact_history' | 'list_proposals' | 'refused';
+  readonly outcome: 'ok' | 'unauthorized' | ErrorCode;
+  readonly factIds: readonly RefFactId[];
+};
+
 /** Phase 4 (FL-108, ADR 0031). A caller's access labels, or null for a read with no caller. */
 type RefReadAccess = readonly string[] | null;
 
@@ -433,6 +445,15 @@ interface RefMemoryStore {
     readonly namespace: RefNamespace;
     readonly digest: string;
   }): Promise<Result<RefCaller | null>>;
+  recordRead(record: RefReadRecord): Promise<Result<null>>;
+  listReadRecords(query: {
+    readonly namespace: RefNamespace;
+    readonly callerId: string | null;
+    readonly factId: RefFactId | null;
+    readonly readFrom: Timestamp | null;
+    readonly readUntil: Timestamp | null;
+    readonly limit: number;
+  }): Promise<Result<readonly RefReadRecord[]>>;
   getFactUsage(query: {
     readonly namespace: RefNamespace;
     readonly factId: RefFactId;
@@ -513,6 +534,7 @@ const parity: {
   readonly ProposedChange: Same<ProposedChange, RefProposedChange>;
   readonly Caller: Same<Caller, RefCaller>;
   readonly CallerToken: Same<CallerToken, RefCallerToken>;
+  readonly ReadRecord: Same<ReadRecord, RefReadRecord>;
   readonly Change: Same<Change, RefChange>;
   readonly ChangeSet: Same<ChangeSet, RefChangeSet>;
   readonly CommitReceipt: Same<CommitReceipt, RefCommitReceipt>;
@@ -545,6 +567,7 @@ const parity: {
   ProposedChange: true,
   Caller: true,
   CallerToken: true,
+  ReadRecord: true,
   Change: true,
   ChangeSet: true,
   CommitReceipt: true,

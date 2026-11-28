@@ -17,6 +17,7 @@ import type { FactVerification } from './fact-verification.ts';
 import type { Feedback } from './feedback.ts';
 import type { ProposedChange } from './proposed-change.ts';
 import type { ReadAccess } from './read-access.ts';
+import type { ReadRecord } from './read-record.ts';
 import type { Result } from './result.ts';
 import type { Timestamp } from './timestamp.ts';
 
@@ -179,6 +180,27 @@ export interface MemoryStore {
     readonly namespace: Namespace;
     readonly digest: string;
   }): Promise<Result<Caller | null>>;
+
+  /**
+   * EPIC-15, ADR 0032 (FL-109). Records one read by a caller, or one refused request, outside
+   * `commit`: a read is not a change to memory. `invalid_input` for a record that breaks its
+   * schema, `already_exists` for a taken identifier, `not_found` for a caller not in the namespace.
+   */
+  recordRead(record: ReadRecord): Promise<Result<null>>;
+
+  /**
+   * EPIC-15 (FL-109). The read records of a namespace, newest first, up to `limit`: by one caller,
+   * by one fact among those returned, or read in the half-open period from `readFrom` to
+   * `readUntil`, each filter applying when it is given.
+   */
+  listReadRecords(query: {
+    readonly namespace: Namespace;
+    readonly callerId: string | null;
+    readonly factId: FactId | null;
+    readonly readFrom: Timestamp | null;
+    readonly readUntil: Timestamp | null;
+    readonly limit: number;
+  }): Promise<Result<readonly ReadRecord[]>>;
 
   /** Phase 3. Every merge of the namespace, undone ones included, in the order they were made. */
   listEntityMerges(query: { readonly namespace: Namespace }): Promise<Result<readonly EntityMerge[]>>;

@@ -20,6 +20,7 @@ import type { ProposedChange } from './proposed-change.ts';
 import { err, type Failure, ok } from './result.ts';
 import type { Timestamp } from './timestamp.ts';
 import { canReadFact, canReadSource, type ReadAccess } from './read-access.ts';
+import { type ReadRecord, ReadRecordSchema } from './read-record.ts';
 import { matchesTimeFilter, periodsOverlap } from './valid-period.ts';
 
 /** One archiving of a fact, open while `unarchivedAt` is null. */
@@ -782,6 +783,8 @@ export function createInMemoryStore(): MemoryStore {
   // Callers are not memory either (ADR 0030): kept beside the state, by identifier.
   const callers = new Map<string, Caller>();
   const callerTokens = new Map<string, CallerToken>();
+  // Read records are not memory either (ADR 0032): kept beside the state, in the order recorded.
+  const readRecords: ReadRecord[] = [];
 
   /**
    * Builds what a read returns for one fact, with its confidence at the read's known-at date,
@@ -1024,6 +1027,38 @@ export function createInMemoryStore(): MemoryStore {
         (source) => source.namespace === query.namespace && source.contentHash === query.contentHash,
       );
       return Promise.resolve(ok(structuredClone(found)));
+    },
+
+    recordRead(record) {
+      const parsed = ReadRecordSchema.safeParse(record);
+      if (!parsed.success) return Promise.resolve(err('invalid_input', 'The read record is not valid.'));
+      if (readRecords.some((stored) => stored.id === record.id)) {
+        return Promise.resolve(err('already_exists', `The read record ${record.id} is already recorded.`));
+      }
+      if (record.callerId !== null && callers.get(record.callerId)?.namespace !== record.namespace) {
+        return Promise.resolve(err('not_found', `No caller ${record.callerId} in this namespace.`));
+      }
+      readRecords.push(structuredClone(record));
+      return Promise.resolve(ok(null));
+    },
+
+    listReadRecords(query) {
+      if (!isValidLimit(query.limit)) return Promise.resolve(invalidLimit());
+      // Newest first; records read at the same moment come in the reverse of the order recorded.
+      const listed = readRecords
+        .map((record, position) => ({ record, position }))
+        .filter(
+          ({ record }) =>
+            record.namespace === query.namespace &&
+            (query.callerId === null || record.callerId === query.callerId) &&
+            (query.factId === null || record.factIds.includes(query.factId)) &&
+            (query.readFrom === null || record.readAt >= query.readFrom) &&
+            (query.readUntil === null || record.readAt < query.readUntil),
+        )
+        .sort((a, b) => b.record.readAt.localeCompare(a.record.readAt) || b.position - a.position)
+        .slice(0, query.limit)
+        .map(({ record }) => record);
+      return Promise.resolve(ok(structuredClone(listed)));
     },
 
     createCaller({ caller, token }) {

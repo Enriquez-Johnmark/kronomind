@@ -4,6 +4,7 @@ import type { Database } from 'better-sqlite3';
 import { createCommit } from './create-commit.ts';
 import { createReads } from './create-reads.ts';
 import { createCallers } from './create-callers.ts';
+import { createReadRecords } from './create-read-records.ts';
 import { createUsage } from './create-usage.ts';
 import { findEmbeddingModelMismatch } from './embedding-model.ts';
 import { openConnection } from './open-connection.ts';
@@ -61,13 +62,16 @@ export function openSqliteMemoryStore(options: SqliteMemoryStoreOptions): Result
     const reads = createReads(db, embeddingModel);
     const usageMethods = createUsage(db);
     const callerMethods = createCallers(db);
+    const readRecordMethods = createReadRecords(db);
     // A caller write is outside `commit`, like a usage write; a driver error is storage_failed.
-    const writeCallers = (run: () => Result<null>): Promise<Result<null>> => {
+    const writeOutsideCommit = (run: () => Result<null>): Promise<Result<null>> => {
       try {
         return Promise.resolve(run());
       } catch (cause) {
         const reason = cause instanceof Error ? cause.message : String(cause);
-        return Promise.resolve(err('storage_failed', `The caller write failed. ${reason}`, { cause }));
+        return Promise.resolve(
+          err('storage_failed', `The write outside a commit failed. ${reason}`, { cause }),
+        );
       }
     };
     const store: MemoryStore = {
@@ -98,11 +102,13 @@ export function openSqliteMemoryStore(options: SqliteMemoryStoreOptions): Result
           return Promise.resolve(err('storage_failed', `The usage write failed. ${reason}`, { cause }));
         }
       },
-      createCaller: (input) => writeCallers(() => callerMethods.createCaller(input)),
-      addCallerToken: (token) => writeCallers(() => callerMethods.addCallerToken(token)),
-      revokeCaller: (input) => writeCallers(() => callerMethods.revokeCaller(input)),
-      revokeCallerToken: (input) => writeCallers(() => callerMethods.revokeCallerToken(input)),
+      createCaller: (input) => writeOutsideCommit(() => callerMethods.createCaller(input)),
+      addCallerToken: (token) => writeOutsideCommit(() => callerMethods.addCallerToken(token)),
+      revokeCaller: (input) => writeOutsideCommit(() => callerMethods.revokeCaller(input)),
+      revokeCallerToken: (input) => writeOutsideCommit(() => callerMethods.revokeCallerToken(input)),
       listCallers: (query) => read(() => ok(callerMethods.listCallers(query))),
+      recordRead: (record) => writeOutsideCommit(() => readRecordMethods.recordRead(record)),
+      listReadRecords: (query) => read(() => readRecordMethods.listReadRecords(query)),
       findCallerByTokenDigest: (query) => read(() => ok(callerMethods.findCallerByTokenDigest(query))),
       getFactUsage: (query) => read(() => ok(usageMethods.getFactUsage(query))),
       getUsageTrackingStart: (query) => read(() => ok(usageMethods.getUsageTrackingStart(query))),

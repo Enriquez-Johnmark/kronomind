@@ -56,6 +56,7 @@ describe('openSqliteMemoryStore', () => {
       { number: 12, name: 'add_fact_object_unit' },
       { number: 13, name: 'add_caller' },
       { number: 14, name: 'add_source_access_label' },
+      { number: 15, name: 'add_read_record' },
     ]);
   });
 

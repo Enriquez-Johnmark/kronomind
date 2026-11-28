@@ -139,6 +139,14 @@ const NOT_CONTENT_COLUMNS = [
   'caller_token.digest',
   'caller_token.created_at',
   'caller_token.revoked_at',
+  // Identifiers, a time and fixed words only: a purge leaves the read log alone (ADR 0032).
+  'read_record.id',
+  'read_record.namespace',
+  'read_record.caller_id',
+  'read_record.read_at',
+  'read_record.kind',
+  'read_record.outcome',
+  'read_record.fact_ids',
 ];
 
 function listTables(db: Database.Database): string[] {
