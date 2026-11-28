@@ -50,7 +50,11 @@ async function createClinic() {
   const deps = createTestDeps({ now: '2026-06-01', domain: healthcareDomain });
   const imported = await importFhirResources(deps, {
     namespace: NAMESPACE,
-    document: { resourceType: 'Bundle', type: 'collection', entry: RECORDS.map((resource) => ({ resource })) },
+    document: {
+      resourceType: 'Bundle',
+      type: 'collection',
+      entry: RECORDS.map((resource) => ({ resource })),
+    },
     trigger: 'person',
     labelSystem: WARD_SYSTEM,
   });
@@ -87,7 +91,9 @@ async function createClinic() {
   }
   const app = createApi({ ...deps, log: () => {} });
   const send = (token: string, rest: string) =>
-    app.request(`/n/${encodeURIComponent(NAMESPACE)}/${rest}`, { headers: { authorization: `Bearer ${token}` } });
+    app.request(`/n/${encodeURIComponent(NAMESPACE)}/${rest}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
   return {
     store: deps.store,
     send,
@@ -103,7 +109,9 @@ describe('two invented clinicians reading one invented patient through the API',
   it('shows each clinician only what their ward label allows, and the read log names both', async () => {
     const clinic = await createClinic();
     const recalledBy = async (token: string) =>
-      RecallOutputSchema.parse(await (await clinic.send(token, 'recall?question=Invented%20Patient%20A')).json())
+      RecallOutputSchema.parse(
+        await (await clinic.send(token, 'recall?question=Invented%20Patient%20A')).json(),
+      )
         .facts.map((found) => found.fact_id)
         .sort();
 
@@ -128,7 +136,12 @@ describe('two invented clinicians reading one invented patient through the API',
     expect(
       records.ok &&
         records.value
-          .map(({ callerId, kind, outcome, factIds }) => ({ callerId, kind, outcome, factIds: [...factIds].sort() }))
+          .map(({ callerId, kind, outcome, factIds }) => ({
+            callerId,
+            kind,
+            outcome,
+            factIds: [...factIds].sort(),
+          }))
           .reverse(),
     ).toEqual([
       { callerId: 'c-cardiology', kind: 'recall', outcome: 'ok', factIds: cardiology },
