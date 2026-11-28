@@ -9,7 +9,7 @@
 
 Terms in bold are defined in [`GLOSSARY.md`](../../../GLOSSARY.md). Where another document disagrees with [`INTERFACES.md`](../../architecture/INTERFACES.md), `INTERFACES.md` wins.
 
-The first part of phase 4, ahead of the Postgres store of [EPIC-10](EPIC-10.md), as [ADR 0029](../../architecture/adr/0029-the-safeguards-come-before-postgres.md) proposes. **Nothing here makes Kronomind ready for patient data**; tests and demos use invented data only ([ADR 0026](../../architecture/adr/0026-healthcare-proof-before-phase-4.md)).
+The first part of phase 4, ahead of the Postgres store of [EPIC-10](EPIC-10.md), as [ADR 0029](../../architecture/adr/0029-the-safeguards-come-before-postgres.md) decides. **Nothing here makes Kronomind ready for patient data**; tests and demos use invented data only ([ADR 0026](../../architecture/adr/0026-healthcare-proof-before-phase-4.md)).
 
 ## Outcome
 
@@ -61,7 +61,7 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 
 | ID | Title | Phase | Depends on | Status |
 |---|---|---|---|---|
-| FL-101 | ADR: the safeguards come before Postgres | 4 | None | Pending |
+| FL-101 | ADR: the safeguards come before Postgres | 4 | None | Completed |
 | FL-102 | HTTP layer and caller identity read in primary sources | 4 | None | Pending |
 | FL-103 | ADR: how a caller is identified, and the HTTP layer | 4 | FL-102, FL-101 | Pending |
 | FL-104 | ADR: access labels on sources, inherited by facts | 4 | FL-101 | Pending |
@@ -76,7 +76,7 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | None |
 | Requirements | REQ-32, REQ-34 |
@@ -105,12 +105,14 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 - [Engineering principles](../../../.claude/rules/engineering-principles.md).
 
 **Acceptance criteria.**
-- [ ] ADR 0029 is accepted by the owner.
-- [ ] `pnpm check` passes.
+- [x] ADR 0029 is accepted by the owner.
+- [x] `pnpm check` passes.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commits and the owner's acceptance.
+
+**Recorded evidence.** Done on 2026-11-28. ADR 0029 was proposed and accepted by the owner in the session (`6d5ef3e`), and EPIC-10 says which of its open decisions moved here. `pnpm check`: 148 test files and 1,510 tests passed.
 
 ### FL-102: HTTP layer and caller identity read in primary sources
 
