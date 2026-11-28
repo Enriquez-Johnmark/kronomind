@@ -17,6 +17,13 @@ function newDirectory(): string {
   return directory;
 }
 
+/** Runs the demo in a new directory and keeps every line it writes. */
+async function runDemo() {
+  const lines: string[] = [];
+  const exitCode = await runHealthcareDemo({ directory: newDirectory(), write: (line) => lines.push(line) });
+  return { lines, exitCode };
+}
+
 describe('the healthcare demo', () => {
   it('says it holds invented data on its first and last lines, and answers the five questions', async () => {
     const lines: string[] = [];
@@ -51,6 +58,33 @@ describe('the healthcare demo', () => {
       true,
     ]);
     expect(text).not.toContain('HbA1c results of');
+  });
+
+  it('shows two invented clinicians each reading only their ward, and the read log naming both', async () => {
+    const { lines } = await runDemo();
+
+    const text = lines.join('\n');
+    const section = text.slice(text.indexOf('6. What does each of two invented clinicians see'));
+    const cardiology = section.slice(
+      section.indexOf('The cardiology clinician'),
+      section.indexOf('The psychiatry clinician'),
+    );
+    const psychiatry = section.slice(
+      section.indexOf('The psychiatry clinician'),
+      section.indexOf('The read log'),
+    );
+    expect(section.startsWith('6. What does each of two invented clinicians see')).toBe(true);
+    expect([cardiology.includes('atorvastatin'), cardiology.includes('major depressive disorder')]).toEqual([
+      true,
+      false,
+    ]);
+    expect([psychiatry.includes('atorvastatin'), psychiatry.includes('major depressive disorder')]).toEqual([
+      false,
+      true,
+    ]);
+    expect([cardiology.includes('penicillin'), psychiatry.includes('penicillin')]).toEqual([true, true]);
+    expect(section).toContain('demo-clinician-cardiology\trecall\tok');
+    expect(section).toContain('demo-clinician-psychiatry\trecall\tok');
   });
 
   it('keeps its memory in the directory it is given, and nowhere else', async () => {

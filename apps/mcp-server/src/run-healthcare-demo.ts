@@ -2,7 +2,9 @@ import { join } from 'node:path';
 import { healthcareDomain, importFhirResources } from '@kronomind/adapters';
 import {
   approveProposedChange,
+  type Caller,
   createFakeEmbedder,
+  digestToken,
   type FactId,
   type FactWithSources,
   type MemoryStore,
@@ -10,9 +12,15 @@ import {
   parseDateInput,
   type Timestamp,
 } from '@kronomind/core';
-import { getFactHistory } from '@kronomind/graph-rag';
+import { getFactHistory, recall } from '@kronomind/graph-rag';
 import { openSqliteMemoryStore } from '@kronomind/storage';
-import { DEMO_DECISION_DAY, DEMO_IMPORTS, DEMO_NOW } from './healthcare-demo-records.ts';
+import {
+  DEMO_DECISION_DAY,
+  DEMO_IMPORTS,
+  DEMO_NOW,
+  DEMO_WARD_RECORDS,
+  DEMO_WARD_SYSTEM,
+} from './healthcare-demo-records.ts';
 
 export type HealthcareDemoDeps = {
   /** A new, empty directory for the demo's own database file. Nothing outside it is touched. */
@@ -88,6 +96,81 @@ async function ask(deps: HealthcareDemoDeps, store: MemoryStore, heading: string
  * makes no network call: the embedder is the fake one, because the demo reads by structure.
  * Returns the exit code.
  */
+const WARDS_NAMESPACE = 'demo:invented-wards';
+
+/** Stores an invented clinician of the wards namespace with one ward label. No token is printed or kept. */
+async function createClinician(store: MemoryStore, ward: string): Promise<Caller> {
+  const id = `demo-clinician-${ward}`;
+  const caller: Caller = {
+    id,
+    namespace: WARDS_NAMESPACE,
+    name: `Invented ${ward} clinician`,
+    accessLabels: [`ward:${ward}`],
+    createdAt: at(DEMO_NOW),
+    revokedAt: null,
+  };
+  const created = await store.createCaller({
+    caller,
+    token: {
+      id: `${id}-token`,
+      callerId: id,
+      namespace: WARDS_NAMESPACE,
+      digest: await digestToken(id),
+      createdAt: at(DEMO_NOW),
+      revokedAt: null,
+    },
+  });
+  if (!created.ok) throw new Error(created.error.message);
+  return caller;
+}
+
+/**
+ * Section 6 (FL-110): the safeguards of EPIC-15 on a second invented patient, whose records carry
+ * ward labels in meta.security. Each clinician reads only its ward and the open records, and the
+ * read log names both. The demo runs the use cases with a caller, as the HTTP API does.
+ */
+async function showTwoClinicians(
+  deps: HealthcareDemoDeps,
+  store: MemoryStore,
+  on: (date: string) => OperationDeps,
+): Promise<void> {
+  deps.write('');
+  deps.write('6. What does each of two invented clinicians see of Invented Patient B, by ward?');
+  const imported = await importFhirResources(on(DEMO_NOW), {
+    namespace: WARDS_NAMESPACE,
+    document: DEMO_WARD_RECORDS,
+    trigger: 'person',
+    labelSystem: DEMO_WARD_SYSTEM,
+  });
+  if (!imported.ok) throw new Error(imported.error.message);
+  for (const ward of ['cardiology', 'psychiatry']) {
+    const caller = await createClinician(store, ward);
+    const recalled = await recall(
+      { ...on(DEMO_NOW), caller },
+      { namespace: WARDS_NAMESPACE, question: 'Invented Patient B', validAt: null, knownAt: null, limit: 10 },
+    );
+    if (!recalled.ok) throw new Error(recalled.error.message);
+    deps.write(`  The ${ward} clinician, with the label ward:${ward}, sees:`);
+    const statements = recalled.value.facts.map((found) => found.fact.statement).sort();
+    for (const statement of statements) deps.write(`    - ${statement}`);
+  }
+  const records = await store.listReadRecords({
+    namespace: WARDS_NAMESPACE,
+    callerId: null,
+    factId: null,
+    readFrom: null,
+    readUntil: null,
+    limit: 10,
+  });
+  if (!records.ok) throw new Error(records.error.message);
+  deps.write('  The read log, newest first: when, who, what, how it ended, and how many facts.');
+  for (const record of records.value) {
+    deps.write(
+      `    ${[record.readAt, record.callerId ?? '-', record.kind, record.outcome].join('\t')}\t${record.factIds.length} facts`,
+    );
+  }
+}
+
 export async function runHealthcareDemo(deps: HealthcareDemoDeps): Promise<number> {
   const embedder = createFakeEmbedder();
   const opened = openSqliteMemoryStore({
@@ -180,6 +263,8 @@ export async function runHealthcareDemo(deps: HealthcareDemoDeps): Promise<numbe
         deps.write(`      ${believed}; ${actions}`);
       }
     }
+    await showTwoClinicians(deps, store, on);
+
     deps.write('');
     deps.write(MARKER);
     return 0;

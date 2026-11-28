@@ -119,3 +119,39 @@ export const DEMO_IMPORTS: readonly DemoImport[] = [
 /** The day the clinician decides, and the moment the questions are asked. */
 export const DEMO_DECISION_DAY = '2026-05-03';
 export const DEMO_NOW = '2026-05-04';
+
+// FL-110: a second invented patient, whose records carry the ward labels of an invented code
+// system, read by two invented clinicians.
+export const DEMO_WARD_SYSTEM = 'http://example.org/fhir/CodeSystem/invented-ward';
+const PATIENT_B = { reference: 'Patient/invented-b', display: 'Invented Patient B' };
+
+export const DEMO_WARD_RECORDS = [
+  {
+    resourceType: 'MedicationStatement',
+    id: 'invented-ms-b1',
+    meta: { security: [{ system: DEMO_WARD_SYSTEM, code: 'ward:cardiology' }] },
+    status: 'active',
+    medicationCodeableConcept: { text: 'atorvastatin' },
+    subject: PATIENT_B,
+    effectivePeriod: { start: '2026-01-10' },
+  },
+  {
+    resourceType: 'Condition',
+    id: 'invented-c-b1',
+    meta: { security: [{ system: DEMO_WARD_SYSTEM, code: 'ward:psychiatry' }] },
+    clinicalStatus: { coding: [{ code: 'active' }] },
+    verificationStatus: { coding: [{ code: 'confirmed' }] },
+    code: { text: 'major depressive disorder' },
+    subject: PATIENT_B,
+    onsetDateTime: '2025-09-01',
+  },
+  {
+    resourceType: 'AllergyIntolerance',
+    id: 'invented-ai-b1',
+    clinicalStatus: { coding: [{ code: 'active' }] },
+    verificationStatus: { coding: [{ code: 'confirmed' }] },
+    code: { text: 'penicillin' },
+    patient: PATIENT_B,
+    onsetDateTime: '2025-11-02',
+  },
+];
