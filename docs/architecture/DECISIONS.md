@@ -37,6 +37,7 @@ The index of architecture decision records. Each record is short: what was decid
 | [0031](adr/0031-access-labels-sit-on-sources-and-facts-inherit-them.md) | Access labels sit on sources, facts inherit them, and the read path filters by them | Accepted |
 | [0032](adr/0032-every-read-by-a-caller-is-recorded-in-a-read-log.md) | Every read by a caller is recorded in a read log, separate from the audit log | Accepted |
 | [0033](adr/0033-a-token-is-looked-up-within-its-namespace.md) | A token is looked up within the namespace of the request, and found by its digest alone | Accepted |
+| [0034](adr/0034-what-a-caller-sees-of-a-fact-it-may-read.md) | A caller sees only the sources it may read, and writes are not filtered | Accepted |
 
 ## How the research questions were settled
 

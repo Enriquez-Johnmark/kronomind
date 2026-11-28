@@ -1,6 +1,6 @@
 // The composition root of the HTTP API (FL-107): the one place that reads the environment and
-// names the concrete implementations. Nothing here may be used with patient data: per-fact access
-// control and the read log arrive in FL-108 and FL-109 (ADR 0029).
+// names the concrete implementations. Nothing here may be used with patient data: the read log
+// arrives in FL-109, and the safeguards of ADR 0029 that are not code remain.
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';

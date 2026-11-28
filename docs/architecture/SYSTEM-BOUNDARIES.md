@@ -63,6 +63,7 @@ Each package exports only what another package needs. Everything else stays priv
 | Conflict judge, phase 2 | `ConflictJudge`, `ConflictJudgeInput`, `ConflictVerdict`, `JUDGE_CANDIDATE_LIMIT` |
 | Feedback responder, phase 2 | `FeedbackResponder`, and `FeedbackFollowUp`, what it did (FL-060) |
 | Callers, phase 4 | `Caller`, `CallerToken` and their schemas, and `digestToken`, the SHA-256 a token is stored and found by (FL-106) |
+| Access, phase 4 | `AccessLabel` and its schema; `ReadAccess`, what a read may return; `canReadSource` and `canReadFact`, the rule of ADR 0031 that the in-memory store applies and the SQLite store writes once in SQL (FL-108) |
 | Test helpers | `createInMemoryStore`, `createFakeEmbedder`, `createScriptedLlm`, `createTestDeps` |
 
 The test helpers are ordinary exports of the one `index.ts`. They import no test framework, so nothing in `core`'s source does. The operations of phases 2 and 3 in [`INTERFACES.md`](INTERFACES.md) are added to this list in their phase.

@@ -97,7 +97,20 @@ export type Source = {
   readonly createdAt: Timestamp;
   /** Phase 2. When the content and locator were purged (ADR 0012), or null. */
   readonly purgedAt: Timestamp | null;
+  /** Phase 4 (FL-108, ADR 0031). Who may read the source, such as 'ward:a', or null when every caller of the namespace may. Kept through a purge. */
+  readonly accessLabel: AccessLabel | null;
 };
+
+/** Phase 4 (ADR 0031). A short, non-empty text naming who may read a source. */
+export type AccessLabel = string;
+
+/**
+ * Phase 4 (FL-108, ADR 0031). What a read may return: the access labels of the caller it is
+ * for, or null for a read with no caller, which has no access filter. A fact is visible when at
+ * least one of its sources has no label or one of these; `canReadSource` and `canReadFact`
+ * in core are the rule, and the SQLite store writes the same rule once, in `ACCESS_PREDICATE`.
+ */
+export type ReadAccess = readonly AccessLabel[] | null;
 
 export type Trigger = 'agent' | 'person' | 'feedback' | 'maintenance';
 
@@ -296,7 +309,12 @@ export interface MemoryStore {
     readonly type: string | null;
   }): Promise<Result<readonly Entity[]>>;
 
-  getFact(query: { readonly namespace: Namespace; readonly factId: FactId }): Promise<Result<FactWithSources | null>>;
+  /** One fact by identifier, or null when it is not in the namespace or not visible to the caller. */
+  getFact(query: {
+    readonly namespace: Namespace;
+    readonly factId: FactId;
+    readonly access: ReadAccess;
+  }): Promise<Result<FactWithSources | null>>;
 
   /**
    * Lists facts by structure, newest first. Serves conflict candidates, the graph lane and
@@ -315,6 +333,8 @@ export interface MemoryStore {
     readonly limit: number;
     /** Phase 3. Leave out archived facts, before the limit. For a question about now (FL-073). */
     readonly excludeArchived?: boolean;
+    /** Phase 4 (FL-108). The caller's access labels, or null for no caller. Applied with the time filter, before the limit. */
+    readonly access: ReadAccess;
   }): Promise<Result<readonly FactWithSources[]>>;
 
   /** Vector lane. Nearest first. The time filter is applied before the limit. */
@@ -325,6 +345,8 @@ export interface MemoryStore {
     readonly limit: number;
     /** Phase 3. Leave out archived facts, before the limit. For a question about now (FL-073). */
     readonly excludeArchived?: boolean;
+    /** Phase 4 (FL-108). The caller's access labels, or null for no caller. Applied with the time filter, before the limit. */
+    readonly access: ReadAccess;
   }): Promise<Result<readonly FactWithSources[]>>;
 
   /** Keyword lane. Best match first. The time filter is applied before the limit. */
@@ -335,6 +357,8 @@ export interface MemoryStore {
     readonly limit: number;
     /** Phase 3. Leave out archived facts, before the limit. For a question about now (FL-073). */
     readonly excludeArchived?: boolean;
+    /** Phase 4 (FL-108). The caller's access labels, or null for no caller. Applied with the time filter, before the limit. */
+    readonly access: ReadAccess;
   }): Promise<Result<readonly FactWithSources[]>>;
 
   /** One source by identifier. Fact history uses it to show the explanation of a change. */
@@ -458,9 +482,14 @@ export interface MemoryStore {
   /** Phase 3. Live facts whose every source is purged, or whose latest verification is `source_missing`, oldest first. */
   listOrphanedFacts(query: { readonly namespace: Namespace; readonly limit: number }): Promise<Result<readonly FactWithSources[]>>;
 
-  /** Phase 2 (FL-043). The pending proposals of a namespace, oldest first, each with the stored fact it would change. */
+  /**
+   * Phase 2 (FL-043). The pending proposals of a namespace, oldest first, each with the stored
+   * fact it would change. For a caller (FL-108), only those whose stored fact is visible and
+   * whose own source, which holds the new statement, can be read.
+   */
   listPendingProposals(query: {
     readonly namespace: Namespace;
+    readonly access: ReadAccess;
   }): Promise<Result<readonly { readonly proposal: ProposedChange; readonly storedFact: FactWithSources }[]>>;
 
   close(): Promise<void>;
@@ -541,6 +570,7 @@ export type CommitReceipt = {
 - **All or nothing.** Changes apply in order inside one transaction. Any failure leaves memory as it was.
 - **The single-value rule is checked inside the transaction.** After applying the changes, for every fact recorded with `singleValued: true`, the store looks for another live fact with the same subject and predicate whose valid period overlaps it. A missing bound counts as open. If one exists the commit fails with `conflict` and names the facts. The check is in the store, not before it, because two server processes can share one database file: a check made before the commit could pass in both.
 - **Reads never write.** Recall does not update a counter or a timestamp. From phase 3, how often a fact is recalled is recorded by the caller after the read, in a usage table outside `commit` and with no audit entry: usage counts are bookkeeping, not memory. The store's `recordFactUsage` writes it, in one batched statement, skipping facts outside the namespace; `getFactUsage` and `getUsageTrackingStart` read it. Only the `recall` tool calls `recordFactUsage`, after its result is produced and without waiting; a failure is logged and dropped (FL-055).
+- **A caller reads only what its access allows** (phase 4, FL-108, [ADR 0031](adr/0031-access-labels-sit-on-sources-and-facts-inherit-them.md), [ADR 0034](adr/0034-what-a-caller-sees-of-a-fact-it-may-read.md)). Each read that returns facts takes `access` and applies it in the same query as the time filter, so a lane's limit counts only visible facts. A visible fact comes with only the sources the caller may read. `access: null` means a read with no caller, which reads everything: the MCP server over stdio, maintenance, and the commands a person runs. Writes are not filtered: an operation that changes a fact, and the search for conflict candidates, read every fact, because the single-value rule holds over all of them.
 - **The store decides nothing else.** It does not judge conflicts, choose what to invalidate, or call an LLM. It enforces the rules in [`SCHEMA.md`](SCHEMA.md).
 - **Entity identifiers are resolved through merges by the store.** From phase 3, a query for an entity also matches facts recorded against entities merged into it, and `subject` and `objectEntity` in results are the entity that the others were merged into. In phases 1 and 2 there are no merges, and the read methods do not change shape when they arrive.
 - **Methods return promises** although SQLite is synchronous, because Postgres is not. The consequence is one coarse `commit` instead of a transaction handle, since a SQLite transaction cannot stay open across an `await`.
@@ -634,6 +664,8 @@ export type OperationDeps = {
   readonly domain: Domain;
   readonly now: () => Timestamp;
   readonly newId: () => string;
+  /** Phase 4 (FL-108). The access labels of the caller the operation runs for, or null for none. The reads that answer a caller pass it to the store. */
+  readonly access: ReadAccess;
 };
 
 /** Who is making the change and why. Copied into every audit entry. */
@@ -650,6 +682,8 @@ export type NewSource = {
   readonly version: string | null;
   readonly content: string | null;
   readonly observedAt: Timestamp;
+  /** Phase 4 (FL-108). Who may read it. Left out, the source is open. */
+  readonly accessLabel?: AccessLabel;
 };
 
 export type NewEntity = { readonly id: EntityId; readonly type: string; readonly name: string };
