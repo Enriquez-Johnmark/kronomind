@@ -48,34 +48,33 @@ function describeFact(found: FactWithSources): string {
   return `  - ${fact.statement} (${valid}; from ${sources.join(', ')})`;
 }
 
-async function listAt(
-  store: MemoryStore,
-  validAt: string,
-  knownAt: string,
-): Promise<readonly FactWithSources[]> {
+/** A question: when it asks about, as of when, and optionally one predicate only. */
+type Question = { readonly validAt: string; readonly knownAt: string; readonly predicate?: string };
+
+/**
+ * The facts a question returns, sorted by statement. The link from a measurement series to its
+ * patient is left out: it says where results belong, not something a reader asks about.
+ */
+async function listAt(store: MemoryStore, question: Question): Promise<readonly FactWithSources[]> {
   const listed = await store.listFacts({
     namespace: NAMESPACE,
     subjectEntityId: null,
-    predicate: null,
+    predicate: question.predicate ?? null,
     touchingEntityIds: null,
     supersededByFactId: null,
-    time: { validAt: at(validAt), knownAt: at(knownAt) },
+    time: { validAt: at(question.validAt), knownAt: at(question.knownAt) },
     limit: READ_LIMIT,
   });
   if (!listed.ok) throw new Error(listed.error.message);
-  return [...listed.value].sort((first, second) => first.fact.statement.localeCompare(second.fact.statement));
+  return listed.value
+    .filter((found) => found.fact.predicate !== 'measurement_of')
+    .sort((first, second) => first.fact.statement.localeCompare(second.fact.statement));
 }
 
-async function ask(
-  deps: HealthcareDemoDeps,
-  store: MemoryStore,
-  question: string,
-  validAt: string,
-  knownAt: string,
-) {
+async function ask(deps: HealthcareDemoDeps, store: MemoryStore, heading: string, question: Question) {
   deps.write('');
-  deps.write(question);
-  const facts = await listAt(store, validAt, knownAt);
+  deps.write(heading);
+  const facts = await listAt(store, question);
   if (facts.length === 0) deps.write('  - nothing');
   for (const found of facts) deps.write(describeFact(found));
 }
@@ -146,15 +145,26 @@ export async function runHealthcareDemo(deps: HealthcareDemoDeps): Promise<numbe
       changedFactIds.push(approved.value.changedFactId);
     }
 
-    await ask(deps, store, `2. What is true now (${DEMO_NOW})?`, DEMO_NOW, DEMO_NOW);
-    await ask(deps, store, '3. What was true on 2026-03-15, as known now?', '2026-03-15', DEMO_NOW);
+    await ask(deps, store, `2. What is true now (${DEMO_NOW})?`, { validAt: DEMO_NOW, knownAt: DEMO_NOW });
+    await ask(deps, store, '3. What was true on 2026-03-15, as known now?', {
+      validAt: '2026-03-15',
+      knownAt: DEMO_NOW,
+    });
+    await ask(deps, store, '4. What did memory believe on 2026-04-01, before the error was found?', {
+      validAt: '2026-04-01',
+      knownAt: '2026-04-01',
+    });
     await ask(
       deps,
       store,
-      '4. What did memory believe on 2026-04-01, before the error was found?',
-      '2026-04-01',
-      '2026-04-01',
+      '5. What was the HbA1c of 2026-01-10, as believed on 2026-02-01, before the laboratory corrected it?',
+      { validAt: '2026-01-10', knownAt: '2026-02-01', predicate: 'measured_as' },
     );
+    await ask(deps, store, '   And as known now?', {
+      validAt: '2026-01-10',
+      knownAt: DEMO_NOW,
+      predicate: 'measured_as',
+    });
 
     deps.write('');
     deps.write('How each changed fact got there: nothing was deleted.');

@@ -32,6 +32,26 @@ const diabetes = {
   onsetDateTime: '2025',
 };
 
+const asthma = {
+  resourceType: 'Condition',
+  id: 'invented-c-2',
+  clinicalStatus: { coding: [{ code: 'active' }] },
+  verificationStatus: { coding: [{ code: 'provisional' }] },
+  code: { text: 'asthma' },
+  subject: PATIENT,
+  onsetDateTime: '2026-01',
+};
+
+const hba1c = {
+  resourceType: 'Observation',
+  id: 'invented-obs-1',
+  status: 'final',
+  code: { coding: [{ system: 'http://loinc.org', code: '4548-4' }], text: 'HbA1c' },
+  subject: PATIENT,
+  effectiveDateTime: '2026-01-10',
+  valueQuantity: { value: 6.8, unit: '%', system: 'http://unitsofmeasure.org', code: '%' },
+};
+
 /** One import of the story: the day it happens, what it is, and the records it brings. */
 export type DemoImport = {
   readonly at: string;
@@ -44,8 +64,32 @@ export const DEMO_IMPORTS: readonly DemoImport[] = [
   {
     at: '2026-01-10',
     title:
-      'The first visit is recorded: metformin from today, a penicillin allergy, type 2 diabetes since 2025.',
-    records: [metformin, penicillinAllergy, diabetes],
+      'The first visit is recorded: metformin from today, a penicillin allergy, type 2 diabetes since 2025, possible asthma, and an HbA1c of 6.8 %.',
+    records: [metformin, penicillinAllergy, diabetes, asthma, hba1c],
+  },
+  {
+    at: '2026-03-01',
+    title: 'Asthma is ruled out.',
+    records: [
+      {
+        ...asthma,
+        meta: { versionId: '2' },
+        verificationStatus: { coding: [{ code: 'refuted' }] },
+        recordedDate: '2026-03-01',
+      },
+    ],
+  },
+  {
+    at: '2026-03-20',
+    title: 'The laboratory corrects the HbA1c of 2026-01-10 to 7.1 %.',
+    records: [
+      {
+        ...hba1c,
+        meta: { versionId: '2' },
+        status: 'corrected',
+        valueQuantity: { ...hba1c.valueQuantity, value: 7.1 },
+      },
+    ],
   },
   {
     at: '2026-04-20',

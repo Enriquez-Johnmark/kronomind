@@ -18,7 +18,7 @@ function newDirectory(): string {
 }
 
 describe('the healthcare demo', () => {
-  it('says it holds invented data on its first and last lines, and answers the four questions', async () => {
+  it('says it holds invented data on its first and last lines, and answers the five questions', async () => {
     const lines: string[] = [];
 
     const exitCode = await runHealthcareDemo({
@@ -34,11 +34,23 @@ describe('the healthcare demo', () => {
       '2. What is true now (2026-05-04)?',
       '3. What was true on 2026-03-15, as known now?',
       '4. What did memory believe on 2026-04-01, before the error was found?',
+      '5. What was the HbA1c of 2026-01-10, as believed on 2026-02-01',
     ]) {
       expect(text).toContain(question);
     }
     expect(text).toContain('proposed retraction: Invented Patient A is allergic to penicillin.');
     expect(text).toContain('proposed succession: Invented Patient A takes metformin.');
+    expect(text).toContain('proposed correction: Invented Patient A has the condition asthma.');
+    expect(text).toContain('Invented Patient A: asthma ruled out.');
+    const question5 = text.slice(
+      text.indexOf('5. What was the HbA1c'),
+      text.indexOf('How each changed fact'),
+    );
+    expect([question5.includes('HbA1c was 6.8 %'), question5.includes('HbA1c was 7.1 %')]).toEqual([
+      true,
+      true,
+    ]);
+    expect(text).not.toContain('HbA1c results of');
   });
 
   it('keeps its memory in the directory it is given, and nowhere else', async () => {
