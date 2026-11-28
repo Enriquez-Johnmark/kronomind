@@ -7,7 +7,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { cpus, arch, release, tmpdir, type } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { type Embedder, type MemoryStore, parseDateInput, type Timestamp } from '@kronomind/core';
+import {
+  type Embedder,
+  type MemoryStore,
+  parseDateInput,
+  type ReadAccess,
+  type Timestamp,
+} from '@kronomind/core';
 import { recall, recordStructuredFacts, remember, softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import { openSqliteMemoryStore } from '@kronomind/storage';
 import {
@@ -76,11 +82,19 @@ function timeEmbedder(inner: Embedder, timeClock: Clock) {
   return { embedder, spent };
 }
 
-/** Durations of `recall`, after one warm-up call, over every question a fixed number of times. */
-async function measureRecall(store: MemoryStore, embedder: Embedder, timeClock: Clock): Promise<number[]> {
+/**
+ * Durations of `recall`, after one warm-up call, over every question a fixed number of times,
+ * for no caller as the MCP server reads, or for a caller with the given access labels (FL-108).
+ */
+async function measureRecall(
+  store: MemoryStore,
+  embedder: Embedder,
+  timeClock: Clock,
+  access: ReadAccess,
+): Promise<number[]> {
   const ask = async (question: string) => {
     const result = await recall(
-      { store, embedder, now, access: null },
+      { store, embedder, now, access },
       { namespace: NAMESPACE, question, validAt: null, knownAt: null, limit: 10 },
     );
     if (!result.ok) throw new Error(`recall failed: ${result.error.code}: ${result.error.message}`);
@@ -256,7 +270,7 @@ try {
     if (!built.ok) throw new Error(built.error.message);
     process.stderr.write(`Built ${size} facts in ${((clock() - buildStart) / 1000).toFixed(1)} s.\n`);
     const label = size === 10_000 ? '10,000' : '100,000';
-    const recallDurations = await measureRecall(store, embedder, clock);
+    const recallDurations = await measureRecall(store, embedder, clock, null);
     rows.push(
       { label: `recall, ${label} facts, p50`, value: percentile(recallDurations, 50), budgetName: null },
       {
@@ -265,6 +279,14 @@ try {
         budgetName: size === 10_000 ? 'recall_10k_p95' : 'recall_100k_p95',
       },
     );
+    // The same questions for a caller of the API: every read checks the sources of each fact
+    // against its labels (ADR 0031). The synthetic sources are all open, so every fact passes.
+    const callerDurations = await measureRecall(store, embedder, clock, ['bench:label']);
+    rows.push({
+      label: `recall for a caller with an access label, ${label} facts, p95`,
+      value: percentile(callerDurations, 95),
+      budgetName: null,
+    });
     const recordDurations = await measureRecordFact(store, embedder, size, clock);
     rows.push(
       {
