@@ -2,7 +2,7 @@
 
 Kronomind's HTTP API, served by Hono with `@hono/node-server` ([ADR 0030](../../docs/architecture/adr/0030-a-caller-proves-who-they-are-with-a-hashed-bearer-token.md)). Every request names a caller, who proves who they are with a bearer token. Like `apps/mcp-server`, it is an application and the composition root, and exports nothing. Its entry point is `src/main.ts`.
 
-> **Not ready for use, and never for patient data.** The API has caller identity (FL-107) and the access filter (FL-108), but not yet the read log (FL-109) of [EPIC-15](../../docs/roadmap/epics/EPIC-15.md): until it exists, no read is recorded. Even then, Kronomind is not ready for real patient data: agreements with every subprocessor, a private deployment, encryption and a professional assessment remain ([ADR 0029](../../docs/architecture/adr/0029-the-safeguards-come-before-postgres.md)). Use invented data only.
+> **Never for patient data.** The API has the three safeguards of [EPIC-15](../../docs/roadmap/epics/EPIC-15.md): caller identity (FL-107), the access filter (FL-108) and the read log (FL-109). Even so, Kronomind is not ready for real patient data: agreements with every subprocessor, a private deployment, encryption and a professional assessment remain ([ADR 0029](../../docs/architecture/adr/0029-the-safeguards-come-before-postgres.md)). Use invented data only.
 
 ## Start it
 
@@ -36,6 +36,16 @@ The [MCP server's README](../mcp-server/README.md) lists the other `callers` com
 ## Access labels
 
 A caller holds the access labels it was created with (`callers add <name> --label ward:a`), and a source may carry one ([ADR 0031](../../docs/architecture/adr/0031-access-labels-sit-on-sources-and-facts-inherit-them.md)). A caller reads a fact when at least one of its sources has no label or one of the caller's, and sees only those sources of it ([ADR 0034](../../docs/architecture/adr/0034-what-a-caller-sees-of-a-fact-it-may-read.md)). A fact it may not read is left out of recall, of history and of the proposals, and its history answers 404 as an unknown fact does.
+
+## The read log
+
+Every read by a caller is recorded before it is answered: who, when, the kind of read, how it ended, and the identifiers of the facts it returned, never the question or a fact's text ([ADR 0032](../../docs/architecture/adr/0032-every-read-by-a-caller-is-recorded-in-a-read-log.md), [ADR 0035](../../docs/architecture/adr/0035-a-read-is-answered-only-once-it-is-recorded.md)). A read that cannot be recorded answers 500 with `storage_failed` and returns nothing. A refused request is recorded with no caller. A person lists the log with the MCP server's command:
+
+```sh
+KRONOMIND_NAMESPACE=patients:invented node apps/mcp-server/src/main.ts reads list --since 2026-06-01
+```
+
+Refused requests are not limited in number, and each adds a record (Q-88). Put the API behind something that limits requests before it is reachable by anyone untrusted.
 
 ## Routes
 

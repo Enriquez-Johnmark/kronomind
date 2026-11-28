@@ -229,5 +229,5 @@ A fact a caller may see: at least one of its sources is open, or carries one of 
 _Avoid_: allowed fact, accessible fact
 
 **Read record**:
-One record that a caller read memory: who, when, what kind of read, its outcome, and which facts it returned.
+One record that a caller read memory: who, when, what kind of read, its outcome, and which facts it returned. A request refused before it read anything, for a token that names no caller, is recorded too, with no caller.
 _Avoid_: access log entry, read audit, audit entry (reserved for changes)

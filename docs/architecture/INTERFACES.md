@@ -112,6 +112,22 @@ export type AccessLabel = string;
  */
 export type ReadAccess = readonly AccessLabel[] | null;
 
+/**
+ * Phase 4 (FL-109, ADR 0032). One read by a caller of the API, or one refused request. It holds
+ * identifiers and fixed words only. A refused request has no caller, the outcome 'unauthorized'
+ * and no facts; every other read has a caller.
+ */
+export type ReadRecord = {
+  readonly id: string;
+  readonly namespace: Namespace;
+  readonly callerId: string | null;
+  readonly readAt: Timestamp;
+  readonly kind: 'recall' | 'fact_history' | 'list_proposals' | 'refused';
+  /** 'ok', the code of the error the read answered, or 'unauthorized' for a refused request. */
+  readonly outcome: 'ok' | 'unauthorized' | ErrorCode;
+  readonly factIds: readonly FactId[];
+};
+
 export type Trigger = 'agent' | 'person' | 'feedback' | 'maintenance';
 
 /** Phase 3. How often recall has returned a fact, and when last. Bookkeeping, not memory. */
@@ -438,6 +454,23 @@ export interface MemoryStore {
   /** EPIC-15. The caller a token digest belongs to, or null when none does or either is revoked. */
   findCallerByTokenDigest(query: { readonly namespace: Namespace; readonly digest: string }): Promise<Result<Caller | null>>;
 
+  /**
+   * Phase 4 (FL-109, ADR 0032). Records one read by a caller, or one refused request, outside
+   * `commit`. `invalid_input` for a record that breaks its schema, `already_exists` for a taken
+   * identifier, `not_found` for a caller not in the namespace.
+   */
+  recordRead(record: ReadRecord): Promise<Result<null>>;
+
+  /** Phase 4 (FL-109). The read records of a namespace, newest first: by caller, by a fact returned, or in a half-open period of reading, each filter when given. */
+  listReadRecords(query: {
+    readonly namespace: Namespace;
+    readonly callerId: string | null;
+    readonly factId: FactId | null;
+    readonly readFrom: Timestamp | null;
+    readonly readUntil: Timestamp | null;
+    readonly limit: number;
+  }): Promise<Result<readonly ReadRecord[]>>;
+
   /** Phase 3. When recall last returned a fact and how often, or null when it never did. */
   getFactUsage(query: { readonly namespace: Namespace; readonly factId: FactId }): Promise<Result<FactUsage | null>>;
 
@@ -570,7 +603,7 @@ export type CommitReceipt = {
 - **All or nothing.** Changes apply in order inside one transaction. Any failure leaves memory as it was.
 - **The single-value rule is checked inside the transaction.** After applying the changes, for every fact recorded with `singleValued: true`, the store looks for another live fact with the same subject and predicate whose valid period overlaps it. A missing bound counts as open. If one exists the commit fails with `conflict` and names the facts. The check is in the store, not before it, because two server processes can share one database file: a check made before the commit could pass in both.
 - **Reads never write.** Recall does not update a counter or a timestamp. From phase 3, how often a fact is recalled is recorded by the caller after the read, in a usage table outside `commit` and with no audit entry: usage counts are bookkeeping, not memory. The store's `recordFactUsage` writes it, in one batched statement, skipping facts outside the namespace; `getFactUsage` and `getUsageTrackingStart` read it. Only the `recall` tool calls `recordFactUsage`, after its result is produced and without waiting; a failure is logged and dropped (FL-055).
-- **A caller reads only what its access allows** (phase 4, FL-108, [ADR 0031](adr/0031-access-labels-sit-on-sources-and-facts-inherit-them.md), [ADR 0034](adr/0034-what-a-caller-sees-of-a-fact-it-may-read.md)). Each read that returns facts takes `access` and applies it in the same query as the time filter, so a lane's limit counts only visible facts. A visible fact comes with only the sources the caller may read. `access: null` means a read with no caller, which reads everything: the MCP server over stdio, maintenance, and the commands a person runs. Writes are not filtered: an operation that changes a fact, and the search for conflict candidates, read every fact, because the single-value rule holds over all of them.
+- **A caller reads only what its access allows** (phase 4, FL-108, [ADR 0031](adr/0031-access-labels-sit-on-sources-and-facts-inherit-them.md), [ADR 0034](adr/0034-what-a-caller-sees-of-a-fact-it-may-read.md)). Each read that returns facts takes `access` and applies it in the same query as the time filter, so a lane's limit counts only visible facts. A visible fact comes with only the sources the caller may read. `access: null` means a read with no caller, which reads everything: the MCP server over stdio, maintenance, and the commands a person runs. A use case that reads for a caller then records the read with `recordRead`, and answers only once it is recorded ([ADR 0035](adr/0035-a-read-is-answered-only-once-it-is-recorded.md)). Writes are not filtered: an operation that changes a fact, and the search for conflict candidates, read every fact, because the single-value rule holds over all of them.
 - **The store decides nothing else.** It does not judge conflicts, choose what to invalidate, or call an LLM. It enforces the rules in [`SCHEMA.md`](SCHEMA.md).
 - **Entity identifiers are resolved through merges by the store.** From phase 3, a query for an entity also matches facts recorded against entities merged into it, and `subject` and `objectEntity` in results are the entity that the others were merged into. In phases 1 and 2 there are no merges, and the read methods do not change shape when they arrive.
 - **Methods return promises** although SQLite is synchronous, because Postgres is not. The consequence is one coarse `commit` instead of a transaction handle, since a SQLite transaction cannot stay open across an `await`.
@@ -664,8 +697,11 @@ export type OperationDeps = {
   readonly domain: Domain;
   readonly now: () => Timestamp;
   readonly newId: () => string;
-  /** Phase 4 (FL-108). The access labels of the caller the operation runs for, or null for none. The reads that answer a caller pass it to the store. */
-  readonly access: ReadAccess;
+  /**
+   * Phase 4 (ADR 0030, 0035). The caller the operation runs for, or null for none. The reads that
+   * answer a caller filter by its access labels (FL-108) and record what it read (FL-109).
+   */
+  readonly caller: Caller | null;
 };
 
 /** Who is making the change and why. Copied into every audit entry. */

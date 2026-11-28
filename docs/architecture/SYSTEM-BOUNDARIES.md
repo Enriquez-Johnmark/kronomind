@@ -63,8 +63,9 @@ Each package exports only what another package needs. Everything else stays priv
 | Conflict judge, phase 2 | `ConflictJudge`, `ConflictJudgeInput`, `ConflictVerdict`, `JUDGE_CANDIDATE_LIMIT` |
 | Feedback responder, phase 2 | `FeedbackResponder`, and `FeedbackFollowUp`, what it did (FL-060) |
 | Callers, phase 4 | `Caller`, `CallerToken` and their schemas, and `digestToken`, the SHA-256 a token is stored and found by (FL-106) |
-| Access, phase 4 | `AccessLabel` and its schema; `ReadAccess`, what a read may return; `canReadSource` and `canReadFact`, the rule of ADR 0031 that the in-memory store applies and the SQLite store writes once in SQL (FL-108) |
-| Test helpers | `createInMemoryStore`, `createFakeEmbedder`, `createScriptedLlm`, `createTestDeps` |
+| Access, phase 4 | `AccessLabel` and its schema; `ReadAccess`, what a read may return; `canReadSource` and `canReadFact`, the rule of ADR 0031 that the in-memory store applies and the SQLite store writes once in SQL, and `readAccessOf`, a caller's labels (FL-108) |
+| Read log, phase 4 | `ReadRecord`, `ReadKind`, `ReadOutcome`, their schemas and `READ_KINDS` (FL-109, ADR 0032) |
+| Test helpers | `createInMemoryStore`, `createFakeEmbedder`, `createScriptedLlm`, `createTestDeps`, and `createTestCaller`, an invented caller stored so that its reads can be recorded (FL-109) |
 
 The test helpers are ordinary exports of the one `index.ts`. They import no test framework, so nothing in `core`'s source does. The operations of phases 2 and 3 in [`INTERFACES.md`](INTERFACES.md) are added to this list in their phase.
 
@@ -72,7 +73,7 @@ The test helpers are ordinary exports of the one `index.ts`. They import no test
 
 | Group | Exports |
 |---|---|
-| Use cases | `remember`, `recordStructuredFacts`, `changeFact`, `recall`, `getFactHistory`, and from phase 2 `giveFeedback`, with their input and output types |
+| Use cases | `remember`, `recordStructuredFacts`, `changeFact`, `recall`, `getFactHistory`, and from phase 2 `giveFeedback`, with their input and output types; from phase 4 `listPendingProposals`, with `PendingProposal`, which records a caller's read as `recall` and `getFactHistory` do (FL-109) |
 | Domain | `softwareDevelopmentDomain`, and from phase 3 the checks the verification job takes from it: `findSymbolNames` (FL-071), and `readDependencyVersion` and `describeDependencyVersion` (FL-062) |
 | Secret check, phase 3 | `checkForSecrets`, with `CheckedField`: the check of FL-022, passed by the composition root to the LLM verification rung of `@kronomind/maintenance`, which may not import this package, so that no file it matches is sent to the LLM (FL-051) |
 | Retrieval eval | `recallWithSettings`, with `RecallSettings` and `DEFAULT_RECALL_SETTINGS`: recall with explicit lane weights, lane list length and fusion constant, for the eval in `apps/mcp-server/evals/` (FL-033) |
