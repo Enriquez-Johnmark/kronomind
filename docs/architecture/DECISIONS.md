@@ -32,6 +32,7 @@ The index of architecture decision records. Each record is short: what was decid
 | [0026](adr/0026-healthcare-proof-before-phase-4.md) | The healthcare proof comes before phase 4, on invented data, in `packages/adapters` | Accepted |
 | [0027](adr/0027-a-negated-clinical-fact-is-a-specific-predicate.md) | A negated clinical fact is a specific predicate | Accepted |
 | [0028](adr/0028-a-measured-value-is-a-fact-about-a-measurement-series.md) | A measured value is a fact about a measurement series, with a unit beside its value | Accepted |
+| [0029](adr/0029-the-safeguards-come-before-postgres.md) | Caller identity, access control and read auditing come before Postgres | Proposed |
 
 ## How the research questions were settled
 
