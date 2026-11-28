@@ -110,7 +110,7 @@ export async function runHealthcareDemo(deps: HealthcareDemoDeps): Promise<numbe
       count += 1;
       return `demo-${count}`;
     },
-    access: null,
+    caller: null,
   });
   try {
     deps.write(MARKER);

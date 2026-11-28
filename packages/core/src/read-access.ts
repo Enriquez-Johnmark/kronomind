@@ -1,3 +1,4 @@
+import type { Caller } from './caller.ts';
 import type { AccessLabel, Source } from './fact.ts';
 
 /**
@@ -6,6 +7,11 @@ import type { AccessLabel, Source } from './fact.ts';
  * which has no access filter. An empty list reads open sources only.
  */
 export type ReadAccess = readonly AccessLabel[] | null;
+
+/** What a read for this caller may return: its access labels, or no filter for no caller. */
+export function readAccessOf(caller: Pick<Caller, 'accessLabels'> | null): ReadAccess {
+  return caller === null ? null : caller.accessLabels;
+}
 
 /**
  * Whether a reader may read a source: always with no caller, otherwise when the source has no

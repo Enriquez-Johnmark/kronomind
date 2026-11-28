@@ -17,7 +17,7 @@ function buildOn(date: string, base: ReturnType<typeof createTestDeps>) {
     now: fixed.now,
     newId: fixed.newId,
     log: () => {},
-    access: null,
+    caller: null,
   });
 }
 
@@ -97,7 +97,7 @@ describe('the dependencies the server builds under the healthcare domain', () =>
       now: base.now,
       newId: base.newId,
       log: () => {},
-      access: null,
+      caller: null,
     });
 
     expect(deps.domain.correctionPolicy).toBe('human_approval');

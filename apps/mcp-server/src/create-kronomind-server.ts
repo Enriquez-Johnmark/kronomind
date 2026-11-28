@@ -35,8 +35,8 @@ export type ServerDeps = {
   readonly now: () => Timestamp;
   readonly newId: () => string;
   readonly log: Logger;
-  /** The server over stdio serves no caller (ADR 0029), so its reads have no access filter (FL-108). */
-  readonly access: null;
+  /** The server over stdio serves no caller (ADR 0029): its reads have no access filter and write no read record. */
+  readonly caller: null;
 };
 
 /** Adds one tool to a server. Each tool item adds one to the list the server is created with. */

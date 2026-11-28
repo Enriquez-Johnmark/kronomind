@@ -1,4 +1,5 @@
 import {
+  type Caller,
   archiveFacts,
   createTestDeps,
   endFact,
@@ -33,6 +34,18 @@ function at(date: string): Timestamp {
   const parsed = parseDateInput(date);
   if (!parsed.ok) throw new Error(parsed.error.message);
   return parsed.value;
+}
+
+/** An invented caller of the namespace with these access labels (FL-108). */
+function callerWith(accessLabels: readonly string[]): Caller {
+  return {
+    id: 'c-invented',
+    namespace: NAMESPACE,
+    name: 'Invented caller',
+    accessLabels,
+    createdAt: at('2026-01-01'),
+    revokedAt: null,
+  };
 }
 
 /** A note from an agent, observed on the given date. */
@@ -541,7 +554,7 @@ describe('recall', () => {
 
     // As-of date: now (2026-04-01). Known-at date: now.
     const ranked = await searchFactsByGraph(
-      { store: memory.store, access: null },
+      { store: memory.store, caller: null },
       { namespace: NAMESPACE, time: { validAt: at(NOW), knownAt: at(NOW) }, found: [found.value] },
     );
 
@@ -637,7 +650,7 @@ describe('recall', () => {
 
     // As-of date: now (2026-04-01). Known-at date: 2026-01-20, when the purged fact was still believed.
     const ranked = await searchFactsByGraph(
-      { store: memory.store, access: null },
+      { store: memory.store, caller: null },
       { namespace: NAMESPACE, time: { validAt: at(NOW), knownAt: at('2026-01-20') }, found: [found.value] },
     );
 
@@ -724,7 +737,7 @@ describe('recall', () => {
     const recallFor = async (access: readonly string[] | null) => {
       // As-of date: now (2026-04-01). Known-at date: now. The question names the shop API, so the graph lane runs too.
       const recalled = await recall(
-        { ...memory.on(NOW), access },
+        { ...memory.on(NOW), caller: access === null ? null : callerWith(access) },
         {
           namespace: NAMESPACE,
           question: 'What does the shop API depend on?',

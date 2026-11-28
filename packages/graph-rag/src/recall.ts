@@ -8,6 +8,7 @@ import {
   type Result,
   type TimeFilter,
   type Timestamp,
+  readAccessOf,
 } from '@kronomind/core';
 import { fuseRanks } from './fuse-ranks.ts';
 
@@ -74,7 +75,7 @@ function entitiesOf(fact: FactWithSources): EntityId[] {
  * it was recorded, then by identifier. A purged fact is left out.
  */
 export async function searchFactsByGraph(
-  deps: Pick<OperationDeps, 'store' | 'access'>,
+  deps: Pick<OperationDeps, 'store' | 'caller'>,
   query: {
     readonly namespace: Namespace;
     readonly time: TimeFilter;
@@ -94,7 +95,7 @@ export async function searchFactsByGraph(
     time: query.time,
     limit: GRAPH_LANE_READ_LIMIT,
     excludeArchived: query.excludeArchived === true,
-    access: deps.access,
+    access: readAccessOf(deps.caller),
   });
   if (!touching.ok) return touching;
   const touchedSeeds = (fact: FactWithSources): number =>
@@ -117,7 +118,7 @@ export async function searchFactsByGraph(
  * what they found, all with one time filter, and merges the three by weighted rank fusion.
  */
 export async function recallWithSettings(
-  deps: Pick<OperationDeps, 'store' | 'embedder' | 'now' | 'access'>,
+  deps: Pick<OperationDeps, 'store' | 'embedder' | 'now' | 'caller'>,
   input: RecallInput,
   settings: RecallSettings,
 ): Promise<Result<{ readonly facts: readonly RecalledFact[] }>> {
@@ -147,7 +148,7 @@ export async function recallWithSettings(
     time,
     limit: laneLimit,
     excludeArchived,
-    access: deps.access,
+    access: readAccessOf(deps.caller),
   });
   if (!byVector.ok) return byVector;
   const byKeyword = await deps.store.searchFactsByKeyword({
@@ -156,7 +157,7 @@ export async function recallWithSettings(
     time,
     limit: laneLimit,
     excludeArchived,
-    access: deps.access,
+    access: readAccessOf(deps.caller),
   });
   if (!byKeyword.ok) return byKeyword;
   const byGraph = await searchFactsByGraph(deps, {
@@ -195,7 +196,7 @@ export async function recallWithSettings(
  * nothing.
  */
 export async function recall(
-  deps: Pick<OperationDeps, 'store' | 'embedder' | 'now' | 'access'>,
+  deps: Pick<OperationDeps, 'store' | 'embedder' | 'now' | 'caller'>,
   input: RecallInput,
 ): Promise<Result<{ readonly facts: readonly RecalledFact[] }>> {
   // A caller who asks for more facts than the lanes' usual length gets lanes that long. The

@@ -23,7 +23,7 @@ import { z } from 'zod';
 
 /** What the API needs: the use cases' dependencies, and a log for what a person should read. */
 /** What the API is built with. The access labels are the caller's, so each request adds its own. */
-export type ApiDeps = Omit<OperationDeps, 'access'> & { readonly log: (message: string) => void };
+export type ApiDeps = Omit<OperationDeps, 'caller'> & { readonly log: (message: string) => void };
 
 type ApiEnv = { Variables: { caller: Caller; namespace: Namespace } };
 
@@ -108,7 +108,7 @@ const RecordFactBodySchema = (deps: ApiDeps) =>
 
 /** The dependencies of one request: the API's, with the access labels of the caller making it (ADR 0031). */
 function forCaller(deps: ApiDeps, caller: Caller): OperationDeps {
-  return { ...deps, access: caller.accessLabels };
+  return { ...deps, caller };
 }
 
 /**

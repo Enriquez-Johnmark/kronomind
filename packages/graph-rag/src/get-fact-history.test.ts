@@ -1,4 +1,5 @@
 import {
+  type Caller,
   createTestDeps,
   endFact,
   err,
@@ -25,6 +26,18 @@ function at(date: string): Timestamp {
   const parsed = parseDateInput(date);
   if (!parsed.ok) throw new Error(parsed.error.message);
   return parsed.value;
+}
+
+/** An invented caller of the namespace with these access labels (FL-108). */
+function callerWith(accessLabels: readonly string[]): Caller {
+  return {
+    id: 'c-invented',
+    namespace: NAMESPACE,
+    name: 'Invented caller',
+    accessLabels,
+    createdAt: at('2026-01-01'),
+    revokedAt: null,
+  };
 }
 
 /** A note from an agent, observed on the given date. */
@@ -417,8 +430,8 @@ describe('getFactHistory', () => {
     if (!corrected.ok) throw new Error(corrected.error.message);
     const later = memory.on('2026-04-01');
 
-    const withoutAccess = await historyOf({ ...later, access: [] }, wrong);
-    const withAccess = await historyOf({ ...later, access: ['team:billing'] }, wrong);
+    const withoutAccess = await historyOf({ ...later, caller: callerWith([]) }, wrong);
+    const withAccess = await historyOf({ ...later, caller: callerWith(['team:billing']) }, wrong);
 
     expect(factIdsOf(withoutAccess)).toEqual([wrong]);
     expect(entryOf(withoutAccess, wrong).fact.supersededByFactId).toBe(corrected.value.replacementFactId);
@@ -448,7 +461,7 @@ describe('getFactHistory', () => {
     if (factId === undefined) throw new Error('No fact was recorded.');
 
     const history = await getFactHistory(
-      { ...memory.on('2026-04-01'), access: [] },
+      { ...memory.on('2026-04-01'), caller: callerWith([]) },
       { namespace: NAMESPACE, factId },
     );
 

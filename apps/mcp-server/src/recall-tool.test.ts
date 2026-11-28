@@ -130,7 +130,7 @@ async function connect(store: MemoryStore, newId: () => string, now = NOW): Prom
       now: deps.now,
       newId,
       log: () => {},
-      access: null,
+      caller: null,
     },
     [registerRecallTool],
   );

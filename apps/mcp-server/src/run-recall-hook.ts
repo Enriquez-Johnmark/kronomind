@@ -93,7 +93,7 @@ export async function runRecallHook(
   if (prompt.trim() === '') return 0;
   // The hook runs for the one user who started it, not for a caller: no access filter (FL-108).
   const recalled = await recall(
-    { ...deps, access: null },
+    { ...deps, caller: null },
     {
       namespace: deps.namespace,
       question: prompt.slice(0, QUESTION_LENGTH_LIMIT),

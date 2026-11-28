@@ -5,7 +5,7 @@ import { createInMemoryStore } from './in-memory-store.ts';
 import type { LlmClient } from './llm-client.ts';
 import type { MemoryStore } from './memory-store.ts';
 import type { OperationDeps } from './operation-deps.ts';
-import type { ReadAccess } from './read-access.ts';
+import type { Caller } from './caller.ts';
 import { parseDateInput } from './timestamp.ts';
 
 /** A small domain for tests: one single-valued and one multi-valued predicate. */
@@ -34,8 +34,8 @@ export type TestDepsOptions = {
   readonly store?: MemoryStore;
   /** An existing identifier generator, so that a later step does not reuse identifiers. */
   readonly newId?: () => string;
-  /** The caller's access labels. Left out, the operation runs for no caller and reads everything. */
-  readonly access?: ReadAccess;
+  /** The caller the operation runs for. Left out, it runs for no caller and reads everything. */
+  readonly caller?: Caller | null;
 };
 
 /**
@@ -58,6 +58,6 @@ export function createTestDeps(options: TestDepsOptions = {}): OperationDeps & {
     llm: createScriptedLlm(options.llmResponses ?? []),
     now: () => now.value,
     newId: options.newId ?? countingId,
-    access: options.access ?? null,
+    caller: options.caller ?? null,
   };
 }

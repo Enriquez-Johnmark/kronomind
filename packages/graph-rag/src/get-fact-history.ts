@@ -11,6 +11,7 @@ import {
   type ReadAccess,
   type Result,
   type SourceId,
+  readAccessOf,
 } from '@kronomind/core';
 
 /** An audit entry with the content of the source that explains it, or null if there is none or it was purged. */
@@ -144,14 +145,18 @@ function compareHistoryEntries(a: FactWithSources, b: FactWithSources): number {
  * explanation of the change. Ordered by valid time, then by recorded time. Writes nothing.
  */
 export async function getFactHistory(
-  deps: Pick<OperationDeps, 'store' | 'domain' | 'access'>,
+  deps: Pick<OperationDeps, 'store' | 'domain' | 'caller'>,
   input: GetFactHistoryInput,
 ): Promise<Result<{ readonly entries: readonly FactHistoryEntry[] }>> {
-  const reads: HistoryReadDeps = { store: deps.store, namespace: input.namespace, access: deps.access };
+  const reads: HistoryReadDeps = {
+    store: deps.store,
+    namespace: input.namespace,
+    access: readAccessOf(deps.caller),
+  };
   const start = await deps.store.getFact({
     namespace: input.namespace,
     factId: input.factId,
-    access: deps.access,
+    access: readAccessOf(deps.caller),
   });
   if (!start.ok) return start;
   const startFact = start.value;

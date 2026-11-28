@@ -51,7 +51,7 @@ function buildVerificationRungs(llm: LlmClient | null) {
 
 /** Records the code base map (ADR 0024), its counts in the report's terms: what was skipped is undecided. */
 async function runCodebaseMap(
-  deps: Pick<ServerDeps, 'store' | 'embedder' | 'domain' | 'namespace' | 'now' | 'newId' | 'access'> & {
+  deps: Pick<ServerDeps, 'store' | 'embedder' | 'domain' | 'namespace' | 'now' | 'newId' | 'caller'> & {
     readonly repository: CodebaseReader;
   },
 ): Promise<Result<JobCounts>> {
@@ -84,7 +84,7 @@ export function buildMaintenanceJobs(
   },
 ): readonly MaintenanceJob[] {
   // Maintenance runs for no caller, so its reads have no access filter (ADR 0031).
-  const deps = { ...given, access: null };
+  const deps = { ...given, caller: null };
   const { namespace } = deps;
   return [
     {

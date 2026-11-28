@@ -8,10 +8,10 @@ import { cpus, arch, release, tmpdir, type } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import {
+  type Caller,
   type Embedder,
   type MemoryStore,
   parseDateInput,
-  type ReadAccess,
   type Timestamp,
 } from '@kronomind/core';
 import { recall, recordStructuredFacts, remember, softwareDevelopmentDomain } from '@kronomind/graph-rag';
@@ -84,17 +84,17 @@ function timeEmbedder(inner: Embedder, timeClock: Clock) {
 
 /**
  * Durations of `recall`, after one warm-up call, over every question a fixed number of times,
- * for no caller as the MCP server reads, or for a caller with the given access labels (FL-108).
+ * for no caller as the MCP server reads, or for a caller of the API (FL-108, FL-109).
  */
 async function measureRecall(
   store: MemoryStore,
   embedder: Embedder,
   timeClock: Clock,
-  access: ReadAccess,
+  caller: Caller | null,
 ): Promise<number[]> {
   const ask = async (question: string) => {
     const result = await recall(
-      { store, embedder, now, access },
+      { store, embedder, now, caller },
       { namespace: NAMESPACE, question, validAt: null, knownAt: null, limit: 10 },
     );
     if (!result.ok) throw new Error(`recall failed: ${result.error.code}: ${result.error.message}`);
@@ -111,6 +111,31 @@ async function measureRecall(
   return durations;
 }
 
+/** A caller of the benchmark's namespace with one access label, stored so that its reads can name it. */
+async function createBenchmarkCaller(store: MemoryStore): Promise<Caller> {
+  const caller: Caller = {
+    id: 'bench-caller',
+    namespace: NAMESPACE,
+    name: 'Benchmark caller',
+    accessLabels: ['bench:label'],
+    createdAt: now(),
+    revokedAt: null,
+  };
+  const created = await store.createCaller({
+    caller,
+    token: {
+      id: 'bench-caller-token',
+      callerId: caller.id,
+      namespace: NAMESPACE,
+      digest: '0'.repeat(64),
+      createdAt: now(),
+      revokedAt: null,
+    },
+  });
+  if (!created.ok) throw new Error(created.error.message);
+  return caller;
+}
+
 /** Durations of `recordStructuredFacts` for one new fact each, without the time inside the embedder. */
 async function measureRecordFact(
   store: MemoryStore,
@@ -121,7 +146,7 @@ async function measureRecordFact(
   const timed = timeEmbedder(embedder, timeClock);
   // The benchmark of FL-066 measures the MCP server's path, which has no caller.
   const deps = {
-    access: null,
+    caller: null,
     store,
     embedder: timed.embedder,
     domain: softwareDevelopmentDomain,
@@ -199,7 +224,7 @@ async function measureRemember(
     sendMessage: createAnthropicMessageSender(),
   });
   const deps = {
-    access: null,
+    caller: null,
     store,
     embedder,
     llm,
@@ -281,7 +306,7 @@ try {
     );
     // The same questions for a caller of the API: every read checks the sources of each fact
     // against its labels (ADR 0031). The synthetic sources are all open, so every fact passes.
-    const callerDurations = await measureRecall(store, embedder, clock, ['bench:label']);
+    const callerDurations = await measureRecall(store, embedder, clock, await createBenchmarkCaller(store));
     rows.push({
       label: `recall for a caller with an access label, ${label} facts, p95`,
       value: percentile(callerDurations, 95),

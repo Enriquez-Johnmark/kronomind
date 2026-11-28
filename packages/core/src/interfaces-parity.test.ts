@@ -484,7 +484,7 @@ type RefOperationDeps = {
   readonly domain: RefDomain;
   readonly now: () => Timestamp;
   readonly newId: () => string;
-  readonly access: RefReadAccess;
+  readonly caller: RefCaller | null;
 };
 
 // --- The check: every line must be `true`, or this file does not compile ---

@@ -112,7 +112,7 @@ type Deps = {
   readonly judge?: ConflictJudge;
   readonly newId: () => string;
   /** A scenario runs for no caller (FL-108). */
-  readonly access: null;
+  readonly caller: null;
 };
 
 /** A date of a scenario file, already checked by its schema, as a timestamp. */
@@ -376,7 +376,7 @@ export async function runScenario(scenario: Scenario, options: ScenarioRunOption
   if (!opened.ok) throw new Error(opened.error.message);
   let count = 0;
   const deps: Deps = {
-    access: null,
+    caller: null,
     store: options.wrapStore === undefined ? opened.value : options.wrapStore(opened.value),
     domain: options.domain,
     embedder,
