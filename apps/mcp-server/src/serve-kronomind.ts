@@ -1,5 +1,6 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createKronomindServer, type RegisterTool, type ServerDeps } from './create-kronomind-server.ts';
+import { waitForOutput } from './wait-for-output.ts';
 
 /**
  * Serves the Kronomind server over stdio. When standard input closes, the host has gone: the
@@ -14,6 +15,8 @@ export function serveKronomind(deps: ServerDeps, tools: readonly RegisterTool[])
     void (async () => {
       await connection.close();
       await deps.store.close();
+      // The last answers to the host may still be on their way through the pipe (Q-87).
+      await waitForOutput();
       process.exit(0);
     })();
   });
