@@ -13,6 +13,7 @@ import {
   type SourceId,
   readAccessOf,
 } from '@kronomind/core';
+import { recordReadOfCaller } from './record-read-of-caller.ts';
 
 /** An audit entry with the content of the source that explains it, or null if there is none or it was purged. */
 export type ExplainedAuditEntry = AuditEntry & { readonly explanation: string | null };
@@ -142,9 +143,21 @@ function compareHistoryEntries(a: FactWithSources, b: FactWithSources): number {
  * Returns the history of a fact, live or not: the facts linked to it by supersession in both
  * directions and, for a single-valued predicate, every fact for the same subject and
  * predicate. Each comes with its sources and its audit entries, and each audit entry with the
- * explanation of the change. Ordered by valid time, then by recorded time. Writes nothing.
+ * explanation of the change. Ordered by valid time, then by recorded time. For a caller, it
+ * reads only what the caller may read and records the read (FL-108, FL-109); it writes nothing else.
  */
 export async function getFactHistory(
+  deps: Pick<OperationDeps, 'store' | 'domain' | 'now' | 'newId' | 'caller'>,
+  input: GetFactHistoryInput,
+): Promise<Result<{ readonly entries: readonly FactHistoryEntry[] }>> {
+  const history = await readFactHistory(deps, input);
+  return recordReadOfCaller(deps, { namespace: input.namespace, kind: 'fact_history' }, history, (value) =>
+    value.entries.map((entry) => entry.fact.id),
+  );
+}
+
+/** The history itself, read with the caller's access; `getFactHistory` records the read. */
+async function readFactHistory(
   deps: Pick<OperationDeps, 'store' | 'domain' | 'caller'>,
   input: GetFactHistoryInput,
 ): Promise<Result<{ readonly entries: readonly FactHistoryEntry[] }>> {

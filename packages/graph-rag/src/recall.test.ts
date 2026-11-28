@@ -1,5 +1,5 @@
 import {
-  type Caller,
+  createTestCaller,
   archiveFacts,
   createTestDeps,
   endFact,
@@ -34,18 +34,6 @@ function at(date: string): Timestamp {
   const parsed = parseDateInput(date);
   if (!parsed.ok) throw new Error(parsed.error.message);
   return parsed.value;
-}
-
-/** An invented caller of the namespace with these access labels (FL-108). */
-function callerWith(accessLabels: readonly string[]): Caller {
-  return {
-    id: 'c-invented',
-    namespace: NAMESPACE,
-    name: 'Invented caller',
-    accessLabels,
-    createdAt: at('2026-01-01'),
-    revokedAt: null,
-  };
 }
 
 /** A note from an agent, observed on the given date. */
@@ -737,7 +725,13 @@ describe('recall', () => {
     const recallFor = async (access: readonly string[] | null) => {
       // As-of date: now (2026-04-01). Known-at date: now. The question names the shop API, so the graph lane runs too.
       const recalled = await recall(
-        { ...memory.on(NOW), caller: access === null ? null : callerWith(access) },
+        {
+          ...memory.on(NOW),
+          caller:
+            access === null
+              ? null
+              : await createTestCaller(memory.store, { namespace: NAMESPACE, accessLabels: access }),
+        },
         {
           namespace: NAMESPACE,
           question: 'What does the shop API depend on?',
@@ -753,6 +747,108 @@ describe('recall', () => {
     expect(await recallFor([])).toEqual([redis]);
     expect(await recallFor(['team:billing'])).toEqual([redis, ...restricted.value.factIds].sort());
     expect(await recallFor(null)).toEqual([redis, ...restricted.value.factIds].sort());
+  });
+
+  it('records what a caller read: the caller, the time, and the facts returned', async () => {
+    const { memory } = await recordShopTimeline();
+    const caller = await createTestCaller(memory.store, { namespace: NAMESPACE, accessLabels: [] });
+
+    // As-of date: now (2026-04-01). Known-at date: now.
+    const recalled = await recall(
+      { ...memory.on(NOW), caller },
+      { namespace: NAMESPACE, question: QUESTION, validAt: null, knownAt: null, limit: 10 },
+    );
+    const records = await memory.store.listReadRecords({
+      namespace: NAMESPACE,
+      callerId: null,
+      factId: null,
+      readFrom: null,
+      readUntil: null,
+      limit: 10,
+    });
+
+    expect(recalled.ok).toBe(true);
+    if (!recalled.ok || !records.ok) return;
+    expect(recalled.value.facts.length).toBeGreaterThan(0);
+    expect(
+      records.value.map(({ callerId, kind, outcome, readAt, factIds }) => ({
+        callerId,
+        kind,
+        outcome,
+        readAt,
+        factIds,
+      })),
+    ).toEqual([
+      {
+        callerId: caller.id,
+        kind: 'recall',
+        outcome: 'ok',
+        readAt: at(NOW),
+        factIds: recalled.value.facts.map((found) => found.fact.id),
+      },
+    ]);
+  });
+
+  it('records nothing for a recall with no caller', async () => {
+    const { memory } = await recordShopTimeline();
+
+    const recalled = await recall(memory.on(NOW), {
+      namespace: NAMESPACE,
+      question: QUESTION,
+      validAt: null,
+      knownAt: null,
+      limit: 10,
+    });
+    const records = await memory.store.listReadRecords({
+      namespace: NAMESPACE,
+      callerId: null,
+      factId: null,
+      readFrom: null,
+      readUntil: null,
+      limit: 10,
+    });
+
+    expect(recalled.ok).toBe(true);
+    expect(records.ok && records.value).toEqual([]);
+  });
+
+  it('records a recall by a caller that fails, with its error code and no facts', async () => {
+    const memory = createMemory();
+    const caller = await createTestCaller(memory.store, { namespace: NAMESPACE, accessLabels: [] });
+
+    const recalled = await recall(
+      { ...memory.on(NOW), caller },
+      { namespace: NAMESPACE, question: '  ', validAt: null, knownAt: null, limit: 10 },
+    );
+    const records = await memory.store.listReadRecords({
+      namespace: NAMESPACE,
+      callerId: caller.id,
+      factId: null,
+      readFrom: null,
+      readUntil: null,
+      limit: 10,
+    });
+
+    expect(recalled.ok ? null : recalled.error.code).toBe('invalid_input');
+    expect(records.ok && records.value.map(({ outcome, factIds }) => ({ outcome, factIds }))).toEqual([
+      { outcome: 'invalid_input', factIds: [] },
+    ]);
+  });
+
+  it('returns the failure and no facts to a caller when its read cannot be recorded', async () => {
+    const { memory } = await recordShopTimeline();
+    const caller = await createTestCaller(memory.store, { namespace: NAMESPACE, accessLabels: [] });
+    const store: MemoryStore = {
+      ...memory.store,
+      recordRead: () => Promise.resolve(err('storage_failed', 'The disk is full.')),
+    };
+
+    const recalled = await recall(
+      { ...memory.on(NOW), store, caller },
+      { namespace: NAMESPACE, question: QUESTION, validAt: null, knownAt: null, limit: 10 },
+    );
+
+    expect(recalled.ok ? recalled.value : recalled.error.code).toBe('storage_failed');
   });
 
   it('does not return a fact from another namespace', async () => {

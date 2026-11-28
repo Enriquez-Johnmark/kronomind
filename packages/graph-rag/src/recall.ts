@@ -10,6 +10,7 @@ import {
   type Timestamp,
   readAccessOf,
 } from '@kronomind/core';
+import { recordReadOfCaller } from './record-read-of-caller.ts';
 import { fuseRanks } from './fuse-ranks.ts';
 
 export type RecallInput = {
@@ -192,16 +193,20 @@ export async function recallWithSettings(
 /**
  * Answers a question with the facts that match it, filtered by time, best first. With no
  * date the facts are current; with an as-of date they were true then; with a known-at date
- * they are what Kronomind believed then. Each fact comes with its sources and a score. Writes
- * nothing.
+ * they are what Kronomind believed then. Each fact comes with its sources and a score. For a
+ * caller, it reads only what the caller may read and records the read (FL-108, FL-109); it
+ * writes nothing else.
  */
 export async function recall(
-  deps: Pick<OperationDeps, 'store' | 'embedder' | 'now' | 'caller'>,
+  deps: Pick<OperationDeps, 'store' | 'embedder' | 'now' | 'newId' | 'caller'>,
   input: RecallInput,
 ): Promise<Result<{ readonly facts: readonly RecalledFact[] }>> {
   // A caller who asks for more facts than the lanes' usual length gets lanes that long. The
   // internal function takes its settings as given, so a test or the retrieval eval can set the
   // lane length on its own.
   const laneListLength = Math.max(DEFAULT_RECALL_SETTINGS.laneListLength, input.limit);
-  return recallWithSettings(deps, input, { ...DEFAULT_RECALL_SETTINGS, laneListLength });
+  const recalled = await recallWithSettings(deps, input, { ...DEFAULT_RECALL_SETTINGS, laneListLength });
+  return recordReadOfCaller(deps, { namespace: input.namespace, kind: 'recall' }, recalled, (value) =>
+    value.facts.map((found) => found.fact.id),
+  );
 }

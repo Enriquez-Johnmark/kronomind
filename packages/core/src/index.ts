@@ -77,6 +77,7 @@ export { READ_KINDS, ReadOutcomeSchema, ReadRecordSchema } from './read-record.t
 export { createFakeEmbedder } from './create-fake-embedder.ts';
 export { createScriptedLlm } from './create-scripted-llm.ts';
 export type { TestDepsOptions } from './create-test-deps.ts';
+export { createTestCaller } from './create-test-caller.ts';
 export { createTestDeps, TEST_DOMAIN } from './create-test-deps.ts';
 export type {
   ChangeContext,

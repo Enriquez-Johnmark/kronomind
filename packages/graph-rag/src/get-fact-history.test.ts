@@ -1,5 +1,5 @@
 import {
-  type Caller,
+  createTestCaller,
   createTestDeps,
   endFact,
   err,
@@ -26,18 +26,6 @@ function at(date: string): Timestamp {
   const parsed = parseDateInput(date);
   if (!parsed.ok) throw new Error(parsed.error.message);
   return parsed.value;
-}
-
-/** An invented caller of the namespace with these access labels (FL-108). */
-function callerWith(accessLabels: readonly string[]): Caller {
-  return {
-    id: 'c-invented',
-    namespace: NAMESPACE,
-    name: 'Invented caller',
-    accessLabels,
-    createdAt: at('2026-01-01'),
-    revokedAt: null,
-  };
 }
 
 /** A note from an agent, observed on the given date. */
@@ -430,8 +418,20 @@ describe('getFactHistory', () => {
     if (!corrected.ok) throw new Error(corrected.error.message);
     const later = memory.on('2026-04-01');
 
-    const withoutAccess = await historyOf({ ...later, caller: callerWith([]) }, wrong);
-    const withAccess = await historyOf({ ...later, caller: callerWith(['team:billing']) }, wrong);
+    const withoutAccess = await historyOf(
+      { ...later, caller: await createTestCaller(memory.store, { namespace: NAMESPACE, accessLabels: [] }) },
+      wrong,
+    );
+    const withAccess = await historyOf(
+      {
+        ...later,
+        caller: await createTestCaller(memory.store, {
+          namespace: NAMESPACE,
+          accessLabels: ['team:billing'],
+        }),
+      },
+      wrong,
+    );
 
     expect(factIdsOf(withoutAccess)).toEqual([wrong]);
     expect(entryOf(withoutAccess, wrong).fact.supersededByFactId).toBe(corrected.value.replacementFactId);
@@ -461,11 +461,70 @@ describe('getFactHistory', () => {
     if (factId === undefined) throw new Error('No fact was recorded.');
 
     const history = await getFactHistory(
-      { ...memory.on('2026-04-01'), caller: callerWith([]) },
+      {
+        ...memory.on('2026-04-01'),
+        caller: await createTestCaller(memory.store, { namespace: NAMESPACE, accessLabels: [] }),
+      },
       { namespace: NAMESPACE, factId },
     );
 
     expect(history.ok ? null : history.error.code).toBe('not_found');
+  });
+
+  it("records a caller's read of a history with the facts it returned, and a fact it may not read as not_found", async () => {
+    const memory = createMemory();
+    const { wrong, replacement } = await recordCorrection(memory);
+    const hidden = await recordFacts(memory.on('2026-03-01'), {
+      namespace: NAMESPACE,
+      trigger: 'agent',
+      reasonCode: 'stated',
+      source: { ...note('A billing team note.', '2026-03-01'), accessLabel: 'team:billing' },
+      drafts: [draft({ predicate: 'depends_on', value: 'stripe', validFrom: null })],
+      restatedFactIds: [],
+    });
+    if (!hidden.ok) throw new Error(hidden.error.message);
+    const caller = await createTestCaller(memory.store, { namespace: NAMESPACE, accessLabels: [] });
+    const later = { ...memory.on('2026-04-01'), caller };
+
+    await historyOf(later, wrong);
+    const refused = await getFactHistory(later, {
+      namespace: NAMESPACE,
+      factId: hidden.value.factIds[0] ?? '',
+    });
+    const records = await memory.store.listReadRecords({
+      namespace: NAMESPACE,
+      callerId: caller.id,
+      factId: null,
+      readFrom: null,
+      readUntil: null,
+      limit: 10,
+    });
+
+    expect(refused.ok ? null : refused.error.code).toBe('not_found');
+    expect(
+      records.ok &&
+        records.value.map(({ kind, outcome, factIds }) => ({ kind, outcome, factIds: [...factIds].sort() })),
+    ).toEqual([
+      { kind: 'fact_history', outcome: 'not_found', factIds: [] },
+      { kind: 'fact_history', outcome: 'ok', factIds: [wrong, replacement].sort() },
+    ]);
+  });
+
+  it('returns the failure and no history to a caller when its read cannot be recorded', async () => {
+    const memory = createMemory();
+    const { wrong } = await recordCorrection(memory);
+    const caller = await createTestCaller(memory.store, { namespace: NAMESPACE, accessLabels: [] });
+    const store: MemoryStore = {
+      ...memory.store,
+      recordRead: () => Promise.resolve(err('storage_failed', 'The disk is full.')),
+    };
+
+    const history = await getFactHistory(
+      { ...memory.on('2026-04-01'), store, caller },
+      { namespace: NAMESPACE, factId: wrong },
+    );
+
+    expect(history.ok ? history.value : history.error.code).toBe('storage_failed');
   });
 
   it('returns the explanation of a retraction although its source is linked to no fact', async () => {

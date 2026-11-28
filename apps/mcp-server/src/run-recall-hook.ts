@@ -81,6 +81,7 @@ export async function runRecallHook(
     readonly embedder: Embedder;
     readonly namespace: Namespace;
     readonly now: () => Timestamp;
+    readonly newId: () => string;
     readonly log: Logger;
   },
   io: { readonly standardInput: string; readonly write: (text: string) => void },

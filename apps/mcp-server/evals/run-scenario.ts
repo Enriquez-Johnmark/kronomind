@@ -308,7 +308,11 @@ async function checkHistory(deps: Deps, entry: History): Promise<Result<HistoryR
   const entries = new Map<string, FactHistoryEntry>();
   for (const fact of all.value) {
     if (entries.has(fact.fact.id)) continue;
-    const history = await getFactHistory(deps, { namespace: NAMESPACE, factId: fact.fact.id });
+    // A scenario runs for no caller, so no read is recorded and this clock is never read.
+    const history = await getFactHistory(
+      { ...deps, now: () => toScenarioTime('2026-01-01') },
+      { namespace: NAMESPACE, factId: fact.fact.id },
+    );
     if (!history.ok) return history;
     for (const historyEntry of history.value.entries) entries.set(historyEntry.fact.id, historyEntry);
   }

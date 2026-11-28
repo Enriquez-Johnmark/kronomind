@@ -94,7 +94,7 @@ async function measureRecall(
 ): Promise<number[]> {
   const ask = async (question: string) => {
     const result = await recall(
-      { store, embedder, now, caller },
+      { store, embedder, now, newId: countingIds('bench-read'), caller },
       { namespace: NAMESPACE, question, validAt: null, knownAt: null, limit: 10 },
     );
     if (!result.ok) throw new Error(`recall failed: ${result.error.code}: ${result.error.message}`);

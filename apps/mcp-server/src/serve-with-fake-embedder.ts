@@ -73,7 +73,14 @@ if (command.kind === 'maintenance') {
 }
 if (command.kind === 'recall_hook') {
   const exitCode = await runRecallHook(
-    { store: opened.value, embedder, namespace, now: () => toTimestamp(new Date()), log },
+    {
+      store: opened.value,
+      embedder,
+      namespace,
+      now: () => toTimestamp(new Date()),
+      newId: () => randomUUID(),
+      log,
+    },
     { standardInput: await readStandardInput(), write: (text) => process.stdout.write(text) },
   );
   await opened.value.close();
