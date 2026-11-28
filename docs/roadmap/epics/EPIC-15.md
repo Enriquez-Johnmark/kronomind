@@ -62,10 +62,10 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 | ID | Title | Phase | Depends on | Status |
 |---|---|---|---|---|
 | FL-101 | ADR: the safeguards come before Postgres | 4 | None | Completed |
-| FL-102 | HTTP layer and caller identity read in primary sources | 4 | None | Pending |
-| FL-103 | ADR: how a caller is identified, and the HTTP layer | 4 | FL-102, FL-101 | Pending |
-| FL-104 | ADR: access labels on sources, inherited by facts | 4 | FL-101 | Pending |
-| FL-105 | ADR: a log of reads, separate from the audit log | 4 | FL-101 | Pending |
+| FL-102 | HTTP layer and caller identity read in primary sources | 4 | None | Completed |
+| FL-103 | ADR: how a caller is identified, and the HTTP layer | 4 | FL-102, FL-101 | Under Review |
+| FL-104 | ADR: access labels on sources, inherited by facts | 4 | FL-101 | Under Review |
+| FL-105 | ADR: a log of reads, separate from the audit log | 4 | FL-101 | Under Review |
 | FL-106 | Callers in the store | 4 | FL-103 | Pending |
 | FL-107 | The HTTP API with caller identity | 4 | FL-106, FL-102 | Pending |
 | FL-108 | Per-fact access control in the read path | 4 | FL-104, FL-107 | Pending |
@@ -118,7 +118,7 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | None |
 | Requirements | REQ-32 |
@@ -146,18 +146,20 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 - [Engineering principles](../../../.claude/rules/engineering-principles.md), "Accuracy".
 
 **Acceptance criteria.**
-- [ ] The document exists and every finding is labelled.
-- [ ] `pnpm check` passes.
+- [x] The document exists and every finding is labelled.
+- [x] `pnpm check` passes.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commit.
 
+**Recorded evidence.** Done on 2026-11-28 (`9c10727`). [`http-and-identity.md`](../../research/technical/http-and-identity.md) holds nine findings, each with its source and label, read by an agent; the registry facts for Hono, `@hono/node-server` and Fastify and the `timingSafeEqual` rule were checked again from the session. Not run on Node 24 or 26. `pnpm check` passed.
+
 ### FL-103: ADR: how a caller is identified, and the HTTP layer
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Under Review |
 | Phase | 4 |
 | Depends on | FL-102, FL-101 |
 | Requirements | REQ-32, REQ-34 |
@@ -186,17 +188,19 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 
 **Acceptance criteria.**
 - [ ] ADR 0030 is accepted by the owner.
-- [ ] `pnpm check` passes.
+- [x] `pnpm check` passes.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commit and the owner's acceptance.
 
+**Recorded evidence.** Prepared on 2026-11-28. ADR 0030 is written with status proposed and listed in `DECISIONS.md`. Waiting for the owner's acceptance, the one open criterion. `pnpm check` passed.
+
 ### FL-104: ADR: access labels on sources, inherited by facts
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Under Review |
 | Phase | 4 |
 | Depends on | FL-101 |
 | Requirements | REQ-34 |
@@ -225,17 +229,19 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 
 **Acceptance criteria.**
 - [ ] ADR 0031 is accepted by the owner.
-- [ ] `pnpm check` passes.
+- [x] `pnpm check` passes.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commit and the owner's acceptance.
 
+**Recorded evidence.** Prepared on 2026-11-28. ADR 0031 is written with status proposed and listed in `DECISIONS.md`. Waiting for the owner's acceptance, the one open criterion. `pnpm check` passed.
+
 ### FL-105: ADR: a log of reads, separate from the audit log
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Under Review |
 | Phase | 4 |
 | Depends on | FL-101 |
 | Requirements | REQ-34 |
@@ -264,11 +270,13 @@ An HTTP API serves the use cases to several callers. Each request names a **call
 
 **Acceptance criteria.**
 - [ ] ADR 0032 is accepted by the owner.
-- [ ] `pnpm check` passes.
+- [x] `pnpm check` passes.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commit and the owner's acceptance.
+
+**Recorded evidence.** Prepared on 2026-11-28. ADR 0032 is written with status proposed and listed in `DECISIONS.md`. Waiting for the owner's acceptance, the one open criterion. `pnpm check` passed.
 
 ### FL-106: Callers in the store
 
