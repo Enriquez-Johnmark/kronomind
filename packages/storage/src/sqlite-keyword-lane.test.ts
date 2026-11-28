@@ -29,7 +29,7 @@ async function openWith(...facts: readonly Change[]): Promise<MemoryStore> {
 }
 
 async function search(store: MemoryStore, text: string, limit = 10, time = now): Promise<string[]> {
-  const found = await store.searchFactsByKeyword({ namespace: NAMESPACE, text, time, limit });
+  const found = await store.searchFactsByKeyword({ namespace: NAMESPACE, text, time, limit, access: null });
   if (!found.ok) throw new Error(`${found.error.code}: ${found.error.message}`);
   return found.value.map((result) => result.fact.id);
 }
@@ -63,7 +63,13 @@ describe('the keyword lane on SQLite', () => {
   ])('reads query operators as plain words: %s', async (_name, text) => {
     const store = await openWith(statement('pnpm', 'The package manager is pnpm'));
 
-    const found = await store.searchFactsByKeyword({ namespace: NAMESPACE, text, time: now, limit: 10 });
+    const found = await store.searchFactsByKeyword({
+      namespace: NAMESPACE,
+      text,
+      time: now,
+      limit: 10,
+      access: null,
+    });
 
     expect(found.ok).toBe(true);
   });
@@ -143,6 +149,7 @@ describe('the keyword lane on SQLite', () => {
       text: 'pnpm',
       time: now,
       limit: 0,
+      access: null,
     });
 
     expect(!noLimit.ok && noLimit.error.code).toBe('invalid_input');

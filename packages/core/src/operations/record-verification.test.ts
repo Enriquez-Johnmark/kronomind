@@ -57,7 +57,7 @@ async function recordDatabase() {
 describe('recordVerification', () => {
   it('records one audit entry on the fact, naming the verification, and changes no fact', async () => {
     const { store, on, factId } = await recordDatabase();
-    const before = await store.getFact({ namespace: NAMESPACE, factId });
+    const before = await store.getFact({ namespace: NAMESPACE, factId, access: null });
 
     const recorded = await recordVerification(on('2026-03-01'), {
       ...checked,
@@ -79,7 +79,7 @@ describe('recordVerification', () => {
       detail: { verificationId: recorded.value.verificationId },
       occurredAt: toTimestamp(new Date('2026-03-01')),
     });
-    expect(await store.getFact({ namespace: NAMESPACE, factId })).toEqual(before);
+    expect(await store.getFact({ namespace: NAMESPACE, factId, access: null })).toEqual(before);
   });
 
   it('refuses a fact that is no longer live with already_invalidated', async () => {

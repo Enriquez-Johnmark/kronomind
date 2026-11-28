@@ -63,6 +63,7 @@ async function factsAt(memory: Memory, validAt: string, knownAt = '2026-12-01'):
     supersededByFactId: null,
     time: { validAt: at(validAt), knownAt: at(knownAt) },
     limit: 100,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return [...listed.value];
@@ -77,6 +78,7 @@ async function allFacts(memory: Memory): Promise<FactWithSources[]> {
     supersededByFactId: null,
     time: 'all',
     limit: 100,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return [...listed.value];
@@ -166,7 +168,7 @@ describe('importFhirResources', () => {
     const [entry] = await importOn(memory, '2026-02-01', [penicillinAllergy('entered-in-error')]);
 
     expect(entry?.outcome).toBe('proposed');
-    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null });
     expect(pending.ok && pending.value.map((one) => one.proposal.supersession.kind)).toEqual(['retraction']);
     const [proposal] = pending.ok ? pending.value : [];
     const source = await memory.store.getSource({
@@ -209,7 +211,7 @@ describe('importFhirResources', () => {
     ]);
 
     expect(entry?.outcome).toBe('proposed');
-    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null });
     const [proposal] = pending.ok ? pending.value : [];
     expect([proposal?.proposal.supersession.kind, proposal?.storedFact.fact.predicate]).toEqual([
       'correction',
@@ -375,7 +377,7 @@ describe('importFhirResources', () => {
     ]);
 
     expect(entry?.outcome).toBe('proposed');
-    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null });
     const [proposal] = pending.ok ? pending.value : [];
     expect(proposal?.proposal.supersession.kind).toBe('correction');
     expect(proposal?.proposal.newFact?.fact.object).toEqual({ kind: 'value', value: '7.1', unit: '%' });
@@ -398,7 +400,7 @@ describe('importFhirResources', () => {
     const [entry] = await importOn(memory, '2026-03-05', [hba1c('entered-in-error', 6.8)]);
 
     expect(entry?.outcome).toBe('proposed');
-    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null });
     expect(pending.ok && pending.value.map((one) => one.proposal.supersession.kind)).toEqual(['retraction']);
   });
 

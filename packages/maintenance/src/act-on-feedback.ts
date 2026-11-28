@@ -97,7 +97,7 @@ export const actOnFeedback: FeedbackResponder = async (deps, input) => {
   if (!listed.ok) return listed;
   const feedback = listed.value.find((given) => given.id === feedbackId);
   if (feedback === undefined) return err('not_found', `No feedback ${feedbackId} on the fact ${factId}.`);
-  const found = await deps.store.getFact({ namespace, factId });
+  const found = await deps.store.getFact({ namespace, factId, access: null });
   if (!found.ok) return found;
   if (found.value === null || found.value.fact.invalidatedAt !== null) return ok('none');
 

@@ -54,7 +54,7 @@ describe('approveProposedChange', () => {
     expect(believedBetween.map((found) => [found.fact.id, found.fact.validTo])).toEqual([
       [memory.storedFactId, null],
     ]);
-    expect(await memory.store.listPendingProposals({ namespace: NAMESPACE })).toEqual({
+    expect(await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null })).toEqual({
       ok: true,
       value: [],
     });
@@ -81,7 +81,7 @@ describe('approveProposedChange', () => {
 
     expect(approved.ok ? null : approved.error.code).toBe('storage_failed');
     expect(await memory.facts('all')).toEqual(before);
-    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null });
     expect(pending.ok && pending.value.map((entry) => entry.proposal.id)).toEqual([proposalId]);
   });
 
@@ -96,7 +96,7 @@ describe('approveProposedChange', () => {
     });
 
     expect(approved.ok ? null : approved.error.code).toBe('invalid_input');
-    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null });
     expect(pending.ok && pending.value).toHaveLength(1);
   });
 
@@ -120,7 +120,7 @@ describe('approveProposedChange', () => {
     });
 
     expect(approved.ok ? null : approved.error.code).toBe('already_invalidated');
-    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null });
     expect(pending.ok && pending.value.map((entry) => entry.proposal.id)).toEqual([proposalId]);
   });
 
@@ -164,7 +164,7 @@ describe('approveProposedChange', () => {
   it('refuses to approve a proposal whose source was purged, and leaves it pending', async () => {
     const memory = await createProposalMemory();
     const proposalId = await proposeUpgrade(memory);
-    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null });
     const sourceId = pending.ok ? pending.value[0]?.proposal.sourceId : undefined;
     if (sourceId === undefined) throw new Error('No pending proposal.');
     const purged = await purgeContent(memory.on('2026-04-05'), {
@@ -182,7 +182,7 @@ describe('approveProposedChange', () => {
     });
 
     expect(approved.ok ? null : approved.error.code).toBe('invalid_input');
-    const after = await memory.store.listPendingProposals({ namespace: NAMESPACE });
+    const after = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null });
     expect(after.ok && after.value.map((entry) => entry.proposal.id)).toEqual([proposalId]);
   });
 });

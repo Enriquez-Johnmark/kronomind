@@ -100,6 +100,7 @@ describe('the HTTP API', () => {
       supersededByFactId: null,
       time: 'all',
       limit: 10,
+      access: null,
     });
     expect(facts.ok && facts.value).toEqual([]);
   });

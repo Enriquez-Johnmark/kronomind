@@ -122,7 +122,7 @@ describe('verifyAnchoredFacts', () => {
     await run(store, fakeRepository({ [PATH]: 'blob-2' }));
 
     expect(await outcomes(store, factId)).toEqual([['inconclusive', 'deterministic']]);
-    const found = await store.getFact({ namespace: NAMESPACE, factId });
+    const found = await store.getFact({ namespace: NAMESPACE, factId, access: null });
     expect(found.ok && found.value?.fact.invalidatedAt).toBeNull();
   });
 
@@ -141,7 +141,7 @@ describe('verifyAnchoredFacts', () => {
       flaggedItems: [{ id: factId, reason: 'source_missing' }],
     });
     expect(await outcomes(store, factId)).toEqual([['source_missing', 'deterministic']]);
-    const found = await store.getFact({ namespace: NAMESPACE, factId });
+    const found = await store.getFact({ namespace: NAMESPACE, factId, access: null });
     expect(found.ok && found.value?.fact.invalidatedAt).toBeNull();
   });
 

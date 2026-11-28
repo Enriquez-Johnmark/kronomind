@@ -94,6 +94,7 @@ export async function searchFactsByGraph(
     time: query.time,
     limit: GRAPH_LANE_READ_LIMIT,
     excludeArchived: query.excludeArchived === true,
+    access: null,
   });
   if (!touching.ok) return touching;
   const touchedSeeds = (fact: FactWithSources): number =>
@@ -146,6 +147,7 @@ export async function recallWithSettings(
     time,
     limit: laneLimit,
     excludeArchived,
+    access: null,
   });
   if (!byVector.ok) return byVector;
   const byKeyword = await deps.store.searchFactsByKeyword({
@@ -154,6 +156,7 @@ export async function recallWithSettings(
     time,
     limit: laneLimit,
     excludeArchived,
+    access: null,
   });
   if (!byKeyword.ok) return byKeyword;
   const byGraph = await searchFactsByGraph(deps, {

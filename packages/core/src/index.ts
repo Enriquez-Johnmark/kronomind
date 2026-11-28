@@ -70,6 +70,8 @@ export type { MemoryStore } from './memory-store.ts';
 export type { OperationDeps } from './operation-deps.ts';
 export type { ValidPeriod } from './valid-period.ts';
 export { matchesTimeFilter, periodsOverlap } from './valid-period.ts';
+export type { ReadAccess } from './read-access.ts';
+export { canReadFact, canReadSource } from './read-access.ts';
 export { createFakeEmbedder } from './create-fake-embedder.ts';
 export { createScriptedLlm } from './create-scripted-llm.ts';
 export type { TestDepsOptions } from './create-test-deps.ts';

@@ -205,6 +205,7 @@ export async function factRows(store: MemoryStore) {
     supersededByFactId: null,
     time: 'all',
     limit: 100,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value.map(({ fact }) => [fact.id, fact.invalidatedAt]);

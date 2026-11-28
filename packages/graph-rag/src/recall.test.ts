@@ -225,6 +225,7 @@ async function snapshotStore(store: MemoryStore): Promise<unknown> {
     supersededByFactId: null,
     time: 'all',
     limit: 1000,
+    access: null,
   });
   if (!facts.ok) throw new Error(facts.error.message);
   const audit = [];
@@ -535,7 +536,7 @@ describe('recall', () => {
         validFrom: null,
       }),
     );
-    const found = await memory.store.getFact({ namespace: NAMESPACE, factId: shopUsesRedis });
+    const found = await memory.store.getFact({ namespace: NAMESPACE, factId: shopUsesRedis, access: null });
     if (!found.ok || found.value === null) throw new Error('The fact is missing.');
 
     // As-of date: now (2026-04-01). Known-at date: now.
@@ -564,6 +565,7 @@ describe('recall', () => {
         supersededByFactId: null,
         time: 'all',
         limit: 1000,
+        access: null,
       });
       if (!facts.ok) throw new Error(facts.error.message);
       const perFact = [];
@@ -620,7 +622,7 @@ describe('recall', () => {
         validFrom: null,
       }),
     );
-    const vitest = await memory.store.getFact({ namespace: NAMESPACE, factId: shopUsesVitest });
+    const vitest = await memory.store.getFact({ namespace: NAMESPACE, factId: shopUsesVitest, access: null });
     const sourceId = vitest.ok ? vitest.value?.sources[0]?.id : undefined;
     if (sourceId === undefined) throw new Error('The source is missing.');
     const purged = await purgeContent(memory.on('2026-02-01'), {
@@ -630,7 +632,7 @@ describe('recall', () => {
       sourceId,
     });
     if (!purged.ok) throw new Error(purged.error.message);
-    const found = await memory.store.getFact({ namespace: NAMESPACE, factId: shopUsesRedis });
+    const found = await memory.store.getFact({ namespace: NAMESPACE, factId: shopUsesRedis, access: null });
     if (!found.ok || found.value === null) throw new Error('The fact is missing.');
 
     // As-of date: now (2026-04-01). Known-at date: 2026-01-20, when the purged fact was still believed.

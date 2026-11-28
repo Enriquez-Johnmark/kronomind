@@ -59,7 +59,7 @@ describe('archiveFacts and unarchiveFact', () => {
     expect(archived.ok && archived.value.archiveIds).toHaveLength(2);
     expect(unarchived).toEqual({ ok: true, value: null });
     const states = await Promise.all(
-      factIds.map((factId) => store.getFact({ namespace: NAMESPACE, factId })),
+      factIds.map((factId) => store.getFact({ namespace: NAMESPACE, factId, access: null })),
     );
     expect(states.map((found) => found.ok && found.value?.archivedAt)).toEqual([
       null,
@@ -78,7 +78,7 @@ describe('archiveFacts and unarchiveFact', () => {
 
     expect(archived.ok ? null : archived.error.code).toBe('not_found');
     const states = await Promise.all(
-      factIds.map((factId) => store.getFact({ namespace: NAMESPACE, factId })),
+      factIds.map((factId) => store.getFact({ namespace: NAMESPACE, factId, access: null })),
     );
     expect(states.map((found) => found.ok && found.value?.archivedAt)).toEqual([null, null]);
   });

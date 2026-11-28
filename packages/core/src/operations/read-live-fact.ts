@@ -11,7 +11,8 @@ export async function readLiveFact(
   deps: Pick<OperationDeps, 'store'>,
   query: { readonly namespace: Namespace; readonly factId: FactId },
 ): Promise<Result<FactWithSources>> {
-  const found = await deps.store.getFact(query);
+  // An operation that changes a fact reads it whole: writes are not filtered by a caller's access (FL-108).
+  const found = await deps.store.getFact({ ...query, access: null });
   if (!found.ok) return found;
   if (found.value === null) return err('not_found', `No fact ${query.factId} in this namespace.`);
   if (found.value.fact.invalidatedAt === null) return ok(found.value);

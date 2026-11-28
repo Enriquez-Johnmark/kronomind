@@ -19,6 +19,7 @@ import type { MemoryStore } from './memory-store.ts';
 import type { ProposedChange } from './proposed-change.ts';
 import { err, type Failure, ok } from './result.ts';
 import type { Timestamp } from './timestamp.ts';
+import { canReadFact, canReadSource, type ReadAccess } from './read-access.ts';
 import { matchesTimeFilter, periodsOverlap } from './valid-period.ts';
 
 /** One archiving of a fact, open while `unarchivedAt` is null. */
@@ -804,13 +805,29 @@ export function createInMemoryStore(): MemoryStore {
     return structuredClone({ fact, subject, objectEntity, sources, archivedAt });
   };
 
-  /** The facts of a namespace that pass the time filter, in the order they were recorded. */
-  const factsInTime = (namespace: Namespace, time: TimeFilter, excludeArchived = false): Fact[] =>
+  /** Whether a fact is visible to a reader: through any source it can read (ADR 0031). */
+  const isVisible = (fact: Fact, access: ReadAccess): boolean =>
+    canReadFact(
+      (state.factSources.get(fact.id) ?? []).flatMap((sourceId) => {
+        const source = state.sources.get(sourceId);
+        return source === undefined ? [] : [source];
+      }),
+      access,
+    );
+
+  /** The facts of a namespace that pass the time filter and the access filter, in the order they were recorded. */
+  const factsInTime = (
+    namespace: Namespace,
+    time: TimeFilter,
+    excludeArchived: boolean,
+    access: ReadAccess,
+  ): Fact[] =>
     [...state.facts.values()].filter(
       (fact) =>
         fact.namespace === namespace &&
         matchesTimeFilter(fact, time) &&
-        !(excludeArchived && findOpenArchive(state, fact.id) !== undefined),
+        !(excludeArchived && findOpenArchive(state, fact.id) !== undefined) &&
+        isVisible(fact, access),
     );
 
   /** Turns ranked facts into what a lane returns, best first, after the time filter and up to the limit. */
@@ -876,7 +893,8 @@ export function createInMemoryStore(): MemoryStore {
 
     getFact(query) {
       const fact = state.facts.get(query.factId);
-      if (fact === undefined || fact.namespace !== query.namespace) return Promise.resolve(ok(null));
+      if (fact === undefined || fact.namespace !== query.namespace || !isVisible(fact, query.access))
+        return Promise.resolve(ok(null));
       return Promise.resolve(ok(withSources(fact, null)));
     },
 
@@ -896,6 +914,7 @@ export function createInMemoryStore(): MemoryStore {
         if (subjects !== null && !subjects.has(fact.subjectEntityId)) return false;
         if (query.predicate !== null && fact.predicate !== query.predicate) return false;
         if (query.excludeArchived === true && findOpenArchive(state, fact.id) !== undefined) return false;
+        if (!isVisible(fact, query.access)) return false;
         if (query.supersededByFactId !== null && fact.supersededByFactId !== query.supersededByFactId)
           return false;
         if (touching !== null) {
@@ -936,7 +955,12 @@ export function createInMemoryStore(): MemoryStore {
           ),
         );
       }
-      const ranked = factsInTime(query.namespace, query.time, query.excludeArchived).flatMap((fact) => {
+      const ranked = factsInTime(
+        query.namespace,
+        query.time,
+        query.excludeArchived ?? false,
+        query.access,
+      ).flatMap((fact) => {
         const vector = state.vectors.get(fact.id);
         return vector === undefined ? [] : [{ fact, rank: cosineDistance(query.vector, vector) }];
       });
@@ -946,7 +970,12 @@ export function createInMemoryStore(): MemoryStore {
     searchFactsByKeyword(query) {
       if (!isValidLimit(query.limit)) return Promise.resolve(invalidLimit());
       const wanted = new Set(wordsOf(query.text));
-      const ranked = factsInTime(query.namespace, query.time, query.excludeArchived).flatMap((fact) => {
+      const ranked = factsInTime(
+        query.namespace,
+        query.time,
+        query.excludeArchived ?? false,
+        query.access,
+      ).flatMap((fact) => {
         // A purged fact has no keyword entry.
         if (fact.purgedAt !== null) return [];
         const statementWords = new Set(wordsOf(fact.statement));
@@ -1107,7 +1136,14 @@ export function createInMemoryStore(): MemoryStore {
         .sort((a, b) => a.proposedAt.localeCompare(b.proposedAt))
         .flatMap((proposal) => {
           const stored = state.facts.get(proposal.storedFactId);
-          const storedFact = stored === undefined ? null : withSources(stored, null);
+          const ownSource = state.sources.get(proposal.sourceId);
+          const isReadable =
+            stored !== undefined &&
+            isVisible(stored, query.access) &&
+            ownSource !== undefined &&
+            canReadSource(ownSource, query.access);
+          if (!isReadable) return [];
+          const storedFact = withSources(stored, null);
           return storedFact === null ? [] : [{ proposal, storedFact }];
         });
       return Promise.resolve(ok(structuredClone(pending)));
@@ -1145,7 +1181,7 @@ export function createInMemoryStore(): MemoryStore {
       const trackingStart = usageTrackingStart.get(query.namespace);
       if (trackingStart === undefined || trackingStart > query.unusedSince) return Promise.resolve(ok([]));
       const current = { validAt: query.currentAt, knownAt: query.currentAt };
-      const results = factsInTime(query.namespace, current, true)
+      const results = factsInTime(query.namespace, current, true, null)
         .filter((fact) => {
           if (fact.createdAt >= query.unusedSince) return false;
           const usage = factUsage.get(fact.id);
@@ -1169,7 +1205,7 @@ export function createInMemoryStore(): MemoryStore {
     listStaleFacts(query) {
       if (!isValidLimit(query.limit)) return Promise.resolve(invalidLimit());
       const current = { validAt: query.currentAt, knownAt: query.currentAt };
-      const stale = factsInTime(query.namespace, current).flatMap((fact) => {
+      const stale = factsInTime(query.namespace, current, false, null).flatMap((fact) => {
         const verifiedAt = latestVerification(state.verifications, fact.id)?.verifiedAt ?? fact.createdAt;
         const isLowConfidence =
           query.confidenceBelow !== null &&

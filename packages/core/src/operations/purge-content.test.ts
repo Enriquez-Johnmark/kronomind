@@ -203,7 +203,7 @@ describe('purgeContent', () => {
     ]);
     expect(result.ok && [...result.value.purgedFactIds].sort()).toEqual(['k-1', 'k-1e']);
     for (const factId of ['k-1', 'k-1e']) {
-      const found = await store.getFact({ namespace: NAMESPACE, factId });
+      const found = await store.getFact({ namespace: NAMESPACE, factId, access: null });
       expect(found.ok && found.value?.fact).toMatchObject({
         statement: PURGED_MARKER,
         object: { kind: 'value', value: PURGED_MARKER },
@@ -219,7 +219,7 @@ describe('purgeContent', () => {
 
     await purgeContent(depsOn(store), { ...purged, sourceId: 's-1' });
 
-    const correction = await store.getFact({ namespace: NAMESPACE, factId: 'k-2' });
+    const correction = await store.getFact({ namespace: NAMESPACE, factId: 'k-2', access: null });
     expect(correction.ok && correction.value?.fact).toMatchObject({
       statement: 'The deploy key is KEY-B',
       invalidatedAt: null,
@@ -233,7 +233,7 @@ describe('purgeContent', () => {
     const result = await purgeContent(depsOn(store), { ...purged, sourceId: 's-1' });
 
     expect(result.ok && result.value.purgedFactIds).not.toContain('m-1');
-    const found = await store.getFact({ namespace: NAMESPACE, factId: 'm-1' });
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'm-1', access: null });
     expect(found.ok && found.value?.fact).toMatchObject({ statement: 'We use zod', purgedAt: null });
   });
 
@@ -242,7 +242,7 @@ describe('purgeContent', () => {
 
     await purgeContent(depsOn(store), { ...purged, sourceId: 's-4' });
 
-    const found = await store.getFact({ namespace: NAMESPACE, factId: 'u-1' });
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'u-1', access: null });
     expect(found.ok && found.value?.fact.invalidatedAt).toBe(at('2026-06-01'));
     const entries = await store.listAuditEntries({
       namespace: NAMESPACE,

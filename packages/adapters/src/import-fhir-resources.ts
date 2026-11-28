@@ -149,6 +149,7 @@ async function findLiveFacts(
       supersededByFactId: null,
       time: 'live',
       limit: LIVE_FACT_LIMIT,
+      access: null,
     });
     if (!listed.ok) return listed;
     found.push(
@@ -183,7 +184,7 @@ async function isAlreadyProposed(
   namespace: Namespace,
   factId: FactId,
 ): Promise<Result<boolean>> {
-  const pending = await deps.store.listPendingProposals({ namespace });
+  const pending = await deps.store.listPendingProposals({ namespace, access: null });
   if (!pending.ok) return pending;
   return ok(pending.value.some((entry) => entry.proposal.storedFactId === factId));
 }

@@ -94,6 +94,7 @@ export function createSimilarityStage(options: {
       supersededByFactId: null,
       time: 'live',
       limit: FACTS_PER_ENTITY,
+      access: null,
     });
     return listed.ok ? ok(listed.value.map(({ fact }) => fact.statement)) : listed;
   };

@@ -62,7 +62,7 @@ describe('the dependencies the server builds for its use cases', () => {
     });
 
     expect(given.ok && given.value.followUp).toBe('retracted');
-    const found = await base.store.getFact({ namespace: TEST_NAMESPACE, factId });
+    const found = await base.store.getFact({ namespace: TEST_NAMESPACE, factId, access: null });
     expect(found.ok && found.value?.fact).toMatchObject({
       invalidatedAt: '2026-03-12T00:00:00.000Z',
       supersededByFactId: null,

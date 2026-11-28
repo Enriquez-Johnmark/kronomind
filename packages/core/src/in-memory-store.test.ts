@@ -121,6 +121,7 @@ async function listFactIds(
     supersededByFactId: null,
     time,
     limit: 100,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value.map((found) => found.fact.id);
@@ -358,7 +359,7 @@ describe('commit', () => {
     );
     expect(result.ok).toBe(true);
     expect(await listFactIds(store, 'live')).toEqual(['pg15']);
-    const old = await store.getFact({ namespace: NAMESPACE, factId: 'pg14' });
+    const old = await store.getFact({ namespace: NAMESPACE, factId: 'pg14', access: null });
     expect(old.ok && old.value?.fact).toMatchObject({
       invalidatedAt: day('2026-05-01'),
       supersededByFactId: 'pg15',
@@ -589,6 +590,7 @@ describe('reads', () => {
         supersededByFactId: null,
         time: 'all',
         limit: 100,
+        access: null,
         ...filters,
       });
       return listed.ok ? listed.value.map((found) => found.fact.id) : listed.error.code;
@@ -603,11 +605,11 @@ describe('reads', () => {
 
   it('returns a fact with its subject, its object entity and all its sources', async () => {
     const store = await createTimelineStore();
-    const found = await store.getFact({ namespace: NAMESPACE, factId: 'pg14-ended' });
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'pg14-ended', access: null });
     expect(found.ok && found.value?.subject.name).toBe('Example Repo');
     expect(found.ok && found.value?.objectEntity).toBeNull();
     expect(found.ok && found.value?.sources.map((s) => s.id)).toEqual(['s-1', 's-2']);
-    expect(await store.getFact({ namespace: NAMESPACE, factId: 'missing' })).toEqual({
+    expect(await store.getFact({ namespace: NAMESPACE, factId: 'missing', access: null })).toEqual({
       ok: true,
       value: null,
     });
@@ -656,7 +658,7 @@ describe('reads', () => {
     expect(
       await store.findEntities({ namespace: OTHER_NAMESPACE, name: 'Example Repo', type: null }),
     ).toEqual({ ok: true, value: [] });
-    expect(await store.getFact({ namespace: OTHER_NAMESPACE, factId: 'pg14' })).toEqual({
+    expect(await store.getFact({ namespace: OTHER_NAMESPACE, factId: 'pg14', access: null })).toEqual({
       ok: true,
       value: null,
     });
@@ -703,12 +705,12 @@ describe('reads', () => {
 
   it('does not let a caller change memory through a result', async () => {
     const store = await createSeededStore();
-    const first = await store.getFact({ namespace: NAMESPACE, factId: 'pg14' });
+    const first = await store.getFact({ namespace: NAMESPACE, factId: 'pg14', access: null });
     if (!first.ok || first.value === null) throw new Error('expected the fact');
     // The types are read-only; this simulates a caller that ignores them.
     Object.assign(first.value.fact, { statement: 'changed by the caller' });
     Object.assign(first.value.subject, { name: 'changed by the caller' });
-    const second = await store.getFact({ namespace: NAMESPACE, factId: 'pg14' });
+    const second = await store.getFact({ namespace: NAMESPACE, factId: 'pg14', access: null });
     expect(second.ok && second.value?.fact.statement).toBe('The example repository uses PostgreSQL 14');
     expect(second.ok && second.value?.subject.name).toBe('Example Repo');
   });

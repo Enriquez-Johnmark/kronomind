@@ -25,7 +25,7 @@ export async function readPendingProposal(
   deps: Pick<OperationDeps, 'store'>,
   input: DecideProposalInput,
 ): Promise<Result<ProposedChange>> {
-  const pending = await deps.store.listPendingProposals({ namespace: input.namespace });
+  const pending = await deps.store.listPendingProposals({ namespace: input.namespace, access: null });
   if (!pending.ok) return pending;
   const found = pending.value.find((entry) => entry.proposal.id === input.proposalId);
   if (found !== undefined) return ok(found.proposal);

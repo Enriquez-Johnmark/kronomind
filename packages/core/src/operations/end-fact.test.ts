@@ -95,6 +95,7 @@ async function list(
     supersededByFactId,
     time,
     limit: 100,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value;
@@ -143,8 +144,8 @@ describe('endFact', () => {
   it("gives the ended copy the original's sources and the source that reported the end", async () => {
     const { store, originalId, endedFactId } = await upgradeDatabase();
 
-    const original = await store.getFact({ namespace: NAMESPACE, factId: originalId });
-    const copy = await store.getFact({ namespace: NAMESPACE, factId: endedFactId });
+    const original = await store.getFact({ namespace: NAMESPACE, factId: originalId, access: null });
+    const copy = await store.getFact({ namespace: NAMESPACE, factId: endedFactId, access: null });
     if (!original.ok || !copy.ok || original.value === null || copy.value === null)
       throw new Error('Not found.');
     expect(copy.value.sources.map((source) => source.content).sort()).toEqual([
@@ -172,7 +173,11 @@ describe('endFact', () => {
   it('starts a successor at the end of the fact it follows when no start is given', async () => {
     const { store, successorFactId } = await upgradeDatabase();
 
-    const successor = await store.getFact({ namespace: NAMESPACE, factId: successorFactId ?? '' });
+    const successor = await store.getFact({
+      namespace: NAMESPACE,
+      factId: successorFactId ?? '',
+      access: null,
+    });
 
     expect(successor.ok && successor.value?.fact.validFrom).toBe(UPGRADED_ON);
   });
@@ -183,7 +188,11 @@ describe('endFact', () => {
       draft('uses_database_version', 'PostgreSQL 16', laterStart),
     );
 
-    const successor = await store.getFact({ namespace: NAMESPACE, factId: successorFactId ?? '' });
+    const successor = await store.getFact({
+      namespace: NAMESPACE,
+      factId: successorFactId ?? '',
+      access: null,
+    });
 
     expect(successor.ok && successor.value?.fact.validFrom).toBe(laterStart);
   });

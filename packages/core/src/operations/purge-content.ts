@@ -51,11 +51,14 @@ async function readNeighbours(store: MemoryStore, namespace: Namespace, found: F
         supersededByFactId: found.fact.id,
         time: 'all',
         limit: UNLIMITED,
+        access: null,
       }),
     ),
   ];
   if (found.fact.supersededByFactId !== null) {
-    const next = unwrap(await store.getFact({ namespace, factId: found.fact.supersededByFactId }));
+    const next = unwrap(
+      await store.getFact({ namespace, factId: found.fact.supersededByFactId, access: null }),
+    );
     if (next !== null) neighbours.push(next);
   }
   return neighbours;

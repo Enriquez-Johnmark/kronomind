@@ -107,7 +107,7 @@ async function byVector(
   time = NOW,
   namespace = NAMESPACE,
 ): Promise<string[]> {
-  const found = await store.searchFactsByVector({ namespace, vector, time, limit });
+  const found = await store.searchFactsByVector({ namespace, vector, time, limit, access: null });
   if (!found.ok) throw new Error(found.error.message);
   return found.value.map((result) => result.fact.id);
 }
@@ -119,7 +119,7 @@ async function byKeyword(
   time = NOW,
   namespace = NAMESPACE,
 ): Promise<string[]> {
-  const found = await store.searchFactsByKeyword({ namespace, text, time, limit });
+  const found = await store.searchFactsByKeyword({ namespace, text, time, limit, access: null });
   if (!found.ok) throw new Error(found.error.message);
   return found.value.map((result) => result.fact.id);
 }
@@ -168,6 +168,7 @@ describe('the vector lane of the in-memory store', () => {
       vector: new Float32Array([1, 0]),
       time: NOW,
       limit: 5,
+      access: null,
     });
     expect(wrongSize.ok ? null : wrongSize.error.code).toBe('invalid_input');
     const noLimit = await store.searchFactsByVector({
@@ -175,6 +176,7 @@ describe('the vector lane of the in-memory store', () => {
       vector: new Float32Array([1, 0, 0, 0]),
       time: NOW,
       limit: 0,
+      access: null,
     });
     expect(noLimit.ok ? null : noLimit.error.code).toBe('invalid_input');
   });
@@ -211,6 +213,7 @@ describe('the keyword lane of the in-memory store', () => {
       text: 'note',
       time: NOW,
       limit: 0,
+      access: null,
     });
     expect(noLimit.ok ? null : noLimit.error.code).toBe('invalid_input');
   });
@@ -257,6 +260,7 @@ describe('both lanes of the in-memory store', () => {
       text: 'pnpm',
       time: NOW,
       limit: 1,
+      access: null,
     });
     expect(found.ok && found.value[0]?.subject.name).toBe('example');
     expect(found.ok && found.value[0]?.sources.map((source) => source.id)).toEqual(['s-1']);

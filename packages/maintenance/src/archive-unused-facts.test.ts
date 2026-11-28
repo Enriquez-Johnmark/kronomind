@@ -78,7 +78,7 @@ function run(store: MemoryStore, domain: Domain = TEST_DOMAIN) {
 }
 
 async function archivedAt(store: MemoryStore, factId: string) {
-  const found = await store.getFact({ namespace: NAMESPACE, factId });
+  const found = await store.getFact({ namespace: NAMESPACE, factId, access: null });
   return found.ok ? found.value?.archivedAt : undefined;
 }
 

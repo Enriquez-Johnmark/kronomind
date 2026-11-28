@@ -270,6 +270,7 @@ export async function listFactIds(
     supersededByFactId: null,
     time,
     limit: 100,
+    access: null,
     ...filters,
   });
   if (!listed.ok) throw new Error(listed.error.message);
@@ -292,6 +293,7 @@ async function snapshot(store: MemoryStore): Promise<string> {
     supersededByFactId: null,
     time: 'all',
     limit: 1000,
+    access: null,
   });
   const audit = [];
   for (const [kind, id] of [
@@ -363,7 +365,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
 
   // --- Structural reads ---
   test('R1: getFact returns an invalidated fact with its supersession link', async () => {
-    const found = await store.getFact({ namespace: NAMESPACE, factId: 'pg14' });
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'pg14', access: null });
     expect(found.ok && found.value?.fact).toMatchObject({
       id: 'pg14',
       invalidatedAt: at('2026-04-02'),
@@ -371,7 +373,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     });
   });
   test('R2: getFact returns a fact with its subject and all its sources', async () => {
-    const found = await store.getFact({ namespace: NAMESPACE, factId: 'pg14-ended' });
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'pg14-ended', access: null });
     expect(found.ok && found.value?.subject).toMatchObject({
       id: 'e-repo',
       name: 'example',
@@ -381,7 +383,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     expect(found.ok && found.value?.sources.map((s) => s.id).sort()).toEqual(['s-1', 's-2']);
   });
   test('R3: getFact returns null for an unknown identifier', async () => {
-    expect(await store.getFact({ namespace: NAMESPACE, factId: 'unknown' })).toEqual({
+    expect(await store.getFact({ namespace: NAMESPACE, factId: 'unknown', access: null })).toEqual({
       ok: true,
       value: null,
     });
@@ -435,6 +437,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       supersededByFactId: null,
       time: 'all',
       limit: 100,
+      access: null,
     });
     expect(listed.ok && listed.value.map((found) => found.fact.id).sort()).toEqual([
       'dep-zod',
@@ -452,6 +455,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       supersededByFactId: null,
       time: 'all',
       limit: 100,
+      access: null,
     });
     const recordedTimes = all.ok ? all.value.map((found) => found.fact.createdAt) : [];
     expect(recordedTimes).toEqual([...recordedTimes].sort().reverse());
@@ -488,6 +492,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       supersededByFactId: null,
       time: 'all',
       limit: 0,
+      access: null,
     });
     expect(listed.ok ? null : listed.error.code).toBe('invalid_input');
   });
@@ -544,7 +549,10 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       ok: true,
       value: null,
     });
-    expect(await store.getFact({ namespace: NAMESPACE, factId: 'f-new' })).toEqual({ ok: true, value: null });
+    expect(await store.getFact({ namespace: NAMESPACE, factId: 'f-new', access: null })).toEqual({
+      ok: true,
+      value: null,
+    });
     expect(await auditEntries(store, 'entity', 'e-new')).toEqual([]);
   });
   test('C2: a commit writes one audit entry per change, in order, with one operation identifier', async () => {
@@ -601,7 +609,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     );
     expect(result).toEqual({ ok: true, value: { operationId: 'op-c4', auditEntryCount: 1 } });
     expect(await listFactIds(store, 'all')).toEqual(before);
-    const found = await store.getFact({ namespace: NAMESPACE, factId: 'pg16' });
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'pg16', access: null });
     expect(found.ok && found.value?.sources.map((s) => s.id).sort()).toEqual(['s-1', 's-2']);
     expect(
       (await auditEntries(store, 'fact', 'pg16')).filter((entry) => entry.action === 'fact.source_attached'),
@@ -617,7 +625,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       },
     );
     expect((await store.commit(changeSet('op-c5', '2026-06-01', [copied]))).ok).toBe(true);
-    const found = await store.getFact({ namespace: NAMESPACE, factId: 'pg16-note' });
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'pg16-note', access: null });
     expect(found.ok && found.value?.fact.id).toBe('pg16-note');
     const fromMissing = recordFact(fact('f-x', 'has_note', 'x', { createdAt: at('2026-06-01') }), {
       embedding: { copyFromFactId: 'missing' },
@@ -893,6 +901,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       supersededByFactId: null,
       time,
       limit: 10,
+      access: null,
     });
     if (!listed.ok) throw new Error(listed.error.message);
     return listed.value[0]?.fact.confidence;
@@ -910,7 +919,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     await recordCache();
     await adjustCache();
 
-    const found = await store.getFact({ namespace: NAMESPACE, factId: 'redis' });
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'redis', access: null });
     expect(found.ok && found.value?.fact.confidence).toBe(0.4);
     expect(await confidenceOf('live')).toBe(0.4);
     expect(await confidenceOf('all')).toBe(0.4);
@@ -925,12 +934,14 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       text: 'Redis',
       time: now,
       limit: 5,
+      access: null,
     });
     const byVector = await store.searchFactsByVector({
       namespace: NAMESPACE,
       vector: new Float32Array([0, 0, 1, 0]),
       time: now,
       limit: 1,
+      access: null,
     });
 
     expect(byKeyword.ok && byKeyword.value.map(({ fact }) => [fact.id, fact.confidence])).toEqual([
@@ -947,7 +958,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     await adjustCache();
 
     expect(await listFactIds(store, 'all')).toEqual(before);
-    const found = await store.getFact({ namespace: NAMESPACE, factId: 'redis' });
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'redis', access: null });
     expect(found.ok && found.value?.fact).toMatchObject({
       id: 'redis',
       createdAt: at(RECORDED),
@@ -1101,6 +1112,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       supersededByFactId: null,
       time: 'all',
       limit: 100,
+      access: null,
     });
     const entriesBefore = await auditEntries(store, 'fact', 'pg16');
 
@@ -1126,6 +1138,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
         supersededByFactId: null,
         time: 'all',
         limit: 100,
+        access: null,
       }),
     ).toEqual(before);
   });
@@ -1212,13 +1225,13 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
   });
   const unarchive = (factId: string): Change => ({ kind: 'unarchive_fact', factId });
   const archivedAtOf = async (factId: string) => {
-    const found = await store.getFact({ namespace: NAMESPACE, factId });
+    const found = await store.getFact({ namespace: NAMESPACE, factId, access: null });
     if (!found.ok || found.value === null) throw new Error(`No fact ${factId}.`);
     return found.value.archivedAt;
   };
 
   test('H1: archiving then unarchiving leaves the fact row as it was, writes two audit entries, and every read says whether it is archived', async () => {
-    const rowBefore = await store.getFact({ namespace: NAMESPACE, factId: 'pg16' });
+    const rowBefore = await store.getFact({ namespace: NAMESPACE, factId: 'pg16', access: null });
     const entriesBefore = await auditEntries(store, 'fact', 'pg16');
 
     const archived = await store.commit(changeSet('op-h1a', '2026-06-01', [archive('pg16')], archiving));
@@ -1231,6 +1244,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       supersededByFactId: null,
       time: 'live',
       limit: 10,
+      access: null,
     });
     const unarchived = await store.commit(changeSet('op-h1b', '2026-06-02', [unarchive('pg16')], archiving));
 
@@ -1241,7 +1255,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       at('2026-06-01'),
     ]);
     expect(await archivedAtOf('pg16')).toBeNull();
-    const rowAfter = await store.getFact({ namespace: NAMESPACE, factId: 'pg16' });
+    const rowAfter = await store.getFact({ namespace: NAMESPACE, factId: 'pg16', access: null });
     expect(rowAfter.ok && rowAfter.value?.fact).toEqual(rowBefore.ok && rowBefore.value?.fact);
     expect(
       (await auditEntries(store, 'fact', 'pg16'))
@@ -1345,7 +1359,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       reasonCode: 'requested',
     });
   const pendingIds = async () => {
-    const listed = await store.listPendingProposals({ namespace: NAMESPACE });
+    const listed = await store.listPendingProposals({ namespace: NAMESPACE, access: null });
     if (!listed.ok) throw new Error(listed.error.message);
     return listed.value.map((pending) => pending.proposal.id);
   };
@@ -1358,7 +1372,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     });
 
     const results = [await store.commit(proposing(second)), await store.commit(proposing(first))];
-    const listed = await store.listPendingProposals({ namespace: NAMESPACE });
+    const listed = await store.listPendingProposals({ namespace: NAMESPACE, access: null });
 
     expect(results.map((result) => result.ok)).toEqual([true, true]);
     expect(listed.ok && listed.value.map((pending) => pending.proposal)).toEqual([first, second]);
@@ -1424,7 +1438,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     );
 
     expect(purged.ok).toBe(true);
-    const listed = await store.listPendingProposals({ namespace: NAMESPACE });
+    const listed = await store.listPendingProposals({ namespace: NAMESPACE, access: null });
     expect(listed.ok && listed.value.map((pending) => pending.proposal.newFact?.fact)).toMatchObject([
       { statement: '[purged]', object: { kind: 'value', value: '[purged]' } },
     ]);
@@ -1437,7 +1451,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     });
 
     const results = [await store.commit(proposing(retraction)), await store.commit(proposing(end))];
-    const listed = await store.listPendingProposals({ namespace: NAMESPACE });
+    const listed = await store.listPendingProposals({ namespace: NAMESPACE, access: null });
 
     expect(results.map((result) => result.ok)).toEqual([true, true]);
     expect(listed.ok && listed.value.map((pending) => pending.proposal)).toEqual([retraction, end]);
@@ -1455,7 +1469,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     );
 
     expect(purged.ok).toBe(true);
-    const listed = await store.listPendingProposals({ namespace: NAMESPACE });
+    const listed = await store.listPendingProposals({ namespace: NAMESPACE, access: null });
     expect(listed.ok && listed.value.map((pending) => pending.proposal)).toEqual([retraction]);
   });
   // --- Callers (FL-106, ADR 0030) ---
@@ -1597,7 +1611,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       ]),
     );
 
-    const found = await store.getFact({ namespace: NAMESPACE, factId: 'ward-fact' });
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'ward-fact', access: null });
     const labels = found.ok ? found.value?.sources.map((kept) => [kept.id, kept.accessLabel]) : null;
 
     expect(committed.ok).toBe(true);
@@ -1605,6 +1619,146 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       ['s-1', null],
       ['s-ward', 'ward:a'],
     ]);
+  });
+
+  // A fact taken only from a ward A record, and one that an open record states too.
+  const recordWardFacts = async (): Promise<void> => {
+    const committed = await store.commit(
+      changeSet('op-ward', '2026-06-01', [
+        {
+          kind: 'record_source',
+          source: { ...source('s-ward-a', '2026-06-01', 'A ward A note.'), accessLabel: 'ward:a' },
+        },
+        recordFact(fact('only-a', 'ward_note', 'alpha', { statement: 'Wardnote alpha' }), {
+          sourceIds: ['s-ward-a'],
+          singleValued: false,
+          embedding: new Float32Array([0, 0, 1, 0]),
+        }),
+        recordFact(fact('a-and-open', 'ward_note', 'beta', { statement: 'Wardnote beta' }), {
+          sourceIds: ['s-ward-a', 's-1'],
+          singleValued: false,
+          embedding: new Float32Array([0, 0, 0.9, 0.1]),
+        }),
+      ]),
+    );
+    if (!committed.ok) throw new Error(committed.error.message);
+  };
+  const currentTime: TimeFilter = { validAt: NOW, knownAt: NOW };
+  /** The facts each read gives a reader with this access, by read. */
+  const visibleIds = async (access: readonly string[] | null, limit = 10) => {
+    const byVector = await store.searchFactsByVector({
+      namespace: NAMESPACE,
+      vector: new Float32Array([0, 0, 1, 0]),
+      time: currentTime,
+      limit,
+      access,
+    });
+    const byKeyword = await store.searchFactsByKeyword({
+      namespace: NAMESPACE,
+      text: 'Wardnote',
+      time: currentTime,
+      limit,
+      access,
+    });
+    const ids = (found: Awaited<ReturnType<MemoryStore['getFact']>>) =>
+      found.ok && found.value ? [found.value.fact.id] : [];
+    if (!byVector.ok || !byKeyword.ok) throw new Error('A lane failed.');
+    return {
+      vector: byVector.value
+        .map((found) => found.fact.id)
+        .filter((id) => id === 'only-a' || id === 'a-and-open'),
+      keyword: byKeyword.value.map((found) => found.fact.id),
+      listed: (await listFactIds(store, 'all', { predicate: 'ward_note', access })).sort(),
+      byId: [
+        ...ids(await store.getFact({ namespace: NAMESPACE, factId: 'only-a', access })),
+        ...ids(await store.getFact({ namespace: NAMESPACE, factId: 'a-and-open', access })),
+      ],
+    };
+  };
+
+  test('B2: a fact taken only from a labelled source is left out of every read for a caller without the label', async () => {
+    await recordWardFacts();
+
+    const withoutLabels = await visibleIds([]);
+    const withAnotherLabel = await visibleIds(['ward:b']);
+
+    for (const visible of [withoutLabels, withAnotherLabel]) {
+      expect(visible).toEqual({
+        vector: ['a-and-open'],
+        keyword: ['a-and-open'],
+        listed: ['a-and-open'],
+        byId: ['a-and-open'],
+      });
+    }
+  });
+
+  test("B3: a caller with the label of one of a fact's sources reads it from every read", async () => {
+    await recordWardFacts();
+
+    const visible = await visibleIds(['ward:b', 'ward:a']);
+
+    expect(visible.vector).toEqual(['only-a', 'a-and-open']);
+    expect(visible.keyword.sort()).toEqual(['a-and-open', 'only-a']);
+    expect(visible.listed).toEqual(['a-and-open', 'only-a']);
+    expect(visible.byId).toEqual(['only-a', 'a-and-open']);
+  });
+
+  test('B4: a read with no caller has no access filter and reads every fact', async () => {
+    await recordWardFacts();
+
+    const visible = await visibleIds(null);
+
+    expect(visible.vector).toEqual(['only-a', 'a-and-open']);
+    expect(visible.listed).toEqual(['a-and-open', 'only-a']);
+    expect(visible.byId).toEqual(['only-a', 'a-and-open']);
+  });
+
+  test('B5: a lane applies the access filter before its limit, so a hidden fact never takes a place', async () => {
+    await recordWardFacts();
+
+    const visible = await visibleIds([], 1);
+
+    expect(visible.vector).toEqual(['a-and-open']);
+    expect(visible.keyword).toEqual(['a-and-open']);
+  });
+
+  test('B6: a pending proposal is listed for a caller only when its stored fact and its own source are visible', async () => {
+    await recordWardFacts();
+    const onHiddenFact = proposal('p-hidden-fact', '2026-06-02', {
+      storedFactId: 'only-a',
+      newFact: {
+        fact: {
+          subjectEntityId: 'e-repo',
+          predicate: 'ward_note',
+          object: { kind: 'value', value: 'gamma' },
+          statement: 'Wardnote gamma',
+          confidence: 0.9,
+          validFrom: null,
+          validTo: null,
+        },
+        newEntities: [],
+      },
+    });
+    const fromHiddenSource = proposal('p-hidden-source', '2026-06-03');
+    const labelled = (set: ChangeSet): ChangeSet => ({
+      ...set,
+      changes: set.changes.map((change) =>
+        change.kind === 'record_source'
+          ? { ...change, source: { ...change.source, accessLabel: 'ward:a' } }
+          : change,
+      ),
+    });
+    expect((await store.commit(proposing(onHiddenFact))).ok).toBe(true);
+    expect((await store.commit(labelled(proposing(fromHiddenSource)))).ok).toBe(true);
+    const pendingFor = async (access: readonly string[] | null) => {
+      const listed = await store.listPendingProposals({ namespace: NAMESPACE, access });
+      if (!listed.ok) throw new Error(listed.error.message);
+      return listed.value.map((pending) => pending.proposal.id);
+    };
+
+    expect(await pendingFor([])).toEqual([]);
+    expect(await pendingFor(['ward:a'])).toEqual(['p-hidden-fact', 'p-hidden-source']);
+    expect(await pendingFor(null)).toEqual(['p-hidden-fact', 'p-hidden-source']);
   });
 
   // --- A unit beside a value (FL-099, ADR 0028) ---
@@ -1623,8 +1777,8 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
   test('V1: a value fact recorded with a unit is read back with it, and one without has no unit', async () => {
     expect((await recordMeasured()).ok).toBe(true);
 
-    const found = await store.getFact({ namespace: NAMESPACE, factId: 'hba1c-1' });
-    const plain = await store.getFact({ namespace: NAMESPACE, factId: 'pg14' });
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'hba1c-1', access: null });
+    const plain = await store.getFact({ namespace: NAMESPACE, factId: 'pg14', access: null });
     expect(found.ok && found.value?.fact.object).toEqual({ kind: 'value', value: '6.8', unit: '%' });
     expect(plain.ok && plain.value?.fact.object).toEqual({ kind: 'value', value: 'PostgreSQL 14' });
   });
@@ -1640,7 +1794,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     );
 
     expect(purged.ok).toBe(true);
-    const found = await store.getFact({ namespace: NAMESPACE, factId: 'hba1c-1' });
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'hba1c-1', access: null });
     expect(found.ok && found.value?.fact.object).toEqual({ kind: 'value', value: '[purged]' });
   });
   test('P6: deciding a proposal before the time it was proposed returns invalid_input and leaves it pending', async () => {
@@ -1665,6 +1819,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       time: now,
       limit,
       excludeArchived,
+      access: null,
     });
     const byVector = await store.searchFactsByVector({
       namespace: NAMESPACE,
@@ -1672,6 +1827,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       time: now,
       limit,
       excludeArchived,
+      access: null,
     });
     const touching = await store.listFacts({
       namespace: NAMESPACE,
@@ -1682,6 +1838,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       time: now,
       limit,
       excludeArchived,
+      access: null,
     });
     if (!byKeyword.ok || !byVector.ok || !touching.ok) throw new Error('A lane failed.');
     return [byKeyword.value, byVector.value, touching.value].map((list) =>
@@ -1708,6 +1865,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       time: now,
       limit: 1,
       excludeArchived: true,
+      access: null,
     });
 
     expect(found.ok && found.value.map((result) => result.fact.id)).toEqual(['node22']);
@@ -1938,7 +2096,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     const now = { validAt: NOW, knownAt: NOW };
     const results: unknown[] = [];
     for (const factId of FACT_IDS) {
-      results.push(await store.getFact({ namespace: NAMESPACE, factId }));
+      results.push(await store.getFact({ namespace: NAMESPACE, factId, access: null }));
       results.push(
         await store.listAuditEntries({ namespace: NAMESPACE, targetKind: 'fact', targetId: factId }),
       );
@@ -1953,6 +2111,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
             supersededByFactId: factId,
             time,
             limit: 100,
+            access: null,
           }),
         );
       }
@@ -1979,6 +2138,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
           supersededByFactId: null,
           time,
           limit: 100,
+          access: null,
         }),
       );
     }
@@ -1986,13 +2146,22 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     results.push(await store.listFactsOfSources({ namespace: NAMESPACE, sourceIds: SOURCE_IDS }));
     results.push(await store.findSourcesByContentHash({ namespace: NAMESPACE, contentHash: 'h-key' }));
     for (const time of [now, { validAt: at('2026-04-01'), knownAt: at('2026-05-15') }]) {
-      results.push(await store.searchFactsByKeyword({ namespace: NAMESPACE, text: MARKER, time, limit: 10 }));
+      results.push(
+        await store.searchFactsByKeyword({
+          namespace: NAMESPACE,
+          text: MARKER,
+          time,
+          limit: 10,
+          access: null,
+        }),
+      );
       results.push(
         await store.searchFactsByVector({
           namespace: NAMESPACE,
           vector: new Float32Array([0, 0, 0, 1]),
           time,
           limit: 10,
+          access: null,
         }),
       );
     }
@@ -2021,12 +2190,14 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       text: MARKER,
       time: before,
       limit: 10,
+      access: null,
     });
     const byVector = await store.searchFactsByVector({
       namespace: NAMESPACE,
       vector: new Float32Array([0, 0, 0, 1]),
       time: before,
       limit: 10,
+      access: null,
     });
     expect(byKeyword.ok && byKeyword.value).toEqual([]);
     expect(byVector.ok && byVector.value.map(({ fact }) => fact.id)).not.toContain('k-1');
@@ -2035,8 +2206,8 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     await buildSecret();
     const unrelated = async () =>
       JSON.stringify([
-        await store.getFact({ namespace: NAMESPACE, factId: 'pg16' }),
-        await store.getFact({ namespace: NAMESPACE, factId: 'node22' }),
+        await store.getFact({ namespace: NAMESPACE, factId: 'pg16', access: null }),
+        await store.getFact({ namespace: NAMESPACE, factId: 'node22', access: null }),
         await store.getSource({ namespace: NAMESPACE, sourceId: 's-1' }),
       ]);
     const before = await unrelated();
@@ -2391,6 +2562,7 @@ function registerSingleValueRuleAndNamespaces(
       supersededByFactId: null,
       time: 'live',
       limit: 100,
+      access: null,
     });
     if (!listed.ok) throw new Error(listed.error.message);
     return listed.value;
@@ -2415,12 +2587,13 @@ function registerSingleValueRuleAndNamespaces(
       const now = { validAt: NOW, knownAt: NOW };
       const byKeyword = await cases
         .store()
-        .searchFactsByKeyword({ namespace: NAMESPACE, text: 'redis', time: now, limit: 5 });
+        .searchFactsByKeyword({ namespace: NAMESPACE, text: 'redis', time: now, limit: 5, access: null });
       const byVector = await cases.store().searchFactsByVector({
         namespace: NAMESPACE,
         vector: new Float32Array([0, 0, 0, 1]),
         time: now,
         limit: 1,
+        access: null,
       });
       expect(byKeyword.ok && byKeyword.value.map(({ fact, subject }) => [fact.id, subject.id])).toEqual([
         ['twin-redis', 'e-repo'],
@@ -2436,6 +2609,7 @@ function registerSingleValueRuleAndNamespaces(
         supersededByFactId: null,
         time: 'live',
         limit: 100,
+        access: null,
       });
       expect(touching.ok && touching.value.map(({ fact }) => fact.id)).toEqual(['twin-redis']);
     },
@@ -2451,6 +2625,7 @@ function registerSingleValueRuleAndNamespaces(
         supersededByFactId: null,
         time: 'all',
         limit: 1000,
+        access: null,
       });
       return JSON.stringify([
         await cases.store().findEntities({ namespace: NAMESPACE, name: 'example', type: null }),
@@ -2606,6 +2781,7 @@ function registerSingleValueRuleAndNamespaces(
           supersededByFactId: null,
           time: 'all',
           limit: 1000,
+          access: null,
         });
         return JSON.stringify([
           await cases.store().findEntities({ namespace: NAMESPACE, name: 'example-two', type: null }),
@@ -2633,12 +2809,13 @@ function registerSingleValueRuleAndNamespaces(
       const now = { validAt: NOW, knownAt: NOW };
       const byKeyword = await cases
         .store()
-        .searchFactsByKeyword({ namespace: NAMESPACE, text: 'zod', time: now, limit: 5 });
+        .searchFactsByKeyword({ namespace: NAMESPACE, text: 'zod', time: now, limit: 5, access: null });
       const byVector = await cases.store().searchFactsByVector({
         namespace: NAMESPACE,
         vector: new Float32Array([0, 1, 1, 0]),
         time: now,
         limit: 1,
+        access: null,
       });
       expect(byKeyword.ok && byKeyword.value.map(({ fact, subject }) => [fact.id, subject.id])).toEqual([
         ['third-zod', 'e-repo'],
@@ -2761,11 +2938,14 @@ function registerSingleValueRuleAndNamespaces(
       (await listFactIds(store, 'all', { namespace: OTHER })).every((id) => id.startsWith('other-')),
     ).toBe(true);
     expect(await listFactIds(store, 'all', { namespace: OTHER })).toHaveLength(5);
-    expect(await store.getFact({ namespace: NAMESPACE, factId: 'other-pg16' })).toEqual({
+    expect(await store.getFact({ namespace: NAMESPACE, factId: 'other-pg16', access: null })).toEqual({
       ok: true,
       value: null,
     });
-    expect(await store.getFact({ namespace: OTHER, factId: 'pg16' })).toEqual({ ok: true, value: null });
+    expect(await store.getFact({ namespace: OTHER, factId: 'pg16', access: null })).toEqual({
+      ok: true,
+      value: null,
+    });
     const found = await store.findEntities({ namespace: NAMESPACE, name: 'example', type: null });
     expect(found.ok && found.value.map((e) => e.id)).toEqual(['e-repo']);
     expect(await store.getSource({ namespace: NAMESPACE, sourceId: 'other-s-1' })).toEqual({
@@ -2826,8 +3006,14 @@ function registerSingleValueRuleAndNamespaces(
       });
 
       expect(result.ok ? null : result.error.code).toBe('not_found');
-      expect(await store.listPendingProposals({ namespace: NAMESPACE })).toEqual({ ok: true, value: [] });
-      expect(await store.listPendingProposals({ namespace: OTHER })).toEqual({ ok: true, value: [] });
+      expect(await store.listPendingProposals({ namespace: NAMESPACE, access: null })).toEqual({
+        ok: true,
+        value: [],
+      });
+      expect(await store.listPendingProposals({ namespace: OTHER, access: null })).toEqual({
+        ok: true,
+        value: [],
+      });
     },
   );
   cases.test('N2: invalidating a fact of the other namespace returns not_found', async () => {
@@ -2872,7 +3058,7 @@ function registerSingleValueRuleAndNamespaces(
       operation: 'confidence_adjustment',
     });
     expect(result.ok ? null : result.error.code).toBe('not_found');
-    const found = await cases.store().getFact({ namespace: OTHER, factId: 'other-pg16' });
+    const found = await cases.store().getFact({ namespace: OTHER, factId: 'other-pg16', access: null });
     expect(found.ok && found.value?.fact.confidence).toBe(1);
     expect(await listFactIds(cases.store(), 'all', { namespace: OTHER })).toEqual(before);
   });
@@ -2990,7 +3176,7 @@ function registerSingleValueRuleAndNamespaces(
       'not_found',
       'not_found',
     ]);
-    const found = await cases.store().getFact({ namespace: OTHER, factId: 'other-pg16' });
+    const found = await cases.store().getFact({ namespace: OTHER, factId: 'other-pg16', access: null });
     expect(found.ok && found.value?.archivedAt).toBeNull();
   });
   cases.test(
@@ -3178,7 +3364,9 @@ function registerSingleValueRuleAndNamespaces(
 function registerKeywordLane(createStore: () => Promise<MemoryStore>): number {
   const cases = startCases(createStore, true);
   const search = async (text: string, time: TimeFilter, namespace = NAMESPACE): Promise<string[]> => {
-    const found = await cases.store().searchFactsByKeyword({ namespace, text, time, limit: 10 });
+    const found = await cases
+      .store()
+      .searchFactsByKeyword({ namespace, text, time, limit: 10, access: null });
     if (!found.ok) throw new Error(found.error.message);
     return found.value.map((result) => result.fact.id);
   };
@@ -3217,7 +3405,9 @@ function registerVectorLane(createStore: () => Promise<MemoryStore>): number {
   const cases = startCases(createStore, true);
   const PG14_VECTOR = new Float32Array([1, 0, 0, 0]);
   const search = async (time: TimeFilter, limit: number, namespace = NAMESPACE): Promise<string[]> => {
-    const found = await cases.store().searchFactsByVector({ namespace, vector: PG14_VECTOR, time, limit });
+    const found = await cases
+      .store()
+      .searchFactsByVector({ namespace, vector: PG14_VECTOR, time, limit, access: null });
     if (!found.ok) throw new Error(found.error.message);
     return found.value.map((result) => result.fact.id);
   };
@@ -3251,6 +3441,7 @@ function registerVectorLane(createStore: () => Promise<MemoryStore>): number {
       vector: new Float32Array([1, 0]),
       time: { validAt: NOW, knownAt: NOW },
       limit: 5,
+      access: null,
     });
     expect(found.ok ? null : found.error.code).toBe('invalid_input');
   });

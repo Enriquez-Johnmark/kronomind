@@ -76,6 +76,7 @@ async function currentMap(store: MemoryStore, at: string): Promise<Record<string
     supersededByFactId: null,
     time,
     limit: 100,
+    access: null,
   });
   if (!found.ok) throw new Error(found.error.message);
   return Object.fromEntries(
@@ -95,6 +96,7 @@ async function allFacts(store: MemoryStore): Promise<readonly FactWithSources[]>
     supersededByFactId: null,
     time: 'all',
     limit: 100,
+    access: null,
   });
   if (!found.ok) throw new Error(found.error.message);
   return found.value;

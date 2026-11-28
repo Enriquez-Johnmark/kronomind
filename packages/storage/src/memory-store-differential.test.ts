@@ -73,6 +73,7 @@ const listFactsWith = (time: TimeFilter | 'live' | 'all') => (store: MemoryStore
     supersededByFactId: null,
     time,
     limit: UNLIMITED,
+    access: null,
   });
 
 /** The identifiers a lane returns, as a set: the two stores rank differently by design (ADR 0017). */
@@ -99,6 +100,7 @@ async function compareReads(
           vector: new Float32Array([1, 1, 0, 0]),
           time,
           limit: UNLIMITED,
+          access: null,
         }),
       ),
     );
@@ -109,6 +111,7 @@ async function compareReads(
           text: 'red green blue',
           time,
           limit: UNLIMITED,
+          access: null,
         }),
       ),
     );
@@ -116,7 +119,7 @@ async function compareReads(
 
   for (const factId of [...facts.map((fact) => fact.id), 'missing']) {
     await expectSameAnswer(pair, `getFact ${factId}`, (store) =>
-      store.getFact({ namespace: PROPERTY_NAMESPACE, factId }),
+      store.getFact({ namespace: PROPERTY_NAMESPACE, factId, access: null }),
     );
     await expectSameAnswer(pair, `the facts superseded by ${factId}`, (store) =>
       store.listFacts({
@@ -127,6 +130,7 @@ async function compareReads(
         supersededByFactId: factId,
         time: 'all',
         limit: UNLIMITED,
+        access: null,
       }),
     );
     await expectSameAnswer(pair, `the audit entries of ${factId}`, (store) =>

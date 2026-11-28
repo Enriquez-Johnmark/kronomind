@@ -280,6 +280,7 @@ describe('findConflictCandidates', () => {
         supersededByFactId: null,
         time: 'all',
         limit: 100,
+        access: null,
       });
       const entries = [];
       for (const targetId of [memory.originalId, memory.endedId, memory.successorId]) {

@@ -85,7 +85,7 @@ function run(store: MemoryStore, repository: RepositoryReader) {
 }
 
 async function locators(store: MemoryStore, factId: string) {
-  const found = await store.getFact({ namespace: NAMESPACE, factId });
+  const found = await store.getFact({ namespace: NAMESPACE, factId, access: null });
   return found.ok ? found.value?.sources.map((source) => source.locator) : [];
 }
 
@@ -175,7 +175,7 @@ describe('repairMovedAnchors', () => {
     );
 
     expect(result.ok && result.value).toMatchObject({ examined: 1, changed: 1, flagged: 0 });
-    const original = await store.getFact({ namespace: NAMESPACE, factId });
+    const original = await store.getFact({ namespace: NAMESPACE, factId, access: null });
     expect(original.ok && original.value?.fact.invalidatedAt).not.toBeNull();
     const live = await store.listFacts({
       namespace: NAMESPACE,
@@ -185,6 +185,7 @@ describe('repairMovedAnchors', () => {
       supersededByFactId: null,
       time: 'live',
       limit: 10,
+      access: null,
     });
     expect(
       live.ok &&
@@ -230,7 +231,7 @@ describe('repairMovedAnchors', () => {
     );
 
     expect(result.ok && result.value.changed).toBe(1);
-    const original = await store.getFact({ namespace: NAMESPACE, factId });
+    const original = await store.getFact({ namespace: NAMESPACE, factId, access: null });
     expect(original.ok && original.value?.fact.invalidatedAt).toBeNull();
   });
 });

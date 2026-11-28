@@ -85,7 +85,7 @@ describe('the proposed retraction migration', () => {
     const opened = openSqliteMemoryStore({ path, ...FIXTURE_MODEL });
     if (!opened.ok) throw new Error(opened.error.message);
     closeLater(() => void opened.value.close());
-    const listed = await opened.value.listPendingProposals({ namespace: 'repo:example' });
+    const listed = await opened.value.listPendingProposals({ namespace: 'repo:example', access: null });
 
     expect(listed.ok && listed.value.map((pending) => pending.proposal)).toEqual([
       {

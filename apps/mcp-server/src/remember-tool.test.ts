@@ -161,6 +161,7 @@ describe('the remember tool', () => {
     const stored = await memory.store.getFact({
       namespace: TEST_NAMESPACE,
       factId: result.facts[0]?.fact_id ?? '',
+      access: null,
     });
     expect(
       stored.ok && stored.value?.sources.map((source) => [source.kind, source.locator, source.version]),
@@ -178,6 +179,7 @@ describe('the remember tool', () => {
     const stored = await memory.store.getFact({
       namespace: TEST_NAMESPACE,
       factId: result.facts[0]?.fact_id ?? '',
+      access: null,
     });
     expect(
       stored.ok && stored.value?.sources.map((source) => [source.kind, source.locator, source.version]),

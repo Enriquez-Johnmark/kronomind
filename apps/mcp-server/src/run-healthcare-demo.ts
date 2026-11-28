@@ -64,6 +64,7 @@ async function listAt(store: MemoryStore, question: Question): Promise<readonly 
     supersededByFactId: null,
     time: { validAt: at(question.validAt), knownAt: at(question.knownAt) },
     limit: READ_LIMIT,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value
@@ -130,7 +131,7 @@ export async function runHealthcareDemo(deps: HealthcareDemoDeps): Promise<numbe
     deps.write(
       `1. What waits for a clinician on ${DEMO_DECISION_DAY}, and what changes when it is approved?`,
     );
-    const pending = await store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await store.listPendingProposals({ namespace: NAMESPACE, access: null });
     if (!pending.ok) throw new Error(pending.error.message);
     const changedFactIds: FactId[] = [];
     for (const { proposal, storedFact } of pending.value) {

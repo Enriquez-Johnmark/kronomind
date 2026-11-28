@@ -59,7 +59,7 @@ describe('the fact_confidence migration', () => {
     const opened = openSqliteMemoryStore({ path, ...FIXTURE_MODEL });
     if (!opened.ok) throw new Error(opened.error.message);
     closeLater(() => void opened.value.close());
-    const found = await opened.value.getFact({ namespace: 'repo:example', factId: 'pg14' });
+    const found = await opened.value.getFact({ namespace: 'repo:example', factId: 'pg14', access: null });
 
     expect(found.ok && found.value?.fact.confidence).toBe(0.9);
     const db = openConnection(path);

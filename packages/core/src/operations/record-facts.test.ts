@@ -59,6 +59,7 @@ async function listAllFacts(store: MemoryStore) {
     supersededByFactId: null,
     time: 'all',
     limit: 100,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value;
@@ -88,7 +89,7 @@ describe('recordFacts', () => {
     if (!recorded.ok) throw new Error(recorded.error.message);
     const [factId] = recorded.value.factIds;
     if (factId === undefined) throw new Error('No fact was recorded.');
-    const found = await deps.store.getFact({ namespace: NAMESPACE, factId });
+    const found = await deps.store.getFact({ namespace: NAMESPACE, factId, access: null });
     if (!found.ok || found.value === null) throw new Error('The fact was not found.');
     expect(found.value.fact.createdAt).toBe('2026-01-10T00:00:00.000Z');
     expect(found.value.sources.map((source) => source.id)).toEqual([recorded.value.sourceId]);

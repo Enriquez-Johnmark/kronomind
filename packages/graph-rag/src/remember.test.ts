@@ -83,6 +83,7 @@ async function listAll(store: MemoryStore): Promise<readonly FactWithSources[]> 
     supersededByFactId: null,
     time: 'all',
     limit: 100,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value;
@@ -497,7 +498,7 @@ describe('remember with a conflict judge', () => {
   }
 
   async function readFact(store: MemoryStore, factId: string) {
-    const read = await store.getFact({ namespace: NAMESPACE, factId });
+    const read = await store.getFact({ namespace: NAMESPACE, factId, access: null });
     if (!read.ok || read.value === null) throw new Error(`No fact ${factId}.`);
     return read.value;
   }
@@ -600,7 +601,7 @@ describe('remember with a conflict judge', () => {
     });
 
     if (!result.ok) throw new Error(result.error.message);
-    const pending = await store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await store.listPendingProposals({ namespace: NAMESPACE, access: null });
     if (!pending.ok) throw new Error(pending.error.message);
     expect(
       pending.value.map((entry) => [entry.proposal.storedFactId, entry.proposal.supersession.kind]),
@@ -623,6 +624,7 @@ describe('remember with a conflict judge', () => {
       supersededByFactId: null,
       time: { validAt: at('2026-04-03'), knownAt: at('2026-04-03') },
       limit: 10,
+      access: null,
     });
     expect(current.ok && current.value.map((fact) => fact.fact.id)).toEqual([storedFact.fact.id]);
   });
@@ -634,7 +636,10 @@ describe('remember with a conflict judge', () => {
 
     if (!result.ok) throw new Error(result.error.message);
     expect(onlyFact(result.value).supersedes).toEqual({ factId: storedFact.fact.id, kind: 'correction' });
-    expect(await store.listPendingProposals({ namespace: NAMESPACE })).toEqual({ ok: true, value: [] });
+    expect(await store.listPendingProposals({ namespace: NAMESPACE, access: null })).toEqual({
+      ok: true,
+      value: [],
+    });
   });
 
   it('skips the new fact when the judge finds the stored fact unrelated but the two still overlap', async () => {

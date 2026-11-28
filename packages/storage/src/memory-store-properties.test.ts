@@ -133,6 +133,7 @@ async function idsAt(store: MemoryStore, time: TimeFilter): Promise<string[]> {
     supersededByFactId: null,
     time,
     limit: 10_000,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value.map((entry) => entry.fact.id).sort();
@@ -178,12 +179,14 @@ describe(`the rules of memory, on ${RUNS} generated sequences with seed ${SEED}`
                 vector: new Float32Array([1, 1, 0, 0]),
                 time,
                 limit,
+                access: null,
               });
               const byKeyword = await store.searchFactsByKeyword({
                 namespace: PROPERTY_NAMESPACE,
                 text: 'red green blue',
                 time,
                 limit,
+                access: null,
               });
               for (const lane of [byVector, byKeyword]) {
                 if (!lane.ok) throw new Error(lane.error.message);

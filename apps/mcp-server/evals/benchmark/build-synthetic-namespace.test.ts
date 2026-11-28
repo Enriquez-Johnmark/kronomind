@@ -23,6 +23,7 @@ async function listAll(store: ReturnType<typeof createInMemoryStore>): Promise<r
     supersededByFactId: null,
     time: 'all',
     limit: 1000,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value;

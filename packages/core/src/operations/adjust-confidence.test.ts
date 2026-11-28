@@ -65,7 +65,7 @@ describe('adjustConfidence', () => {
     const adjusted = await adjustConfidence(on('2026-03-01'), { ...lowered, factId, confidence: 0.4 });
 
     expect(adjusted).toEqual({ ok: true, value: { factId, previousConfidence: 0.9 } });
-    const found = await store.getFact({ namespace: NAMESPACE, factId });
+    const found = await store.getFact({ namespace: NAMESPACE, factId, access: null });
     expect(found.ok && found.value?.fact).toMatchObject({ id: factId, confidence: 0.4 });
   });
 
@@ -115,7 +115,7 @@ describe('adjustConfidence', () => {
       'invalid_input',
       'invalid_input',
     ]);
-    const found = await store.getFact({ namespace: NAMESPACE, factId });
+    const found = await store.getFact({ namespace: NAMESPACE, factId, access: null });
     expect(found.ok && found.value?.fact.confidence).toBe(0.9);
   });
 

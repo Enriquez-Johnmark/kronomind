@@ -223,7 +223,11 @@ describe('the recall tool', () => {
       .object({ facts: z.array(z.object({ fact_id: z.string(), archived_at: z.string().nullable() })) })
       .parse(included.structuredContent).facts;
     expect(facts.find((fact) => fact.fact_id === memory.facts.vitest)?.archived_at).toBe(at('2026-03-20'));
-    const found = await memory.store.getFact({ namespace: NAMESPACE, factId: memory.facts.vitest });
+    const found = await memory.store.getFact({
+      namespace: NAMESPACE,
+      factId: memory.facts.vitest,
+      access: null,
+    });
     expect(found.ok && found.value?.archivedAt).toBe(at('2026-03-20'));
     expect(
       await memory.store.listAuditEntries({

@@ -50,12 +50,19 @@ describe('usage in SQLite', () => {
     const before = dump(rows);
     const now = { validAt: NOW, knownAt: NOW };
 
-    await store.searchFactsByKeyword({ namespace: NAMESPACE, text: 'postgresql', time: now, limit: 10 });
+    await store.searchFactsByKeyword({
+      namespace: NAMESPACE,
+      text: 'postgresql',
+      time: now,
+      limit: 10,
+      access: null,
+    });
     await store.searchFactsByVector({
       namespace: NAMESPACE,
       vector: new Float32Array([1, 0, 0, 0]),
       time: now,
       limit: 10,
+      access: null,
     });
     await store.listFacts({
       namespace: NAMESPACE,
@@ -65,6 +72,7 @@ describe('usage in SQLite', () => {
       supersededByFactId: null,
       time: now,
       limit: 10,
+      access: null,
     });
 
     expect(dump(rows)).toBe(before);

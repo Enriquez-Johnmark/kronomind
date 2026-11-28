@@ -63,6 +63,7 @@ async function countFacts(store: MemoryStore): Promise<number> {
     supersededByFactId: null,
     time: 'all',
     limit: 100,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value.length;

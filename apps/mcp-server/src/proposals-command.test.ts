@@ -132,11 +132,16 @@ describe('the proposals command', () => {
         supersededByFactId: null,
         time: { validAt: day('2026-11-01'), knownAt: day('2099-01-01') },
         limit: 10,
+        access: null,
       });
       expect(current.ok && current.value.map((found) => found.fact.object)).toEqual([
         { kind: 'value', value: 'Kubernetes' },
       ]);
-      const stored = await store.getFact({ namespace: NAMESPACE, factId: database.storedFactId });
+      const stored = await store.getFact({
+        namespace: NAMESPACE,
+        factId: database.storedFactId,
+        access: null,
+      });
       expect(stored.ok && stored.value?.fact.invalidatedAt).not.toBeNull();
       const entries = await store.listAuditEntries({
         namespace: NAMESPACE,
@@ -172,7 +177,11 @@ describe('the proposals command', () => {
     expect(listed.standardOutput).not.toContain(database.proposalId);
     const store = openStore(database.path);
     try {
-      const stored = await store.getFact({ namespace: NAMESPACE, factId: database.storedFactId });
+      const stored = await store.getFact({
+        namespace: NAMESPACE,
+        factId: database.storedFactId,
+        access: null,
+      });
       expect(stored.ok && stored.value?.fact.invalidatedAt).toBeNull();
     } finally {
       await store.close();

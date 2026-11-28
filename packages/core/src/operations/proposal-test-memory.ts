@@ -73,6 +73,7 @@ export async function createProposalMemory(): Promise<{
       supersededByFactId: null,
       time,
       limit: 100,
+      access: null,
     });
     if (!listed.ok) throw new Error(listed.error.message);
     return listed.value;

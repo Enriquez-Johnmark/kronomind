@@ -95,6 +95,7 @@ async function list(
     supersededByFactId: null,
     time,
     limit: 100,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value;
@@ -126,7 +127,7 @@ describe('invalidateFact', () => {
     expect(await listValues(memory.store, { validAt: AFTER_CORRECTION, knownAt: BEFORE_CORRECTION })).toEqual(
       ['Node 20'],
     );
-    const found = await memory.store.getFact({ namespace: NAMESPACE, factId });
+    const found = await memory.store.getFact({ namespace: NAMESPACE, factId, access: null });
     expect(found.ok && found.value?.fact.supersededByFactId).toBeNull();
     expect(found.ok && found.value?.fact.invalidatedAt).toBe(day(CORRECTED_ON));
   });
@@ -151,7 +152,7 @@ describe('invalidateFact', () => {
     expect(
       await listValues(memory.store, { validAt: BEFORE_CORRECTION, knownAt: BEFORE_CORRECTION }),
     ).toEqual(['Node 20']);
-    const wrong = await memory.store.getFact({ namespace: NAMESPACE, factId });
+    const wrong = await memory.store.getFact({ namespace: NAMESPACE, factId, access: null });
     expect(wrong.ok && wrong.value?.fact.supersededByFactId).toBe(corrected.value.replacementFactId);
   });
 

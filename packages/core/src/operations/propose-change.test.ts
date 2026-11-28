@@ -18,7 +18,7 @@ describe('proposeChange', () => {
     });
 
     expect(proposed.ok).toBe(true);
-    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null });
     expect(
       pending.ok && pending.value.map((entry) => [entry.proposal.state, entry.proposal.storedFactId]),
     ).toEqual([['pending', memory.storedFactId]]);
@@ -39,7 +39,7 @@ describe('proposeChange', () => {
     });
 
     expect(proposed.ok ? null : proposed.error.code).toBe('invalid_input');
-    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null });
     expect(pending.ok && pending.value).toEqual([]);
   });
 
@@ -62,7 +62,7 @@ describe('proposeChange', () => {
       'invalid_input',
       'invalid_input',
     ]);
-    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null });
     expect(pending.ok && pending.value).toEqual([]);
   });
 });

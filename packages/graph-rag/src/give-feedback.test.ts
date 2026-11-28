@@ -235,7 +235,7 @@ describe('giveFeedback', () => {
     expect(given.ok ? null : given.error.code).toBe('storage_failed');
     const feedback = await store.listFeedback({ namespace: NAMESPACE, factId });
     expect(feedback.ok && feedback.value).toMatchObject([{ factId, signal: 'right', trigger: 'agent' }]);
-    const fact = await store.getFact({ namespace: NAMESPACE, factId });
+    const fact = await store.getFact({ namespace: NAMESPACE, factId, access: null });
     expect(fact.ok && fact.value?.fact.confidence).toBe(0.9);
   });
 });

@@ -91,7 +91,7 @@ async function giveAndAct(deps: OperationDeps, factId: FactId, signal: FeedbackS
 }
 
 async function readFact(store: MemoryStore, factId: FactId) {
-  const found = await store.getFact({ namespace: NAMESPACE, factId });
+  const found = await store.getFact({ namespace: NAMESPACE, factId, access: null });
   if (!found.ok || found.value === null) throw new Error(`No fact ${factId}.`);
   return found.value.fact;
 }
@@ -204,6 +204,7 @@ describe('actOnFeedback', () => {
       supersededByFactId: null,
       time: 'live',
       limit: 10,
+      access: null,
     });
     expect(live.ok && live.value.map((found) => found.fact.id)).toEqual([endedCopy.id]);
   });
@@ -290,6 +291,7 @@ describe('actOnFeedback', () => {
         supersededByFactId: null,
         time: { validAt: toTimestamp(new Date(validAt)), knownAt: toTimestamp(new Date(knownAt)) },
         limit: 10,
+        access: null,
       });
       if (!listed.ok) throw new Error(listed.error.message);
       return listed.value.map((found) => found.fact.id);

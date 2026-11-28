@@ -114,7 +114,7 @@ async function verifications(store: MemoryStore, factId: string) {
 }
 
 async function confidenceOf(store: MemoryStore, factId: string) {
-  const found = await store.getFact({ namespace: NAMESPACE, factId });
+  const found = await store.getFact({ namespace: NAMESPACE, factId, access: null });
   return found.ok ? found.value?.fact.confidence : undefined;
 }
 
@@ -176,7 +176,7 @@ describe('the LLM verification rung', () => {
     );
 
     expect(await confidenceOf(store, factId)).toBeCloseTo(0.9 - CONFIDENCE_STEP);
-    const found = await store.getFact({ namespace: NAMESPACE, factId });
+    const found = await store.getFact({ namespace: NAMESPACE, factId, access: null });
     expect(found.ok && found.value?.fact.invalidatedAt).toBeNull();
     expect(result.ok && result.value.flaggedItems).toEqual([{ id: factId, reason: 'contradicted' }]);
     const audit = await store.listAuditEntries({

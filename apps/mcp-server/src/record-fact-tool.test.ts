@@ -84,7 +84,11 @@ describe('the record_fact tool', () => {
 
     const fact = await memory.record({ ...DEFINED_IN, source: { kind: 'file', locator: 'lib/labels.js' } });
 
-    const stored = await memory.store.getFact({ namespace: TEST_NAMESPACE, factId: fact.fact_id });
+    const stored = await memory.store.getFact({
+      namespace: TEST_NAMESPACE,
+      factId: fact.fact_id,
+      access: null,
+    });
     expect(
       stored.ok && stored.value?.sources.map(({ kind, locator, version }) => ({ kind, locator, version })),
     ).toEqual([
@@ -100,7 +104,11 @@ describe('the record_fact tool', () => {
       source: { kind: 'file', locator: 'lib/labels.js', version: 'abc1234' },
     });
 
-    const stored = await memory.store.getFact({ namespace: TEST_NAMESPACE, factId: fact.fact_id });
+    const stored = await memory.store.getFact({
+      namespace: TEST_NAMESPACE,
+      factId: fact.fact_id,
+      access: null,
+    });
     expect(stored.ok && stored.value?.sources[0]?.version).toBe('abc1234');
   });
 
@@ -112,7 +120,11 @@ describe('the record_fact tool', () => {
       source: { kind: 'file', locator: '/elsewhere/labels.js' },
     });
 
-    const stored = await memory.store.getFact({ namespace: TEST_NAMESPACE, factId: fact.fact_id });
+    const stored = await memory.store.getFact({
+      namespace: TEST_NAMESPACE,
+      factId: fact.fact_id,
+      access: null,
+    });
     expect(stored.ok && stored.value?.sources[0]).toMatchObject({
       locator: '/elsewhere/labels.js',
       version: null,
@@ -137,7 +149,11 @@ describe('the record_fact tool', () => {
       statement: 'shop-api runs its tests with Vitest.',
     });
 
-    const stored = await memory.store.getFact({ namespace: TEST_NAMESPACE, factId: fact.fact_id });
+    const stored = await memory.store.getFact({
+      namespace: TEST_NAMESPACE,
+      factId: fact.fact_id,
+      access: null,
+    });
     expect(stored.ok && stored.value?.objectEntity?.name).toBe('Vitest');
   });
 
@@ -167,7 +183,11 @@ describe('the record_fact tool', () => {
 
     const fact = await memory.record(deploysTo('Fly.io'));
 
-    const stored = await memory.store.getFact({ namespace: TEST_NAMESPACE, factId: fact.fact_id });
+    const stored = await memory.store.getFact({
+      namespace: TEST_NAMESPACE,
+      factId: fact.fact_id,
+      access: null,
+    });
     expect(stored.ok && stored.value?.fact.confidence).toBe(1);
   });
 

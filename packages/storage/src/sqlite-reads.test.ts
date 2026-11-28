@@ -18,8 +18,8 @@ const NO_FILTER: ListFactsShape = {
 };
 
 /** The query plan of a `listFacts` query, as the lines SQLite prints. */
-function explain(rows: Database.Database, shape: ListFactsShape): string {
-  const parameters: Record<string, unknown> = { namespace: NAMESPACE, limit: 10 };
+function explain(rows: Database.Database, shape: ListFactsShape, access: string | null = null): string {
+  const parameters: Record<string, unknown> = { namespace: NAMESPACE, limit: 10, access };
   if (shape.hasSubject) parameters.subjectEntityId = 'e-repo';
   if (shape.hasPredicate) parameters.predicate = 'uses_database_version';
   if (shape.hasTouching) parameters.touchingEntityIds = '["e-repo"]';
@@ -60,6 +60,21 @@ describe('the indexes of listFacts', () => {
 
     expect(plan).toContain('fact_superseded_by');
   });
+
+  it('finds the sources of each fact by the source link key when a caller reads, with no scan of the links', async () => {
+    const { store, rows } = openOnFile();
+    await writeTimeline(store);
+
+    const plan = explain(
+      rows,
+      { ...NO_FILTER, hasSubject: true, hasPredicate: true, time: 'filter' },
+      '["ward:a"]',
+    );
+
+    expect(plan).toContain('fact_subject_predicate');
+    expect(plan).toMatch(/SEARCH fs USING PRIMARY KEY \(fact_id=\?\)/u);
+    expect(plan).not.toMatch(/SCAN fs\b/u);
+  });
 });
 
 describe('reads on SQLite', () => {
@@ -80,10 +95,10 @@ describe('reads on SQLite', () => {
 
     const results = [
       await store.findEntities({ namespace: NAMESPACE, name: 'example', type: null }),
-      await store.getFact({ namespace: NAMESPACE, factId: 'pg16' }),
-      await store.listFacts({ ...everyFact, time }),
-      await store.listFacts({ ...everyFact, time: 'live', touchingEntityIds: ['e-repo'] }),
-      await store.listFacts({ ...everyFact, time: 'all', supersededByFactId: 'pg14-ended' }),
+      await store.getFact({ namespace: NAMESPACE, factId: 'pg16', access: null }),
+      await store.listFacts({ ...everyFact, time, access: null }),
+      await store.listFacts({ ...everyFact, time: 'live', touchingEntityIds: ['e-repo'], access: null }),
+      await store.listFacts({ ...everyFact, time: 'all', supersededByFactId: 'pg14-ended', access: null }),
       await store.getSource({ namespace: NAMESPACE, sourceId: 's-1' }),
       await store.listAuditEntries({ namespace: NAMESPACE, targetKind: 'fact', targetId: 'pg14' }),
     ];
@@ -148,6 +163,7 @@ describe('reads on SQLite', () => {
       supersededByFactId: null,
       time: 'live',
       limit: 10,
+      access: null,
     });
 
     if (!touching.ok) throw new Error(touching.error.message);
@@ -181,7 +197,7 @@ describe('reads on SQLite', () => {
     const { store } = openOnFile();
     await store.close();
 
-    const found = await store.getFact({ namespace: NAMESPACE, factId: 'pg16' });
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'pg16', access: null });
 
     expect(!found.ok && found.error.code).toBe('storage_failed');
   });

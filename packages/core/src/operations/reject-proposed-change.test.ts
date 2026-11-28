@@ -26,7 +26,7 @@ describe('rejectProposedChange', () => {
 
     expect(rejected.ok).toBe(true);
     expect(await memory.facts('all')).toEqual(before);
-    expect(await memory.store.listPendingProposals({ namespace: NAMESPACE })).toEqual({
+    expect(await memory.store.listPendingProposals({ namespace: NAMESPACE, access: null })).toEqual({
       ok: true,
       value: [],
     });

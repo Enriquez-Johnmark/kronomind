@@ -102,7 +102,7 @@ async function readConflictingFacts(
 ): Promise<Result<FactWithSources[]>> {
   const facts: FactWithSources[] = [];
   for (const factId of factIds) {
-    const read = await deps.store.getFact({ namespace, factId });
+    const read = await deps.store.getFact({ namespace, factId, access: null });
     if (!read.ok) return read;
     if (read.value !== null) facts.push(read.value);
   }

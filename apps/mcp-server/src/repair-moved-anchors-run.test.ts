@@ -19,7 +19,7 @@ afterEach(cleanUpFixtures);
 const TEXT = 'PostgreSQL 16 is the database.\nIt listens on port 5432.\nBackups run nightly.\n';
 
 async function sourcesOf(store: MemoryStore, factId: string) {
-  const found = await store.getFact({ namespace: NAMESPACE, factId });
+  const found = await store.getFact({ namespace: NAMESPACE, factId, access: null });
   if (!found.ok || found.value === null) throw new Error(`No fact ${factId}.`);
   return found.value.sources.map((source) => [source.kind, source.locator, source.version]);
 }

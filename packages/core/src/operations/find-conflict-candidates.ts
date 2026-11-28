@@ -50,6 +50,7 @@ export async function findConflictCandidates(
     supersededByFactId: null,
     time: 'live',
     limit: FETCH_BOUND,
+    access: null,
   });
   if (!listed.ok) return listed;
   const newestFirst = listed.value

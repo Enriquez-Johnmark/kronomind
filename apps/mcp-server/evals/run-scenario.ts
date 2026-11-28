@@ -153,6 +153,7 @@ async function listFactsOf(
     supersededByFactId: null,
     time,
     limit: READ_LIMIT,
+    access: null,
   });
 }
 
@@ -165,7 +166,7 @@ async function decideProposal(
 ): Promise<{ code: string; message: string } | null> {
   const subject = await findSubject(deps, decision.subject);
   if (!subject.ok) return subject.error;
-  const pending = await deps.store.listPendingProposals({ namespace: NAMESPACE });
+  const pending = await deps.store.listPendingProposals({ namespace: NAMESPACE, access: null });
   if (!pending.ok) return pending.error;
   const found = pending.value.find(
     ({ storedFact }) =>
@@ -330,7 +331,7 @@ async function checkHistory(deps: Deps, entry: History): Promise<Result<HistoryR
 async function checkPending(deps: Deps, entry: Pending): Promise<Result<PendingResult>> {
   const subject = await findSubject(deps, entry.pending.subject);
   if (!subject.ok) return subject;
-  const pending = await deps.store.listPendingProposals({ namespace: NAMESPACE });
+  const pending = await deps.store.listPendingProposals({ namespace: NAMESPACE, access: null });
   if (!pending.ok) return pending;
   const found = pending.value
     .filter(

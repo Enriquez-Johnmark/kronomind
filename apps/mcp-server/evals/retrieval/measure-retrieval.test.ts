@@ -34,6 +34,7 @@ describe('the retrieval eval harness', () => {
         vector,
         time: { validAt: memory.deps.now(), knownAt: memory.deps.now() },
         limit: 10,
+        access: null,
       });
       if (!lane.ok) throw new Error(lane.error.message);
 

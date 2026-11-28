@@ -58,6 +58,7 @@ describe('the verification job on a git repository', () => {
       supersededByFactId: null,
       time: { validAt: toTimestamp(new Date('2026-03-01')), knownAt: toTimestamp(new Date('2026-03-01')) },
       limit: 10,
+      access: null,
     });
     expect(current.ok && current.value.map(({ fact }) => fact.id)).toEqual([factId]);
     expect(await factRows(store)).toEqual(before);

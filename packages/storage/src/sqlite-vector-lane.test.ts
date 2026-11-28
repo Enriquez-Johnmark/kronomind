@@ -94,6 +94,7 @@ describe('the vector lane on SQLite', () => {
         vector: JEST_VECTOR,
         time: { validAt: at(validAt), knownAt: at(knownAt) },
         limit: 1,
+        access: null,
       });
       if (!found.ok) throw new Error(found.error.message);
       return found.value.map((result) => result.fact.id);
@@ -116,6 +117,7 @@ describe('the vector lane on SQLite', () => {
       vector: JEST_VECTOR,
       time: { validAt: NOW, knownAt: NOW },
       limit: 0,
+      access: null,
     });
 
     expect(!found.ok && found.error.code).toBe('invalid_input');

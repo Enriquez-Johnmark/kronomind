@@ -42,7 +42,7 @@ export async function runProposalsCommand(
 ): Promise<number> {
   const decision = { namespace: deps.namespace, trigger: 'person', proposalId: '' } as const;
   if (command.kind === 'list_proposals') {
-    const pending = await deps.store.listPendingProposals({ namespace: deps.namespace });
+    const pending = await deps.store.listPendingProposals({ namespace: deps.namespace, access: null });
     if (!pending.ok) {
       deps.write(`${pending.error.code}: ${pending.error.message}`);
       return 1;

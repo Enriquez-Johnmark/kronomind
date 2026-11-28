@@ -117,7 +117,7 @@ async function change(memory: ReturnType<typeof createMemory>, input: ChangeFact
 }
 
 async function readFact(store: MemoryStore, factId: FactId): Promise<FactWithSources> {
-  const found = await store.getFact({ namespace: NAMESPACE, factId });
+  const found = await store.getFact({ namespace: NAMESPACE, factId, access: null });
   if (!found.ok || found.value === null) throw new Error(`No fact ${factId}.`);
   return found.value;
 }
@@ -132,6 +132,7 @@ async function listAllFacts(store: MemoryStore): Promise<readonly FactWithSource
     supersededByFactId: null,
     time: 'all',
     limit: 1000,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value;
@@ -526,7 +527,7 @@ describe('changeFact under the correction policy human_approval', () => {
   }
 
   async function listPending(store: MemoryStore) {
-    const pending = await store.listPendingProposals({ namespace: NAMESPACE });
+    const pending = await store.listPendingProposals({ namespace: NAMESPACE, access: null });
     if (!pending.ok) throw new Error(pending.error.message);
     return pending.value.map((entry) => entry.proposal);
   }

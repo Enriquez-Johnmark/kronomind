@@ -54,7 +54,7 @@ async function invalidate(now: string, args: Record<string, unknown>) {
 }
 
 async function readFact(factId: string) {
-  const read = await session.store.getFact({ namespace: TEST_NAMESPACE, factId });
+  const read = await session.store.getFact({ namespace: TEST_NAMESPACE, factId, access: null });
   if (!read.ok || read.value === null) throw new Error(`No fact ${factId}.`);
   return read.value.fact;
 }
@@ -223,7 +223,7 @@ describe('the invalidate_fact tool in a domain that holds changes for approval',
     );
 
     expect((await readFact(wrong)).invalidatedAt).toBeNull();
-    const pending = await session.store.listPendingProposals({ namespace: TEST_NAMESPACE });
+    const pending = await session.store.listPendingProposals({ namespace: TEST_NAMESPACE, access: null });
     if (!pending.ok) throw new Error(pending.error.message);
     expect(pending.value.map((entry) => [entry.proposal.id, entry.proposal.supersession.kind])).toEqual([
       [result.proposal_id, 'retraction'],
@@ -247,7 +247,7 @@ describe('the invalidate_fact tool in a domain that holds changes for approval',
     );
 
     expect((await readFact(wrong)).invalidatedAt).toBeNull();
-    const pending = await session.store.listPendingProposals({ namespace: TEST_NAMESPACE });
+    const pending = await session.store.listPendingProposals({ namespace: TEST_NAMESPACE, access: null });
     if (!pending.ok) throw new Error(pending.error.message);
     expect(pending.value.map((entry) => entry.proposal.id)).toEqual([result.proposal_id]);
   });

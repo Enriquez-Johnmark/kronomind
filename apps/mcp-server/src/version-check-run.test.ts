@@ -39,6 +39,7 @@ async function vitestVersions(store: MemoryStore, time: TimeFilter) {
     supersededByFactId: null,
     time,
     limit: 10,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value.map(({ fact, sources }) => ({

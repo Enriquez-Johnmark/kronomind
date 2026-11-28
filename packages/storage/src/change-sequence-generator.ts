@@ -269,6 +269,7 @@ export async function allFacts(store: MemoryStore) {
     supersededByFactId: null,
     time: 'all',
     limit: 10_000,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return [...listed.value].reverse();

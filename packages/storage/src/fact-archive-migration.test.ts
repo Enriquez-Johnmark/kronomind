@@ -78,7 +78,7 @@ describe('the archiving migration', () => {
     );
 
     expect(archived).toEqual({ ok: true, value: { archiveIds: ['id-1'] } });
-    const found = await opened.value.getFact({ namespace: 'repo:example', factId: 'pg14' });
+    const found = await opened.value.getFact({ namespace: 'repo:example', factId: 'pg14', access: null });
     expect(found.ok && found.value?.archivedAt).toBe(toTimestamp(new Date('2026-05-01')));
     const db = openConnection(path);
     closeLater(() => db.close());

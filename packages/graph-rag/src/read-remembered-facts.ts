@@ -32,7 +32,7 @@ export async function readRememberedFacts(
   const remembered: RememberedFact[] = [];
   for (const { factId, outcome, supersedes } of input.outcomes) {
     if (remembered.some((fact) => fact.fact.id === factId)) continue;
-    const read = await deps.store.getFact({ namespace: input.namespace, factId });
+    const read = await deps.store.getFact({ namespace: input.namespace, factId, access: null });
     if (!read.ok) return read;
     if (read.value === null)
       return err('storage_failed', `The fact ${factId} was not found after the commit.`);

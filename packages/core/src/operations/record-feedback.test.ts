@@ -125,7 +125,7 @@ describe('recordFeedback', () => {
 
   it('changes no fact', async () => {
     const { store, on, factId } = await recordDatabase();
-    const before = await store.getFact({ namespace: NAMESPACE, factId });
+    const before = await store.getFact({ namespace: NAMESPACE, factId, access: null });
 
     await recordFeedback(on('2026-03-01'), {
       ...given,
@@ -134,7 +134,7 @@ describe('recordFeedback', () => {
       source: note('This is wrong.'),
     });
 
-    expect(await store.getFact({ namespace: NAMESPACE, factId })).toEqual(before);
+    expect(await store.getFact({ namespace: NAMESPACE, factId, access: null })).toEqual(before);
   });
 
   it('returns not_found for a fact that does not exist', async () => {

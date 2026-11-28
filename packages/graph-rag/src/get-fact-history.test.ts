@@ -177,6 +177,7 @@ async function snapshotStore(store: MemoryStore): Promise<unknown> {
     supersededByFactId: null,
     time: 'all',
     limit: 1000,
+    access: null,
   });
   if (!facts.ok) throw new Error(facts.error.message);
   const audit = [];
@@ -499,7 +500,7 @@ describe('getFactHistory', () => {
     // The commit rules cannot produce a cycle, so a store that reports one stands in for damaged
     // data: the replacement also claims to be superseded by the wrong fact, in both reads.
     const replacementSupersededByWrong = async (): Promise<FactWithSources> => {
-      const found = await memory.store.getFact({ namespace: NAMESPACE, factId: replacement });
+      const found = await memory.store.getFact({ namespace: NAMESPACE, factId: replacement, access: null });
       if (!found.ok || found.value === null) throw new Error('The replacement is missing.');
       return { ...found.value, fact: { ...found.value.fact, supersededByFactId: wrong } };
     };

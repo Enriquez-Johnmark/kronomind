@@ -75,6 +75,7 @@ async function list(
     supersededByFactId: null,
     time,
     limit: 100,
+    access: null,
   });
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value;
@@ -240,7 +241,7 @@ describe('reviseValidTime', () => {
     if (!revised.ok) throw new Error(revised.error.message);
     const links = await Promise.all(
       [successorFactId, endedFactId].map(async (factId) => {
-        const found = await memory.store.getFact({ namespace: NAMESPACE, factId });
+        const found = await memory.store.getFact({ namespace: NAMESPACE, factId, access: null });
         return found.ok ? found.value?.fact.supersededByFactId : null;
       }),
     );

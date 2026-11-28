@@ -40,7 +40,11 @@ async function collectLinkedFacts(
 
     const successorId = next.fact.supersededByFactId;
     if (successorId !== null && !reached.has(successorId)) {
-      const successor = await deps.store.getFact({ namespace: deps.namespace, factId: successorId });
+      const successor = await deps.store.getFact({
+        namespace: deps.namespace,
+        factId: successorId,
+        access: null,
+      });
       if (!successor.ok) return successor;
       if (successor.value !== null) waiting.push(successor.value);
     }
@@ -53,6 +57,7 @@ async function collectLinkedFacts(
       supersededByFactId: next.fact.id,
       time: 'all',
       limit: HISTORY_READ_LIMIT,
+      access: null,
     });
     if (!superseded.ok) return superseded;
     waiting.push(...superseded.value);
@@ -73,6 +78,7 @@ async function listValueTimeline(
     supersededByFactId: null,
     time: 'all',
     limit: HISTORY_READ_LIMIT,
+    access: null,
   });
 }
 
@@ -134,7 +140,7 @@ export async function getFactHistory(
   input: GetFactHistoryInput,
 ): Promise<Result<{ readonly entries: readonly FactHistoryEntry[] }>> {
   const reads: HistoryReadDeps = { store: deps.store, namespace: input.namespace };
-  const start = await deps.store.getFact({ namespace: input.namespace, factId: input.factId });
+  const start = await deps.store.getFact({ namespace: input.namespace, factId: input.factId, access: null });
   if (!start.ok) return start;
   const startFact = start.value;
   if (startFact === null) return err('not_found', `No fact ${input.factId} in this namespace.`);

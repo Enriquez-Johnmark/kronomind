@@ -225,7 +225,11 @@ export async function changeFact(
   if (!applied.ok) return applied;
   if (applied.value === null)
     return ok({ kind: 'changed', invalidatedFactId: input.factId, replacement: null });
-  const replacement = await deps.store.getFact({ namespace: input.namespace, factId: applied.value });
+  const replacement = await deps.store.getFact({
+    namespace: input.namespace,
+    factId: applied.value,
+    access: null,
+  });
   if (!replacement.ok) return replacement;
   return ok({ kind: 'changed', invalidatedFactId: input.factId, replacement: replacement.value });
 }

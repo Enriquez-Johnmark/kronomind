@@ -125,6 +125,7 @@ async function readCurrentMap(
     supersededByFactId: null,
     time: { validAt: now, knownAt: now },
     limit: MAP_FACT_READ_LIMIT,
+    access: null,
   });
   if (!found.ok) return found;
   return ok(

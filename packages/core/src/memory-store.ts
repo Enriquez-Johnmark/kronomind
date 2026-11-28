@@ -16,6 +16,7 @@ import type { FactUsage } from './fact-usage.ts';
 import type { FactVerification } from './fact-verification.ts';
 import type { Feedback } from './feedback.ts';
 import type { ProposedChange } from './proposed-change.ts';
+import type { ReadAccess } from './read-access.ts';
 import type { Result } from './result.ts';
 import type { Timestamp } from './timestamp.ts';
 
@@ -34,9 +35,12 @@ export interface MemoryStore {
     readonly type: string | null;
   }): Promise<Result<readonly Entity[]>>;
 
+  /** One fact by identifier, or null when it is not in the namespace or not visible to the caller. */
   getFact(query: {
     readonly namespace: Namespace;
     readonly factId: FactId;
+    /** FL-108, ADR 0031: the caller's access labels, or null for a read with no caller. */
+    readonly access: ReadAccess;
   }): Promise<Result<FactWithSources | null>>;
 
   /**
@@ -56,6 +60,8 @@ export interface MemoryStore {
     readonly limit: number;
     /** Phase 3. Leave out archived facts, before the limit. For a question about now (FL-073). */
     readonly excludeArchived?: boolean;
+    /** FL-108, ADR 0031: the caller's access labels, or null for a read with no caller. Applied with the time filter, before the limit. */
+    readonly access: ReadAccess;
   }): Promise<Result<readonly FactWithSources[]>>;
 
   /** Vector lane. Nearest first. The time filter is applied before the limit. */
@@ -66,6 +72,8 @@ export interface MemoryStore {
     readonly limit: number;
     /** Phase 3. Leave out archived facts, before the limit. For a question about now (FL-073). */
     readonly excludeArchived?: boolean;
+    /** FL-108, ADR 0031: the caller's access labels, or null for a read with no caller. Applied with the time filter, before the limit. */
+    readonly access: ReadAccess;
   }): Promise<Result<readonly FactWithSources[]>>;
 
   /** Keyword lane. Best match first. The time filter is applied before the limit. */
@@ -76,6 +84,8 @@ export interface MemoryStore {
     readonly limit: number;
     /** Phase 3. Leave out archived facts, before the limit. For a question about now (FL-073). */
     readonly excludeArchived?: boolean;
+    /** FL-108, ADR 0031: the caller's access labels, or null for a read with no caller. Applied with the time filter, before the limit. */
+    readonly access: ReadAccess;
   }): Promise<Result<readonly FactWithSources[]>>;
 
   /** One source by identifier. Fact history uses it to show the explanation of a change. */
@@ -226,9 +236,15 @@ export interface MemoryStore {
     readonly limit: number;
   }): Promise<Result<readonly FactWithSources[]>>;
 
-  /** Phase 2 (FL-043). The pending proposals of a namespace, oldest first, each with the stored fact it would change. */
+  /**
+   * Phase 2 (FL-043). The pending proposals of a namespace, oldest first, each with the stored
+   * fact it would change. For a caller, only those whose stored fact is visible and whose own
+   * source, which holds the new statement, can be read (FL-108).
+   */
   listPendingProposals(query: {
     readonly namespace: Namespace;
+    /** FL-108, ADR 0031: the caller's access labels, or null for a read with no caller. */
+    readonly access: ReadAccess;
   }): Promise<Result<readonly { readonly proposal: ProposedChange; readonly storedFact: FactWithSources }[]>>;
 
   close(): Promise<void>;

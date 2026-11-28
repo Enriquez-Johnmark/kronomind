@@ -1,4 +1,5 @@
 import {
+  canReadSource,
   err,
   type FactWithSources,
   type MemoryStore,
@@ -30,6 +31,7 @@ import {
   toProposedChange,
   toSource,
 } from './row-mappers.ts';
+import { ACCESS_PREDICATE, toAccessParameter } from './access-predicate.ts';
 import { TIME_PREDICATE } from './time-predicate.ts';
 
 type ListFactsQuery = Parameters<MemoryStore['listFacts']>[0];
@@ -81,6 +83,7 @@ export function buildListFactsSql(shape: ListFactsShape): string {
   if (shape.time === 'live') conditions.push('f.invalidated_at IS NULL');
   if (shape.time === 'filter') conditions.push(TIME_PREDICATE);
   if (shape.excludeArchived) conditions.push(NOT_ARCHIVED);
+  conditions.push(ACCESS_PREDICATE);
   const where = conditions.join('\n  AND ');
   // Newest first. Facts recorded at the same moment come in the reverse of their row order,
   // which never changes, so the order is the same on every run.
@@ -193,8 +196,8 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
     `SELECT id, namespace, type, name, created_at FROM entity
      WHERE namespace = ? AND id IN (SELECT value FROM json_each(?))`,
   );
-  const selectFact = db.prepare<[string, string], FactRow>(
-    `SELECT ${FACT_COLUMNS_LATEST} FROM fact f WHERE f.id = ? AND f.namespace = ?`,
+  const selectVisibleFact = db.prepare<[{ id: string; namespace: string; access: string | null }], FactRow>(
+    `SELECT ${FACT_COLUMNS_LATEST} FROM fact f WHERE f.id = @id AND f.namespace = @namespace AND ${ACCESS_PREDICATE}`,
   );
   const selectSource = db.prepare<[string, string], SourceRow>(
     `SELECT ${SOURCE_COLUMNS} FROM source WHERE id = ? AND namespace = ?`,
@@ -218,6 +221,7 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
     `SELECT ${FACT_COLUMNS_AT_KNOWN_AT}
      FROM fact_fts JOIN fact f ON f.rowid = fact_fts.rowid
      WHERE fact_fts MATCH @match AND f.namespace = @namespace AND ${TIME_PREDICATE} AND ${ARCHIVE_FILTER}
+       AND ${ACCESS_PREDICATE}
      ORDER BY bm25(fact_fts), f.rowid DESC LIMIT @limit`,
   );
   // The vector lane: an exact scan of the embeddings of the facts that pass the namespace
@@ -226,7 +230,7 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
   const selectByVector = db.prepare<[Record<string, unknown>], FactRow>(
     `SELECT ${FACT_COLUMNS_AT_KNOWN_AT}
      FROM fact f JOIN fact_embedding e ON e.fact_id = f.id
-     WHERE f.namespace = @namespace AND ${TIME_PREDICATE} AND ${ARCHIVE_FILTER}
+     WHERE f.namespace = @namespace AND ${TIME_PREDICATE} AND ${ARCHIVE_FILTER} AND ${ACCESS_PREDICATE}
      ORDER BY vec_distance_cosine(e.embedding, @vector), f.rowid LIMIT @limit`,
   );
   const selectFactsOfSources = db.prepare<[string, string], FactRow>(
@@ -341,7 +345,11 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
     },
 
     getFact(query) {
-      const row = selectFact.get(query.factId, query.namespace);
+      const row = selectVisibleFact.get({
+        id: query.factId,
+        namespace: query.namespace,
+        access: toAccessParameter(query.access),
+      });
       return row === undefined ? null : (withSources([row], query.namespace)[0] ?? null);
     },
 
@@ -362,7 +370,11 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
         listStatements.set(key, statement);
       }
       // Only the parameters that this combination's SQL names may be bound.
-      const parameters: Record<string, unknown> = { namespace: query.namespace, limit: query.limit };
+      const parameters: Record<string, unknown> = {
+        namespace: query.namespace,
+        limit: query.limit,
+        access: toAccessParameter(query.access),
+      };
       if (query.subjectEntityId !== null) parameters.subjectEntityId = query.subjectEntityId;
       if (query.predicate !== null) parameters.predicate = query.predicate;
       if (query.supersededByFactId !== null) parameters.supersededByFactId = query.supersededByFactId;
@@ -390,6 +402,7 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
         knownAt: query.time.knownAt,
         limit: query.limit,
         excludeArchived: query.excludeArchived === true ? 1 : 0,
+        access: toAccessParameter(query.access),
       });
       return ok(withSources(rows, query.namespace));
     },
@@ -405,6 +418,7 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
         knownAt: query.time.knownAt,
         limit: query.limit,
         excludeArchived: query.excludeArchived === true ? 1 : 0,
+        access: toAccessParameter(query.access),
       });
       return ok(withSources(rows, query.namespace));
     },
@@ -430,9 +444,17 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
     },
 
     listPendingProposals(query) {
+      const access = toAccessParameter(query.access);
       return selectPendingProposals.all(query.namespace).flatMap((row) => {
         const proposal = toProposedChange(row);
-        const stored = selectFact.get(proposal.storedFactId, query.namespace);
+        // The proposal's own source holds the new statement, so it must be readable too (FL-108).
+        const ownSource = selectSource.get(proposal.sourceId, query.namespace);
+        if (ownSource === undefined || !canReadSource(toSource(ownSource), query.access)) return [];
+        const stored = selectVisibleFact.get({
+          id: proposal.storedFactId,
+          namespace: query.namespace,
+          access,
+        });
         const storedFact = stored === undefined ? undefined : withSources([stored], query.namespace)[0];
         return storedFact === undefined ? [] : [{ proposal, storedFact }];
       });

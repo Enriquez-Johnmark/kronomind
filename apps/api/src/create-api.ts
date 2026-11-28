@@ -192,7 +192,7 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
   });
 
   app.get('/n/:namespace/proposals', async (c) => {
-    const pending = await deps.store.listPendingProposals({ namespace: c.get('namespace') });
+    const pending = await deps.store.listPendingProposals({ namespace: c.get('namespace'), access: null });
     if (!pending.ok) return answerError(c, pending.error);
     return c.json(
       {

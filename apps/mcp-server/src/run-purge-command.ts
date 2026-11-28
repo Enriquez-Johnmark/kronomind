@@ -27,7 +27,7 @@ async function readLinkedFacts(
   namespace: Namespace,
   factId: string,
 ): Promise<Result<readonly FactWithSources[] | null>> {
-  const first = await store.getFact({ namespace, factId });
+  const first = await store.getFact({ namespace, factId, access: null });
   if (!first.ok) return first;
   if (first.value === null) return ok(null);
   const facts = new Map([[first.value.fact.id, first.value]]);
@@ -41,12 +41,13 @@ async function readLinkedFacts(
       supersededByFactId: next.fact.id,
       time: 'all',
       limit: UNLIMITED,
+      access: null,
     });
     if (!earlier.ok) return earlier;
     const later =
       next.fact.supersededByFactId === null
         ? null
-        : await store.getFact({ namespace, factId: next.fact.supersededByFactId });
+        : await store.getFact({ namespace, factId: next.fact.supersededByFactId, access: null });
     if (later !== null && !later.ok) return later;
     for (const linked of [...earlier.value, ...(later?.value ? [later.value] : [])]) {
       if (!facts.has(linked.fact.id)) {
