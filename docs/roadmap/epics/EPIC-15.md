@@ -68,7 +68,7 @@ None. Whether MCP over HTTP follows the API was left out of this epic by the own
 | FL-107 | The HTTP API with caller identity | 4 | FL-106, FL-102 | Completed |
 | FL-108 | Per-fact access control in the read path | 4 | FL-104, FL-107 | Completed |
 | FL-109 | Read-access auditing | 4 | FL-105, FL-107 | Completed |
-| FL-110 | Two invented clinicians through the API | 4 | FL-108, FL-109 | Pending |
+| FL-110 | Two invented clinicians through the API | 4 | FL-108, FL-109 | Completed |
 
 ### FL-101: ADR: the safeguards come before Postgres
 
@@ -502,7 +502,7 @@ None. Whether MCP over HTTP follows the API was left out of this epic by the own
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-108, FL-109 |
 | Requirements | REQ-34 |
@@ -531,9 +531,19 @@ None. Whether MCP over HTTP follows the API was left out of this epic by the own
 - [ADR 0026](../../architecture/adr/0026-healthcare-proof-before-phase-4.md).
 
 **Acceptance criteria.**
-- [ ] The test passes and shows both clinicians' reads in the log.
-- [ ] `pnpm check` passes.
+- [x] The test passes and shows both clinicians' reads in the log.
+- [x] `pnpm check` passes.
 
 **Validation.** The API test and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-28 in a cloud session on Linux x64 with Node.js 22, test-first with the `tdd` skill. The owner accepted the author's recommendations in advance, so no `grilling` round was held. The decisions taken that way: the person importing names one code system with `--label-system <uri>`, and a resource's code of it in `meta.security` becomes its source's access label; a resource with no code of it stays open, as ADR 0031 says; a resource with two is reported `not_mapped`, because a source carries one label; without the flag every source is open. FHIR R4 gives `Meta.security` as `0..*` `Coding`, "Security labels applied to this resource", and leaves their use for access control to local agreement ([resource.html#Meta](https://hl7.org/fhir/R4/resource.html#Meta), [security-labels.html](https://hl7.org/fhir/R4/security-labels.html), read on 2026-11-28 by an agent of the session; **confirmed**).
+
+- **The import** (`5d384f3`): `labelSystem` on the import's input and the command's flag. Writing it found a gap: `changeFact` built its own source and dropped the label, so a labelled record that reported a change would have left an open source holding the record's whole content. It now keeps the label. Its test was first written so that it could not fail, because the stored fact was hidden as well; it was rewritten with an open stored fact, and then failed with the label dropped by hand.
+- **The API test** (`c3e266f`, `9c74205`): `two-clinicians.test.ts` imports three invented records of one invented patient, a medication labelled `ward:cardiology`, a condition labelled `ward:psychiatry` and an allergy with no label, and makes two invented clinicians, one per label. Over the API each recalls the medication or the condition of its ward and the allergy, the cardiology clinician gets 404 for the condition's history, and the read log holds both recalls and the refused history, each with its caller. It passed on its first run, since it joins finished slices; with the import made to ignore the labels by hand, it failed. `c3e266f` was committed with a format error: the check failed, and the commit went ahead because its exit code was read through a pipe. It was not pushed, and `9c74205` formats the file; from then on each commit waits on the check's own exit code.
+- **The demo** (`5b6093c`): section 6 of `demo healthcare` shows the same on a second invented patient, through the use cases with a caller, and prints the read log.
+- **The documentation** (`859e981`): the MCP server's guide, for the flag and the demo.
+- **CI:** run 268, on `859e981`, passed every job.
+- **Not run:** Node.js 24 and 26 locally; the demo over HTTP.
+- **`pnpm check`:** 160 test files and 1,602 tests passed.
