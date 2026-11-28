@@ -435,6 +435,7 @@ describe('getFactHistory', () => {
             content: 'The shop API depends on redis.',
             contentHash: null,
             purgedAt: null,
+            accessLabel: null,
             observedAt: recordedAt,
             createdAt: recordedAt,
           },

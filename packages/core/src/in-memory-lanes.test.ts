@@ -89,6 +89,7 @@ async function createStore(changes: readonly Change[]): Promise<MemoryStore> {
           content: null,
           contentHash: null,
           purgedAt: null,
+          accessLabel: null,
           observedAt: day('2026-01-10'),
           createdAt: day('2026-01-10'),
         },

@@ -55,6 +55,7 @@ describe('openSqliteMemoryStore', () => {
       { number: 11, name: 'proposed_retraction' },
       { number: 12, name: 'add_fact_object_unit' },
       { number: 13, name: 'add_caller' },
+      { number: 14, name: 'add_source_access_label' },
     ]);
   });
 

@@ -15,6 +15,7 @@ export async function buildSource(
     namespace: parts.namespace,
     contentHash: parts.source.content === null ? null : await hashContent(parts.source.content),
     purgedAt: null,
+    accessLabel: parts.source.accessLabel ?? null,
     createdAt: parts.createdAt,
   };
 }

@@ -31,6 +31,7 @@ const SOURCE = {
   content: 'A long text that the tool does not return.',
   contentHash: null,
   purgedAt: null,
+  accessLabel: null,
   observedAt: at('2026-01-09'),
   createdAt: at('2026-01-10'),
 };

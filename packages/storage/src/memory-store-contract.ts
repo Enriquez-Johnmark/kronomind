@@ -75,6 +75,7 @@ export function source(id: string, day: string, content: string, namespace = NAM
     content,
     contentHash: null,
     purgedAt: null,
+    accessLabel: null,
     observedAt: at(day),
     createdAt: at(day),
   };
@@ -1579,6 +1580,31 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       },
     ]);
     expect(elsewhere.ok && elsewhere.value).toEqual([]);
+  });
+
+  // --- Access labels on sources (FL-108, ADR 0031) ---
+  test('B1: a source recorded with an access label is read back with it, and one without has none', async () => {
+    const committed = await store.commit(
+      changeSet('op-b', '2026-06-01', [
+        {
+          kind: 'record_source',
+          source: { ...source('s-ward', '2026-06-01', 'A ward note.'), accessLabel: 'ward:a' },
+        },
+        recordFact(fact('ward-fact', 'ward_note', 'A'), {
+          sourceIds: ['s-ward', 's-1'],
+          singleValued: false,
+        }),
+      ]),
+    );
+
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'ward-fact' });
+    const labels = found.ok ? found.value?.sources.map((kept) => [kept.id, kept.accessLabel]) : null;
+
+    expect(committed.ok).toBe(true);
+    expect(labels?.sort()).toEqual([
+      ['s-1', null],
+      ['s-ward', 'ward:a'],
+    ]);
   });
 
   // --- A unit beside a value (FL-099, ADR 0028) ---

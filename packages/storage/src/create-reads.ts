@@ -65,7 +65,7 @@ const FACT_COLUMNS_AT_KNOWN_AT = factColumns(CONFIDENCE_AT_KNOWN_AT);
 const FACT_COLUMNS_LATEST = factColumns(LATEST_CONFIDENCE);
 
 const SOURCE_COLUMNS =
-  'id, namespace, kind, locator, version, content, content_hash, observed_at, created_at, purged_at';
+  'id, namespace, kind, locator, version, content, content_hash, observed_at, created_at, purged_at, access_label';
 
 /**
  * The SQL of `listFacts` for one combination of filters. It is built only from the fixed
@@ -201,7 +201,7 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
   );
   const selectSourcesOfFacts = db.prepare<[string, string], SourceRow & { readonly fact_id: string }>(
     `SELECT fs.fact_id, s.id, s.namespace, s.kind, s.locator, s.version, s.content, s.content_hash,
-            s.observed_at, s.created_at, s.purged_at
+            s.observed_at, s.created_at, s.purged_at, s.access_label
      FROM fact_source fs JOIN source s ON s.id = fs.source_id
      WHERE s.namespace = ? AND fs.fact_id IN (SELECT value FROM json_each(?))
      ORDER BY s.created_at, s.rowid`,

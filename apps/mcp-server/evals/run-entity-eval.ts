@@ -67,6 +67,7 @@ async function buildPairMemory(pair: EntityPairCase) {
             observedAt: at,
             createdAt: at,
             purgedAt: null,
+            accessLabel: null,
           },
         },
         ...side.facts.map((statement, factIndex) => ({

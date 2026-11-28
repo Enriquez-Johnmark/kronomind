@@ -108,6 +108,7 @@ export async function buildSyntheticNamespace(
       content: null,
       contentHash: null,
       purgedAt: null,
+      accessLabel: null,
       observedAt: createdAt,
       createdAt,
     };

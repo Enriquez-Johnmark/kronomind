@@ -73,6 +73,7 @@ export type SourceRow = {
   readonly observed_at: string;
   readonly created_at: string;
   readonly purged_at: string | null;
+  readonly access_label: string | null;
 };
 
 export function toSource(row: SourceRow): Source {
@@ -87,6 +88,7 @@ export function toSource(row: SourceRow): Source {
     observedAt: row.observed_at,
     createdAt: row.created_at,
     purgedAt: row.purged_at,
+    accessLabel: row.access_label,
   });
 }
 

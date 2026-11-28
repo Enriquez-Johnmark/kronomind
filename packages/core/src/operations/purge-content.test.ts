@@ -24,6 +24,7 @@ function source(id: string, content: string, contentHash: string | null, day = '
     observedAt: at(day),
     createdAt: at(day),
     purgedAt: null,
+    accessLabel: null,
   };
 }
 

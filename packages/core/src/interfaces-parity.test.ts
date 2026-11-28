@@ -82,6 +82,8 @@ type RefSource = {
   readonly createdAt: Timestamp;
   /** Phase 2. When the content and locator were purged (ADR 0012), or null. */
   readonly purgedAt: Timestamp | null;
+  /** Phase 4 (FL-108, ADR 0031). Who may read the source, or null when every caller may. */
+  readonly accessLabel: string | null;
 };
 
 type RefTrigger = 'agent' | 'person' | 'feedback' | 'maintenance';

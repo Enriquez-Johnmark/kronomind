@@ -1,5 +1,5 @@
 import type { ReasonCode, Trigger } from '../audit.ts';
-import type { EntityId, FactObject, Namespace } from '../fact.ts';
+import type { AccessLabel, EntityId, FactObject, Namespace } from '../fact.ts';
 import type { Timestamp } from '../timestamp.ts';
 
 /** Who is making the change and why. Copied into every audit entry. */
@@ -16,6 +16,8 @@ export type NewSource = {
   readonly version: string | null;
   readonly content: string | null;
   readonly observedAt: Timestamp;
+  /** FL-108, ADR 0031: who may read it. Left out, the source is open to every caller of the namespace. */
+  readonly accessLabel?: AccessLabel;
 };
 
 export type NewEntity = { readonly id: EntityId; readonly type: string; readonly name: string };

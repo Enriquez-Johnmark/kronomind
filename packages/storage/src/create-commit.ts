@@ -124,8 +124,10 @@ export function createCommit(
      VALUES (@id, @namespace, @type, @name, @nameKey, @createdAt)`,
   );
   const insertSource = db.prepare(
-    `INSERT INTO source (id, namespace, kind, locator, version, content, content_hash, observed_at, created_at)
-     VALUES (@id, @namespace, @kind, @locator, @version, @content, @contentHash, @observedAt, @createdAt)`,
+    `INSERT INTO source (id, namespace, kind, locator, version, content, content_hash, observed_at, created_at,
+                         access_label)
+     VALUES (@id, @namespace, @kind, @locator, @version, @content, @contentHash, @observedAt, @createdAt,
+             @accessLabel)`,
   );
   const insertFact = db.prepare(
     `INSERT INTO fact (id, namespace, subject_entity_id, predicate, object_entity_id, object_value,

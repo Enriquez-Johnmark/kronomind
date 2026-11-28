@@ -68,6 +68,7 @@ async function createDatabase(): Promise<{ directory: string; path: string }> {
           observedAt: at,
           createdAt: at,
           purgedAt: null,
+          accessLabel: null,
         },
       },
       {

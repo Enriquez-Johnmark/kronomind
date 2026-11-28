@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { NamespaceSchema } from './fact.ts';
+import { AccessLabelSchema, NamespaceSchema } from './fact.ts';
 import { TimestampSchema } from './timestamp.ts';
 
 /**
@@ -13,7 +13,7 @@ export const CallerSchema = z
     namespace: NamespaceSchema,
     /** For people: who or what this caller is. */
     name: z.string().min(1),
-    accessLabels: z.array(z.string().min(1)).readonly(),
+    accessLabels: z.array(AccessLabelSchema).readonly(),
     createdAt: TimestampSchema,
     revokedAt: TimestampSchema.nullable(),
   })

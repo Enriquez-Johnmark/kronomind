@@ -387,6 +387,7 @@ describe('buildEndFactChangeSet', () => {
     namespace: NAMESPACE,
     contentHash: null,
     purgedAt: null,
+    accessLabel: null,
     createdAt: now,
   };
   const row = {

@@ -98,6 +98,13 @@ export const FactSchema = z
   .readonly();
 export type Fact = z.infer<typeof FactSchema>;
 
+/**
+ * EPIC-15, ADR 0031. A short text naming who may read a source, such as `ward:cardiology`. A
+ * caller holds a set of them; a source with none is open to every caller of its namespace.
+ */
+export const AccessLabelSchema = z.string().min(1);
+export type AccessLabel = z.infer<typeof AccessLabelSchema>;
+
 /** Where a fact came from. Its locator and version together are the anchor. */
 export const SourceSchema = z
   .strictObject({
@@ -112,6 +119,8 @@ export const SourceSchema = z
     createdAt: TimestampSchema,
     /** When the source's content and locator were purged, or null. */
     purgedAt: TimestampSchema.nullable(),
+    /** FL-108, ADR 0031: who may read the source, or null when every caller may. Kept through a purge. */
+    accessLabel: AccessLabelSchema.nullable(),
   })
   .readonly();
 export type Source = z.infer<typeof SourceSchema>;

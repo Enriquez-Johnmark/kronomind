@@ -118,6 +118,7 @@ const source = {
   content: 'We run PostgreSQL 16.',
   contentHash: null,
   purgedAt: null,
+  accessLabel: null,
   observedAt: at('2026-04-02'),
   createdAt: at('2026-04-02'),
 };

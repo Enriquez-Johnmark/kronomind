@@ -298,6 +298,7 @@ describe('buildRecordFactsChangeSet', () => {
       namespace: NAMESPACE,
       contentHash: null,
       purgedAt: null,
+      accessLabel: null,
       createdAt: now,
     };
     const fact = {

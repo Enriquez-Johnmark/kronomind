@@ -133,6 +133,7 @@ async function writeFactWithAnotherModel(path: string): Promise<void> {
           content: 'The shop API depends on redis.',
           contentHash: null,
           purgedAt: null,
+          accessLabel: null,
           observedAt: day.value,
           createdAt: day.value,
         },

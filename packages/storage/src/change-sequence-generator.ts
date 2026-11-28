@@ -172,6 +172,7 @@ export function toChangeSet(step: Step, index: number, existing: readonly Fact[]
         content: `step ${index}`,
         contentHash: null,
         purgedAt: null,
+        accessLabel: null,
         observedAt: occurredAt,
         createdAt: occurredAt,
       },

@@ -35,6 +35,7 @@ function source(
     content,
     contentHash: null,
     purgedAt: null,
+    accessLabel: null,
     observedAt: day('2026-01-10'),
     createdAt: day('2026-01-10'),
   };

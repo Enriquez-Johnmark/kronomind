@@ -120,6 +120,8 @@ const NOT_CONTENT_COLUMNS = [
   'source.observed_at',
   'source.created_at',
   'source.purged_at',
+  // Kept through a purge, so that a purged source still hides its facts (FL-108).
+  'source.access_label',
   'schema_migration.name',
   'schema_migration.sha256',
   'schema_migration.applied_at',

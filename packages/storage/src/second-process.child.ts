@@ -57,6 +57,7 @@ const SMALL_FIXTURE: ChangeSet = {
         content: 'Written by a second process.',
         contentHash: null,
         purgedAt: null,
+        accessLabel: null,
         observedAt: at('2026-01-10'),
         createdAt: at('2026-01-10'),
       },
