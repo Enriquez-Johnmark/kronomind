@@ -92,9 +92,11 @@ async function measureRecall(
   timeClock: Clock,
   caller: Caller | null,
 ): Promise<number[]> {
+  // One counter for the whole measurement: each read record of a caller needs its own identifier.
+  const newId = countingIds(caller === null ? 'bench-read' : `bench-read-${caller.id}`);
   const ask = async (question: string) => {
     const result = await recall(
-      { store, embedder, now, newId: countingIds('bench-read'), caller },
+      { store, embedder, now, newId, caller },
       { namespace: NAMESPACE, question, validAt: null, knownAt: null, limit: 10 },
     );
     if (!result.ok) throw new Error(`recall failed: ${result.error.code}: ${result.error.message}`);
