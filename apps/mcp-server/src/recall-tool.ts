@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { RegisterTool, ServerDeps } from './create-kronomind-server.ts';
 import { toToolError } from './to-tool-error.ts';
 import { toToolSuccess } from './to-tool-success.ts';
-import { FactOutputSchema, readOptionalDate, toFactOutput } from '@kronomind/transport-json';
+import { RecallOutputSchema, readOptionalDate, toRecallOutput } from '@kronomind/transport-json';
 
 const DATE_FORMS =
   'A full UTC timestamp such as 2026-03-15T09:30:00.000Z, or a calendar date such as 2026-03-15.';
@@ -33,18 +33,6 @@ const RecallInputSchema = z.object({
     .describe(
       'Also return archived facts: facts left out because they have not been used for a long time. A question with as_of or known_at always includes them. Default: false.',
     ),
-});
-
-const RecallOutputSchema = z.object({
-  facts: z.array(
-    FactOutputSchema.extend({
-      score: z.number(),
-      archived_at: z
-        .string()
-        .nullable()
-        .describe('When the fact was archived, or null when it is not archived.'),
-    }),
-  ),
 });
 
 const DEFAULT_LIMIT = 10;
@@ -100,13 +88,7 @@ export const registerRecallTool: RegisterTool = (server, deps) => {
         deps,
         recalled.value.facts.map((found) => found.fact.id),
       );
-      return toToolSuccess({
-        facts: recalled.value.facts.map((found) => ({
-          ...toFactOutput(found),
-          score: found.score,
-          archived_at: found.archivedAt,
-        })),
-      });
+      return toToolSuccess(toRecallOutput(recalled.value.facts));
     },
   );
 };

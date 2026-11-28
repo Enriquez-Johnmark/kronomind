@@ -4,3 +4,5 @@ export { readOptionalDate } from './read-optional-date.ts';
 export type { FactOutput } from './to-fact-output.ts';
 export { FactOutputSchema, toFactOutput } from './to-fact-output.ts';
 export { RecordedFactOutputSchema, toRecordedFactOutput } from './to-recorded-fact-output.ts';
+export { FactHistoryOutputSchema, toFactHistoryOutput } from './to-fact-history-output.ts';
+export { RecallOutputSchema, toRecallOutput } from './to-recall-output.ts';
