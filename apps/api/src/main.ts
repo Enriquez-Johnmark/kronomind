@@ -1,0 +1,54 @@
+// The composition root of the HTTP API (FL-107): the one place that reads the environment and
+// names the concrete implementations. Nothing here may be used with patient data: per-fact access
+// control and the read log arrive in FL-108 and FL-109 (ADR 0029).
+import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname } from 'node:path';
+import { toTimestamp } from '@kronomind/core';
+import { createLocalEmbedder } from '@kronomind/embedder';
+import { openSqliteMemoryStore } from '@kronomind/storage';
+import { createApi } from './create-api.ts';
+import { readApiConfiguration } from './read-api-configuration.ts';
+import { startApiServer } from './start-api-server.ts';
+
+const log = (message: string) => {
+  process.stderr.write(`kronomind-api: ${message}\n`);
+};
+
+const configuration = readApiConfiguration(process.env, { homeDirectory: homedir() });
+if (!configuration.ok) {
+  log(configuration.error.message);
+  process.exit(1);
+}
+const { databasePath, modelCacheDirectory, domain, host, port } = configuration.value;
+
+mkdirSync(dirname(databasePath), { recursive: true });
+const embedder = createLocalEmbedder({ cacheDirectory: modelCacheDirectory, allowDownload: true });
+const opened = openSqliteMemoryStore({
+  path: databasePath,
+  embeddingModel: embedder.model,
+  embeddingDimensions: embedder.dimensions,
+});
+if (!opened.ok) {
+  log(`${opened.error.code}: ${opened.error.message}`);
+  process.exit(1);
+}
+
+const app = createApi({
+  store: opened.value,
+  embedder,
+  domain,
+  now: () => toTimestamp(new Date()),
+  newId: () => randomUUID(),
+  log,
+});
+const server = await startApiServer(app, { host, port });
+log(`listening on http://${host}:${server.port}, domain ${domain.name}. Not for patient data.`);
+
+// Closing on a stop signal ends the open connections and the database cleanly.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void server.close().then(() => opened.value.close());
+  });
+}

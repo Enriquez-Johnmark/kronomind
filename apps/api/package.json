@@ -1,0 +1,20 @@
+{
+  "name": "@kronomind/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hono/node-server": "catalog:",
+    "@kronomind/adapters": "workspace:*",
+    "@kronomind/core": "workspace:*",
+    "@kronomind/embedder": "workspace:*",
+    "@kronomind/graph-rag": "workspace:*",
+    "@kronomind/storage": "workspace:*",
+    "@kronomind/transport-json": "workspace:*",
+    "hono": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "vitest": "catalog:"
+  }
+}

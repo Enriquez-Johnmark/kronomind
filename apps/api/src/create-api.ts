@@ -1,0 +1,212 @@
+import {
+  type Caller,
+  digestToken,
+  type ErrorCode,
+  type KronomindError,
+  type Namespace,
+  NamespaceSchema,
+  type OperationDeps,
+} from '@kronomind/core';
+import { getFactHistory, recall, recordStructuredFacts } from '@kronomind/graph-rag';
+import {
+  buildFactInputShape,
+  readFactInput,
+  readOptionalDate,
+  toFactHistoryOutput,
+  toFactOutput,
+  toRecallOutput,
+  toRecordedFactOutput,
+} from '@kronomind/transport-json';
+import { type Context, Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { z } from 'zod';
+
+/** What the API needs: the use cases' dependencies, and a log for what a person should read. */
+export type ApiDeps = OperationDeps & { readonly log: (message: string) => void };
+
+type ApiEnv = { Variables: { caller: Caller; namespace: Namespace } };
+
+/** RFC 6750 §2.1: "Bearer", one or more spaces, and a b64token. */
+const BEARER = /^Bearer +([A-Za-z0-9\-._~+/]+=*)$/u;
+const REALM = 'Bearer realm="kronomind"';
+/** A request body larger than this is refused with 413, so a client cannot fill memory with one request. */
+const BODY_LIMIT_BYTES = 1024 * 1024;
+const DEFAULT_LIMIT = 10;
+
+/** The HTTP status each error code is answered with. */
+function statusOf(code: ErrorCode): 400 | 404 | 409 | 500 {
+  switch (code) {
+    case 'invalid_input':
+      return 400;
+    case 'not_found':
+      return 404;
+    case 'already_invalidated':
+    case 'already_exists':
+    case 'conflict':
+      return 409;
+    case 'embedding_model_mismatch':
+    case 'storage_failed':
+    case 'llm_failed':
+    case 'embedding_failed':
+      return 500;
+    default: {
+      const unhandled: never = code;
+      throw new Error(`Unhandled error code: ${String(unhandled)}`);
+    }
+  }
+}
+
+function answerError(c: Context<ApiEnv>, error: Pick<KronomindError, 'code' | 'message'>) {
+  return c.json({ error: { code: error.code, message: error.message } }, statusOf(error.code));
+}
+
+/**
+ * ADR 0030 and RFC 6750 §3: a request with no credentials gets a challenge with no error code;
+ * one whose token is malformed, unknown, revoked, or not a caller of the namespace in its path
+ * gets `invalid_token`. Neither reaches a use case.
+ */
+function refuse(c: Context<ApiEnv>, withToken: boolean) {
+  c.header('WWW-Authenticate', withToken ? `${REALM}, error="invalid_token"` : REALM);
+  return c.json(
+    {
+      error: {
+        code: 'unauthorized',
+        message: withToken ? 'The token is not valid here.' : 'A bearer token is required.',
+      },
+    },
+    401,
+  );
+}
+
+/**
+ * Records that recall returned these facts, without waiting for it, as the MCP `recall` tool does
+ * (FL-055): archiving relies on it. A failure is logged and dropped; usage is bookkeeping.
+ */
+function recordUsage(deps: ApiDeps, namespace: Namespace, factIds: readonly string[]): void {
+  if (factIds.length === 0) return;
+  const logFailure = (reason: string) => deps.log(`The usage of recalled facts was not recorded: ${reason}`);
+  void deps.store.recordFactUsage({ namespace, factIds, recalledAt: deps.now() }).then(
+    (written) => {
+      if (!written.ok) logFailure(written.error.code);
+    },
+    (cause: unknown) => logFailure(cause instanceof Error ? cause.message : String(cause)),
+  );
+}
+
+const RecordFactBodySchema = (deps: ApiDeps) =>
+  z.object({
+    fact: z.object(buildFactInputShape(deps.domain)),
+    source: z.object({
+      kind: z.string().min(1),
+      locator: z.string().min(1).nullable().default(null),
+      version: z.string().min(1).nullable().default(null),
+    }),
+  });
+
+/**
+ * The HTTP API of FL-107, as a Hono app: every route is under `/n/:namespace/`, and every
+ * request names a caller of that namespace with a bearer token (ADR 0030). Each route translates
+ * its input, calls one use case, and translates the result into the JSON the MCP tools return
+ * (`@kronomind/transport-json`). There is no access filter and no read log yet: FL-108 and FL-109.
+ */
+export function createApi(deps: ApiDeps): Hono<ApiEnv> {
+  const app = new Hono<ApiEnv>();
+
+  app.use('/n/:namespace/*', async (c, next) => {
+    const namespace = NamespaceSchema.safeParse(c.req.param('namespace'));
+    const header = c.req.header('authorization');
+    if (header === undefined) return refuse(c, false);
+    const token = BEARER.exec(header)?.[1];
+    if (token === undefined || !namespace.success) return refuse(c, true);
+    const found = await deps.store.findCallerByTokenDigest({
+      namespace: namespace.data,
+      digest: await digestToken(token),
+    });
+    if (!found.ok) return answerError(c, found.error);
+    if (found.value === null) return refuse(c, true);
+    c.set('caller', found.value);
+    c.set('namespace', namespace.data);
+    return next();
+  });
+  app.use('/n/:namespace/*', bodyLimit({ maxSize: BODY_LIMIT_BYTES }));
+
+  app.get('/n/:namespace/recall', async (c) => {
+    const validAt = readOptionalDate('as_of', c.req.query('as_of'));
+    if (!validAt.ok) return answerError(c, validAt.error);
+    const knownAt = readOptionalDate('known_at', c.req.query('known_at'));
+    if (!knownAt.ok) return answerError(c, knownAt.error);
+    const limit = z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .default(DEFAULT_LIMIT)
+      .safeParse(c.req.query('limit'));
+    if (!limit.success)
+      return answerError(c, {
+        code: 'invalid_input',
+        message: 'limit must be a whole number from 1 to 100.',
+      });
+    const recalled = await recall(deps, {
+      namespace: c.get('namespace'),
+      question: c.req.query('question') ?? '',
+      validAt: validAt.value,
+      knownAt: knownAt.value,
+      limit: limit.data,
+      includeArchived: c.req.query('include_archived') === 'true',
+    });
+    if (!recalled.ok) return answerError(c, recalled.error);
+    recordUsage(
+      deps,
+      c.get('namespace'),
+      recalled.value.facts.map((found) => found.fact.id),
+    );
+    return c.json(toRecallOutput(recalled.value.facts), 200);
+  });
+
+  app.post('/n/:namespace/facts', async (c) => {
+    const body = RecordFactBodySchema(deps).safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return answerError(c, { code: 'invalid_input', message: z.prettifyError(body.error) });
+    const fact = readFactInput(body.data.fact);
+    if (!fact.ok) return answerError(c, fact.error);
+    const recorded = await recordStructuredFacts(deps, {
+      namespace: c.get('namespace'),
+      facts: [fact.value],
+      source: body.data.source,
+      trigger: 'agent',
+    });
+    if (!recorded.ok) return answerError(c, recorded.error);
+    const [first] = recorded.value.facts;
+    if (first === undefined)
+      return answerError(c, { code: 'storage_failed', message: 'No fact was returned.' });
+    return c.json({ fact: toRecordedFactOutput(first) }, first.outcome === 'recorded' ? 201 : 200);
+  });
+
+  app.get('/n/:namespace/facts/:factId/history', async (c) => {
+    const history = await getFactHistory(deps, {
+      namespace: c.get('namespace'),
+      factId: c.req.param('factId'),
+    });
+    if (!history.ok) return answerError(c, history.error);
+    return c.json(toFactHistoryOutput(history.value.entries), 200);
+  });
+
+  app.get('/n/:namespace/proposals', async (c) => {
+    const pending = await deps.store.listPendingProposals({ namespace: c.get('namespace') });
+    if (!pending.ok) return answerError(c, pending.error);
+    return c.json(
+      {
+        proposals: pending.value.map(({ proposal, storedFact }) => ({
+          proposal_id: proposal.id,
+          kind: proposal.supersession.kind,
+          proposed_at: proposal.proposedAt,
+          stored_fact: toFactOutput(storedFact),
+          new_statement: proposal.newFact?.fact.statement ?? null,
+        })),
+      },
+      200,
+    );
+  });
+
+  return app;
+}

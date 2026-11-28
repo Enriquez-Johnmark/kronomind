@@ -22,6 +22,10 @@ overrides:
 catalog:
   # The Anthropic API client, used only by apps/mcp-server for the LlmClient. It releases often, so it is pinned and upgraded on purpose.
   "@anthropic-ai/sdk": 1.8.0
+  # The HTTP layer of apps/api, and its Node.js server: no dependencies of their own (ADR 0030,
+  # docs/research/technical/http-and-identity.md, read on the npm registry on 2026-11-28).
+  hono: 4.13.23
+  "@hono/node-server": 2.1.11
   # The local embedding model runtime (Transformers.js), used only by packages/embedder for the Embedder. See ADR 0014.
   "@huggingface/transformers": 4.3.2
   # Mutation testing of core, run by hand with `pnpm mutate:core`, never by `pnpm check` (FL-077). Development only.
