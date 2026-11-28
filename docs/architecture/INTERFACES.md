@@ -119,6 +119,29 @@ export type EntityMerge = {
 };
 
 /**
+ * EPIC-15, ADR 0030. A person or a program that uses memory through the API, in one namespace,
+ * with the access labels it was created with (ADR 0031). Never edited; revoking records when.
+ */
+export type Caller = {
+  readonly id: string;
+  readonly namespace: Namespace;
+  readonly name: string;
+  readonly accessLabels: readonly string[];
+  readonly createdAt: Timestamp;
+  readonly revokedAt: Timestamp | null;
+};
+
+/** EPIC-15. One token of a caller, kept only as the SHA-256 digest of the token. */
+export type CallerToken = {
+  readonly id: string;
+  readonly callerId: string;
+  readonly namespace: Namespace;
+  readonly digest: string;
+  readonly createdAt: Timestamp;
+  readonly revokedAt: Timestamp | null;
+};
+
+/**
  * Phase 2 (FL-043). A succession, a correction or, from FL-095, a retraction held for a person to decide. It holds the
  * input of the operation it would run, not a built change set (ADR 0009), and changes no fact
  * until it is approved.
@@ -346,6 +369,50 @@ export interface MemoryStore {
     readonly factIds: readonly FactId[];
     readonly recalledAt: Timestamp;
   }): Promise<Result<null>>;
+
+  /**
+   * EPIC-15, ADR 0030. Creates a caller with its first token, outside `commit`: callers are not
+   * memory. `already_exists` when an identifier or the digest is taken; `invalid_input` when the
+   * token is not the caller's or not in its namespace.
+   */
+  createCaller(input: { readonly caller: Caller; readonly token: CallerToken }): Promise<Result<null>>;
+
+  /**
+   * EPIC-15. Adds a token to a live caller. `not_found` for no such caller in the namespace,
+   * `already_invalidated` for a revoked one, `already_exists` for a taken identifier or digest.
+   */
+  addCallerToken(token: CallerToken): Promise<Result<null>>;
+
+  /** EPIC-15. Revokes a caller and so all its tokens, once. `not_found`, or `already_invalidated` when already revoked. */
+  revokeCaller(input: {
+    readonly namespace: Namespace;
+    readonly callerId: string;
+    readonly revokedAt: Timestamp;
+  }): Promise<Result<null>>;
+
+  /** EPIC-15. Revokes one token, once. `not_found`, or `already_invalidated` when already revoked. */
+  revokeCallerToken(input: {
+    readonly namespace: Namespace;
+    readonly tokenId: string;
+    readonly revokedAt: Timestamp;
+  }): Promise<Result<null>>;
+
+  /** EPIC-15. Every caller of a namespace with its tokens, oldest first; a token by identifier and dates, never its digest. */
+  listCallers(query: { readonly namespace: Namespace }): Promise<
+    Result<
+      readonly {
+        readonly caller: Caller;
+        readonly tokens: readonly {
+          readonly id: string;
+          readonly createdAt: Timestamp;
+          readonly revokedAt: Timestamp | null;
+        }[];
+      }[]
+    >
+  >;
+
+  /** EPIC-15. The caller a token digest belongs to, or null when none does or either is revoked. */
+  findCallerByTokenDigest(query: { readonly namespace: Namespace; readonly digest: string }): Promise<Result<Caller | null>>;
 
   /** Phase 3. When recall last returned a fact and how often, or null when it never did. */
   getFactUsage(query: { readonly namespace: Namespace; readonly factId: FactId }): Promise<Result<FactUsage | null>>;
