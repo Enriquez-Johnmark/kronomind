@@ -213,3 +213,21 @@ _Avoid_: reranking, score merging
 **Score**:
 A fact's rank-fusion result for one recall. It says how well the fact matches the question, not how true it is.
 _Avoid_: confidence, relevance
+
+### Who reads memory
+
+**Caller**:
+A person or a program that uses memory through the API, having proved who it is. Every read it makes, and every change, is attributed to it.
+_Avoid_: user, client, principal, account
+
+**Access label**:
+A mark on a source that limits which callers may see the facts taken from it. A source without one is open to every caller of its namespace. Always the full term, because "label" alone is avoided for entity types.
+_Avoid_: label (alone), permission, tag, role, security label
+
+**Visible fact**:
+A fact a caller may see: at least one of its sources is open, or carries one of the caller's access labels.
+_Avoid_: allowed fact, accessible fact
+
+**Read record**:
+One record that a caller read memory: who, when, what kind of read, its outcome, and which facts it returned.
+_Avoid_: access log entry, read audit, audit entry (reserved for changes)
