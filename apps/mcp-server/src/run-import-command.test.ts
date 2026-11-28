@@ -28,7 +28,7 @@ function runOn(path: string) {
     namespace: 'patients:invented',
     write: (line: string) => lines.push(line),
   };
-  return { lines, exitCode: runImportCommand(deps, { path }) };
+  return { lines, exitCode: runImportCommand(deps, { path, labelSystem: null }) };
 }
 
 const ReportSchema = z.object({ entries: z.array(z.object({ resource: z.string(), outcome: z.string() })) });

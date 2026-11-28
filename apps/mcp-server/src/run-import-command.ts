@@ -31,7 +31,7 @@ function readJsonFile(path: string): Result<unknown> {
  */
 export async function runImportCommand(
   deps: ImportCommandDeps,
-  command: { readonly path: string },
+  command: { readonly path: string; readonly labelSystem: string | null },
 ): Promise<number> {
   const read = readJsonFile(command.path);
   if (!read.ok) {
@@ -42,6 +42,7 @@ export async function runImportCommand(
     namespace: deps.namespace,
     document: read.value,
     trigger: 'person',
+    ...(command.labelSystem === null ? {} : { labelSystem: command.labelSystem }),
   });
   if (!imported.ok) {
     deps.write(`${imported.error.code}: ${imported.error.message}`);

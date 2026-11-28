@@ -27,7 +27,13 @@ export type Reference = z.infer<typeof ReferenceSchema>;
 
 const PeriodSchema = z.looseObject({ start: z.string().optional(), end: z.string().optional() });
 
-const MetaSchema = z.looseObject({ versionId: z.string().optional(), source: z.string().optional() });
+// R4 Meta.security is 0..* Coding, "Security labels applied to this resource"
+// (https://hl7.org/fhir/R4/resource.html#Meta, read on 2026-11-28). FL-110 reads it.
+const MetaSchema = z.looseObject({
+  versionId: z.string().optional(),
+  source: z.string().optional(),
+  security: z.array(CodingSchema).optional(),
+});
 
 const ResourceBaseShape = {
   id: z.string().min(1),

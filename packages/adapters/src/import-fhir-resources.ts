@@ -20,6 +20,11 @@ export type ImportFhirResourcesInput = {
   /** A FHIR Bundle, or a list of resources, as parsed from JSON. */
   readonly document: unknown;
   readonly trigger: Trigger;
+  /**
+   * FL-110, ADR 0031: the code system of `meta.security` whose code becomes the access label of
+   * each resource's source, as the person importing names it. Left out, every source is open.
+   */
+  readonly labelSystem?: string;
 };
 
 /** What the import did with one resource. */
@@ -282,6 +287,31 @@ async function reconcile(
 }
 
 /**
+ * The access label of a resource's source: its one code of the named system in `meta.security`,
+ * or none when no system is named or the resource has no code of it, so that the source is open
+ * (ADR 0031). A source carries one label, so two codes of the system are refused, not chosen from.
+ */
+function readAccessLabel(
+  resource: MappedResource,
+  labelSystem: string | undefined,
+):
+  | { readonly ok: true; readonly value: string | null }
+  | { readonly ok: false; readonly error: NotMappedElement } {
+  if (labelSystem === undefined) return { ok: true, value: null };
+  const codes = (resource.meta?.security ?? []).flatMap((coding) =>
+    coding.system === labelSystem && coding.code !== undefined && coding.code !== '' ? [coding.code] : [],
+  );
+  if (codes.length <= 1) return { ok: true, value: codes[0] ?? null };
+  return {
+    ok: false,
+    error: {
+      element: 'meta.security',
+      reason: `It holds ${codes.length} codes of ${labelSystem}; a source carries one access label.`,
+    },
+  };
+}
+
+/**
  * Imports FHIR R4 MedicationStatement, Condition, AllergyIntolerance and Observation resources into memory
  * by fixed rules, with no LLM, so that structured records never reach a model (FL-092). Every
  * resource is read first: one invalid resource refuses the import and nothing is written.
@@ -315,7 +345,19 @@ export async function importFhirResources(
       });
       continue;
     }
-    const statement = mapFhirResource(read.resource);
+    const mapped = mapFhirResource(read.resource);
+    const label = readAccessLabel(read.resource, input.labelSystem);
+    if (!label.ok) {
+      entries.push({
+        ...NOTHING,
+        resource: mapped.resource,
+        outcome: 'not_mapped',
+        notMapped: [...mapped.notMapped, label.error],
+      });
+      continue;
+    }
+    const statement =
+      label.value === null ? mapped : { ...mapped, source: { ...mapped.source, accessLabel: label.value } };
     const reconciled = await reconcile(deps, {
       namespace: input.namespace,
       trigger: input.trigger,

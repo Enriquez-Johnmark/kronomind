@@ -40,6 +40,7 @@ async function importOn(
   memory: Memory,
   date: string,
   resources: readonly unknown[],
+  labelSystem?: string,
 ): Promise<FhirImportEntry[]> {
   const imported = await importFhirResources(memory.on(date), {
     namespace: NAMESPACE,
@@ -49,6 +50,7 @@ async function importOn(
       entry: resources.map((resource) => ({ resource })),
     },
     trigger: 'person',
+    ...(labelSystem === undefined ? {} : { labelSystem }),
   });
   if (!imported.ok) throw new Error(imported.error.message);
   return [...imported.value.entries];
@@ -419,5 +421,94 @@ describe('importFhirResources', () => {
       ['not_mapped', ['effective[x]']],
     ]);
     expect(await allFacts(memory)).toEqual([]);
+  });
+});
+
+// An invented code system whose codes are the access labels of a deployment (FL-110).
+const WARD_SYSTEM = 'http://example.org/fhir/CodeSystem/invented-ward';
+
+/** A resource with these codings in its meta.security (R4: Meta.security, 0..* Coding). */
+function labelled<T extends object>(resource: T, security: readonly { system: string; code: string }[]): T {
+  return { ...resource, meta: { security } };
+}
+
+describe('importFhirResources, with access labels from meta.security', () => {
+  it('labels each source with its code of the named system, and leaves a resource with none open', async () => {
+    const memory = createMemory();
+    const confidentiality = { system: 'http://terminology.hl7.org/CodeSystem/v3-Confidentiality', code: 'R' };
+
+    await importOn(
+      memory,
+      '2026-01-10',
+      [
+        labelled(metformin('active', { start: '2026-01-10' }), [
+          confidentiality,
+          { system: WARD_SYSTEM, code: 'ward:a' },
+        ]),
+        labelled(penicillinAllergy('confirmed'), [confidentiality]),
+      ],
+      WARD_SYSTEM,
+    );
+
+    const labels = (await allFacts(memory)).map((found) => [
+      found.fact.predicate,
+      found.sources.map((kept) => kept.accessLabel),
+    ]);
+    expect(labels.sort()).toEqual([
+      ['allergic_to', [null]],
+      ['takes', ['ward:a']],
+    ]);
+  });
+
+  it('does not import a resource with two codes of the named system, and says why', async () => {
+    const memory = createMemory();
+
+    const [entry] = await importOn(
+      memory,
+      '2026-01-10',
+      [
+        labelled(metformin('active', { start: '2026-01-10' }), [
+          { system: WARD_SYSTEM, code: 'ward:a' },
+          { system: WARD_SYSTEM, code: 'ward:b' },
+        ]),
+      ],
+      WARD_SYSTEM,
+    );
+
+    expect(entry?.outcome).toBe('not_mapped');
+    expect(entry?.notMapped.map((element) => element.element)).toEqual(['meta.security']);
+    expect(await allFacts(memory)).toEqual([]);
+  });
+
+  it('leaves every source open when no system is named', async () => {
+    const memory = createMemory();
+
+    await importOn(memory, '2026-01-10', [
+      labelled(metformin('active', { start: '2026-01-10' }), [{ system: WARD_SYSTEM, code: 'ward:a' }]),
+    ]);
+
+    expect(
+      (await allFacts(memory)).flatMap((found) => found.sources.map((kept) => kept.accessLabel)),
+    ).toEqual([null]);
+  });
+
+  it('labels the source of a change that a labelled record reports, so its proposal stays hidden', async () => {
+    const memory = createMemory();
+    const ward = [{ system: WARD_SYSTEM, code: 'ward:a' }];
+    // The stored fact comes from an open record, so only the label of the reporting record can hide the proposal.
+    await importOn(memory, '2026-01-10', [metformin('active', { start: '2026-01-10' })], WARD_SYSTEM);
+
+    const [entry] = await importOn(
+      memory,
+      '2026-05-03',
+      [labelled(metformin('stopped', { start: '2026-01-10', end: '2026-05-01' }), ward)],
+      WARD_SYSTEM,
+    );
+    const forNoLabel = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: [] });
+    const forWardA = await memory.store.listPendingProposals({ namespace: NAMESPACE, access: ['ward:a'] });
+
+    expect(entry?.outcome).toBe('proposed');
+    expect(forNoLabel.ok && forNoLabel.value).toEqual([]);
+    expect(forWardA.ok && forWardA.value.map((pending) => pending.proposal.id)).toEqual([entry?.proposalId]);
   });
 });

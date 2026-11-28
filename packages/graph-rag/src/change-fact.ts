@@ -210,13 +210,16 @@ export async function changeFact(
     if (!drafted.ok) return drafted;
     draft = drafted.value;
   }
-  const source: NewSource = {
+  const base: NewSource = {
     kind: input.source?.kind ?? 'agent_note',
     locator: input.source?.locator ?? null,
     version: input.source?.version ?? null,
     content: input.explanation,
     observedAt: deps.now(),
   };
+  // A report from a labelled record keeps its label, so its explanation stays as hidden as the record (FL-110).
+  const accessLabel = input.source?.accessLabel;
+  const source: NewSource = accessLabel === undefined ? base : { ...base, accessLabel };
 
   if (deps.domain.correctionPolicy === 'human_approval') {
     return proposeReportedChange(deps, { ...input, source, draft });

@@ -16,14 +16,14 @@ export type Command =
   | { readonly kind: 'list_proposals' }
   | { readonly kind: 'approve_proposal'; readonly proposalId: string }
   | { readonly kind: 'reject_proposal'; readonly proposalId: string }
-  | { readonly kind: 'import_fhir'; readonly path: string }
+  | { readonly kind: 'import_fhir'; readonly path: string; readonly labelSystem: string | null }
   | { readonly kind: 'demo_healthcare' }
   | CallersCommand
   | ReadsCommand
   | { readonly kind: 'invalid'; readonly message: string };
 
 const USAGE =
-  'Usage: kronomind maintenance | kronomind hook recall | kronomind purge sources <fact-id> | kronomind purge source <source-id> --reason erasure_requested|secret_stored | kronomind proposals list | kronomind proposals approve|reject <proposal-id> | kronomind import fhir <file> | kronomind demo healthcare | kronomind callers add <name> [--label <label>]... | kronomind callers token|revoke <caller-id> | kronomind callers revoke-token <token-id> | kronomind callers list | kronomind reads list [--caller <caller-id>] [--fact <fact-id>] [--since <date>] [--until <date>] [--limit <n>]';
+  'Usage: kronomind maintenance | kronomind hook recall | kronomind purge sources <fact-id> | kronomind purge source <source-id> --reason erasure_requested|secret_stored | kronomind proposals list | kronomind proposals approve|reject <proposal-id> | kronomind import fhir <file> [--label-system <uri>] | kronomind demo healthcare | kronomind callers add <name> [--label <label>]... | kronomind callers token|revoke <caller-id> | kronomind callers revoke-token <token-id> | kronomind callers list | kronomind reads list [--caller <caller-id>] [--fact <fact-id>] [--since <date>] [--until <date>] [--limit <n>]';
 
 /**
  * Reads the command from the arguments after the script. No argument serves MCP over stdio;
@@ -51,8 +51,11 @@ export function readCommand(args: readonly string[]): Command {
       : { kind: 'invalid', message: USAGE };
   }
   if (command === 'import') {
-    return form === 'fhir' && id !== undefined && args.length === 3
-      ? { kind: 'import_fhir', path: id }
+    if (form !== 'fhir' || id === undefined) return { kind: 'invalid', message: USAGE };
+    if (args.length === 3) return { kind: 'import_fhir', path: id, labelSystem: null };
+    // FL-110: the code system of meta.security whose codes become the sources' access labels.
+    return flag === '--label-system' && reason !== undefined && reason !== '' && args.length === 5
+      ? { kind: 'import_fhir', path: id, labelSystem: reason }
       : { kind: 'invalid', message: USAGE };
   }
   if (command !== 'purge') return { kind: 'invalid', message: `Unknown command "${command}". ${USAGE}` };

@@ -6,8 +6,21 @@ describe('readCommand', () => {
     expect(readCommand(['import', 'fhir', 'bundle.json'])).toEqual({
       kind: 'import_fhir',
       path: 'bundle.json',
+      labelSystem: null,
     });
     expect(readCommand(['import', 'fhir']).kind).toBe('invalid');
+  });
+
+  it('reads import fhir with the code system whose meta.security codes become access labels', () => {
+    expect(
+      readCommand(['import', 'fhir', 'bundle.json', '--label-system', 'http://example.org/ward']),
+    ).toEqual({
+      kind: 'import_fhir',
+      path: 'bundle.json',
+      labelSystem: 'http://example.org/ward',
+    });
+    expect(readCommand(['import', 'fhir', 'bundle.json', '--label-system']).kind).toBe('invalid');
+    expect(readCommand(['import', 'fhir', 'bundle.json', '--labels', 'x']).kind).toBe('invalid');
   });
 
   it('reads demo healthcare as the demo', () => {
