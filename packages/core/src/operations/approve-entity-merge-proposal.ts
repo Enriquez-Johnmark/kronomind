@@ -1,0 +1,49 @@
+import type { OperationDeps } from '../operation-deps.ts';
+import { ok, type Result } from '../result.ts';
+import { type DecideProposalInput, requirePerson } from './decide-proposal-inputs.ts';
+import { readPendingMergeProposal } from './read-pending-merge-proposal.ts';
+
+/**
+ * FL-117, ADR 0037. A person approves a pending merge proposal: the merge and the decision are
+ * one commit, so a merge refused, for example with `conflict`, leaves the proposal pending. The
+ * merge can be undone like any other.
+ */
+export async function approveEntityMergeProposal(
+  deps: Pick<OperationDeps, 'store' | 'domain' | 'now' | 'newId'>,
+  input: DecideProposalInput,
+): Promise<Result<{ readonly mergeId: string }>> {
+  const person = requirePerson(input);
+  if (!person.ok) return person;
+  const proposal = await readPendingMergeProposal(deps, input);
+  if (!proposal.ok) return proposal;
+  const now = deps.now();
+  const mergeId = deps.newId();
+  const committed = await deps.store.commit({
+    namespace: input.namespace,
+    operationId: deps.newId(),
+    operation: 'merge',
+    trigger: input.trigger,
+    reasonCode: proposal.value.reasonCode,
+    explainedBySourceId: null,
+    occurredAt: now,
+    changes: [
+      {
+        kind: 'merge_entities',
+        merge: {
+          id: mergeId,
+          namespace: input.namespace,
+          fromEntityId: proposal.value.fromEntityId,
+          intoEntityId: proposal.value.intoEntityId,
+          mergedAt: now,
+          undoneAt: null,
+        },
+        singleValuedPredicates: deps.domain.predicates
+          .filter((predicate) => predicate.cardinality === 'single')
+          .map((predicate) => predicate.name),
+      },
+      { kind: 'decide_merge_proposal', proposalId: input.proposalId, decision: 'approved' },
+    ],
+  });
+  if (!committed.ok) return committed;
+  return ok({ mergeId });
+}
