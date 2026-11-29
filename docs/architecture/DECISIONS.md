@@ -42,6 +42,8 @@ The index of architecture decision records. Each record is short: what was decid
 | [0036](adr/0036-an-annotation-is-linked-to-a-fact-and-travels-with-it.md) | An annotation is linked to a fact, never changes it, and travels with it in every read | Accepted |
 | [0037](adr/0037-an-entity-merge-waits-for-a-person-under-human-approval.md) | Under human approval, an entity merge waits for a person as a proposal | Accepted |
 | [0038](adr/0038-a-change-names-the-caller-it-was-made-for.md) | A change names the caller it was made for, once per change set | Accepted |
+| [0039](adr/0039-the-postgres-store-lives-in-packages-storage.md) | The Postgres store lives in packages/storage, on node-postgres, and is tested when a database is given | Accepted |
+| [0040](adr/0040-a-postgres-commit-holds-a-lock-on-its-namespace.md) | A Postgres commit holds a lock on its namespace while it checks the single-value rule | Accepted |
 
 ## How the research questions were settled
 
