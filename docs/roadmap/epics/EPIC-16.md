@@ -76,6 +76,7 @@ On 2026-11-29, after FL-118, the `code-review` skill reviewed everything since `
   - the test fixtures give patients the test domain's entity type;
   - the trigger of a caller's writes over the API stays `agent`, as before; who wrote is Q-91;
   - under `automatic`, a pair rejected under `human_approval` could be merged; a domain's policy is fixed, so it is recorded here only.
+- **CI:** run 287, on `460f569` with all eight work items, passed every job. Runs 288 and 289, on the review's fixes, ended in `startup_failure` with no job created, and so did a re-run of 289; the workflow file did not change. The fixes are verified by `pnpm check` in the session only, with 172 test files and 1,664 tests passed, until CI starts again.
 
 ## Work items
 
