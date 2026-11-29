@@ -1,4 +1,5 @@
 import {
+  rejectEntityMergeProposal,
   type ChangeSet,
   createInMemoryStore,
   createTestDeps,
@@ -119,21 +120,50 @@ describe('findDuplicateEntities', () => {
     expect(await merges(store)).toEqual([]);
   });
 
-  it('reports the pair under human_approval and writes no merge row', async () => {
+  it('proposes the merge under human_approval, merges nothing, and proposes the pair only once', async () => {
     const store = createInMemoryStore();
     await createEntities(store, [
       { id: 'e-earlier', name: 'Node.js', day: '2026-01-10' },
       { id: 'e-later', name: 'nodejs', day: '2026-02-01' },
     ]);
+    const approval = { ...TEST_DOMAIN, correctionPolicy: 'human_approval' as const };
 
-    const result = await run(store, { ...TEST_DOMAIN, correctionPolicy: 'human_approval' });
+    const first = await run(store, approval);
+    const second = await run(store, approval);
+    const proposals = await store.listEntityMergeProposals({ namespace: NAMESPACE });
 
-    expect(result.ok && result.value).toMatchObject({
-      changed: 0,
-      flagged: 1,
-      flaggedItems: [{ id: 'e-later->e-earlier', reason: 'same_entity' }],
-    });
+    expect(first.ok && first.value).toMatchObject({ changed: 0, flagged: 1 });
+    expect(first.ok && first.value.flaggedItems[0]?.reason).toMatch(/^merge_proposed: \S+$/u);
+    expect(second.ok && second.value).toMatchObject({ changed: 0, flagged: 0 });
+    expect(
+      proposals.ok &&
+        proposals.value.map(({ fromEntityId, intoEntityId, state }) => [fromEntityId, intoEntityId, state]),
+    ).toEqual([['e-later', 'e-earlier', 'pending']]);
     expect(await merges(store)).toEqual([]);
+  });
+
+  it('does not propose again a pair whose merge proposal a person rejected', async () => {
+    const store = createInMemoryStore();
+    await createEntities(store, [
+      { id: 'e-earlier', name: 'Node.js', day: '2026-01-10' },
+      { id: 'e-later', name: 'nodejs', day: '2026-02-01' },
+    ]);
+    const approval = { ...TEST_DOMAIN, correctionPolicy: 'human_approval' as const };
+    await run(store, approval);
+    const listed = await store.listEntityMergeProposals({ namespace: NAMESPACE });
+    const proposalId = listed.ok ? (listed.value[0]?.id ?? '') : '';
+    const rejected = await rejectEntityMergeProposal(createTestDeps({ now: '2026-03-02', store }), {
+      namespace: NAMESPACE,
+      proposalId,
+      trigger: 'person',
+    });
+
+    const again = await run(store, approval);
+    const proposals = await store.listEntityMergeProposals({ namespace: NAMESPACE });
+
+    expect(rejected.ok).toBe(true);
+    expect(again.ok && again.value).toMatchObject({ changed: 0, flagged: 0 });
+    expect(proposals.ok && proposals.value.map(({ state }) => state)).toEqual(['rejected']);
   });
 
   it('does not merge again a pair whose merge was undone', async () => {

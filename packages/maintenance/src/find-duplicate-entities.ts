@@ -3,6 +3,7 @@ import {
   type EntityMerge,
   mergeEntities,
   type Namespace,
+  proposeEntityMerge,
   type OperationDeps,
   ok,
   type Result,
@@ -121,8 +122,8 @@ async function decide(stages: readonly DuplicateStage[], pair: EntityPair): Prom
  * The duplicate entity job: compares the entities of a namespace pair by pair, within one type
  * or across types for a stage that takes such pairs, through the stages in order. A likely pair a
  * stage cannot decide is reported, not merged. A pair found to be the same is merged into the entity created
- * earlier under the domain's policy `automatic`, and reported for a person under
- * `human_approval`. A merge refused with `conflict` is flagged with the facts in the way. A
+ * earlier under the domain's policy `automatic`; under `human_approval` it is proposed for a
+ * person to decide, once (FL-117, ADR 0037), and a pair with a proposal is not proposed again. A merge refused with `conflict` is flagged with the facts in the way. A
  * pair whose merge was undone is never merged again. The name stage needs no embedder and no
  * LLM; the similarity stage of FL-064 brings its own.
  */
@@ -137,6 +138,12 @@ export async function findDuplicateEntities(
   const entities = ok(read.value.filter((entity) => !exactTypes.includes(entity.type)));
   const merges = await deps.store.listEntityMerges({ namespace });
   if (!merges.ok) return merges;
+  // ADR 0037: a pair with a merge proposal, pending or decided, is never proposed again.
+  const proposals = await deps.store.listEntityMergeProposals({ namespace });
+  if (!proposals.ok) return proposals;
+  const proposed = new Set(
+    proposals.value.map((proposal) => pairKey(proposal.fromEntityId, proposal.intoEntityId)),
+  );
 
   let examined = 0;
   let changed = 0;
@@ -166,7 +173,16 @@ export async function findDuplicateEntities(
       continue;
     }
     if (deps.domain.correctionPolicy === 'human_approval') {
-      flaggedItems.push({ id, reason: 'same_entity' });
+      if (proposed.has(pairKey(pair.earlier.id, pair.later.id))) continue;
+      const proposal = await proposeEntityMerge(deps, {
+        namespace,
+        trigger: 'maintenance',
+        reasonCode: 'same_entity',
+        fromEntityId: pair.later.id,
+        intoEntityId: pair.earlier.id,
+      });
+      if (proposal.ok) flaggedItems.push({ id, reason: `merge_proposed: ${proposal.value.proposalId}` });
+      else failed += 1;
       continue;
     }
     const merged = await mergeEntities(deps, {
