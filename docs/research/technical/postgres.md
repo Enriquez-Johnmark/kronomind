@@ -1,0 +1,44 @@
+# Postgres for the second store
+
+Research for [EPIC-10](../../roadmap/epics/EPIC-10.md), done on 2026-11-29 in a cloud session. Each finding is labelled **confirmed** (primary source, or run in [`spikes/postgres`](../../../spikes/postgres/README.md)), **likely** or **unverified**. It adds to "What would differ in Postgres with pgvector" in [`sqlite.md`](sqlite.md).
+
+## 1. Versions
+
+- **PostgreSQL 18.7 and pgvector 0.8.7 are the current releases offered by the PostgreSQL apt repository for Ubuntu 24.04.** **Confirmed** with `apt-cache policy` against `apt.postgresql.org`, packages `postgresql-18` 18.7-1.pgdg24.04+5 and `postgresql-18-pgvector` 0.8.7-2.pgdg24.04+1, installed by following https://www.postgresql.org/download/linux/ubuntu/ (read 2026-11-29). The repository's signing key has the fingerprint the page gives, `B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8`.
+- **The official pgvector image has the tag `0.8.7-pg18`, published on 2026-11-12.** **Confirmed** from Docker Hub's tag list, `https://hub.docker.com/v2/repositories/pgvector/pgvector/tags?name=pg18` (read 2026-11-29). Older tags of 0.8 on PostgreSQL 18 go back to `0.8.1-pg18`, published on 2026-02-13.
+- **The `vector` extension is not marked trusted**, so only a superuser can create it. **Confirmed** in the spike, P2.
+
+## 2. The driver
+
+| | `pg` (node-postgres) | `postgres` (Postgres.js) |
+|---|---|---|
+| Latest version, and when | 8.23.1, 2026-09-30 | 4.1.1, 2026-11-11 |
+| Dependencies | `pg-pool`, `pg-protocol`, `pg-types`, `pg-connection-string`, `pgpass`, `pg-cloudflare` | none |
+| Types | `@types/pg` 8.23.1, 2026-08-17 | its own |
+| Licence | MIT | Unlicense |
+| How SQL is written | text with `$1` parameters; a query given a `name` is prepared once per connection | tagged templates |
+
+**Confirmed** from the npm registry, `https://registry.npmjs.org/<name>` (read 2026-11-29).
+
+- **node-postgres runs a transaction on one client taken from a pool**, with `BEGIN`, `COMMIT` and `ROLLBACK` sent as queries, and warns not to use `pool.query` for one. **Confirmed**: https://node-postgres.com/features/transactions (read 2026-11-29).
+- **A pool is the usual way to use it**: a new connection costs a handshake of "20-30 milliseconds", and a server accepts a limited number of clients. **Confirmed**: https://node-postgres.com/features/pooling (read 2026-11-29).
+- **Parameters are sent apart from the text** and substituted by the server. **Confirmed**: https://node-postgres.com/features/queries (read 2026-11-29).
+- `pg` is written in JavaScript; its native binding is optional. **Likely**, from its dependency list, which names no native module.
+
+The choice is recorded in [ADR 0039](../../architecture/adr/0039-the-postgres-store-lives-in-packages-storage.md).
+
+## 3. What the spike showed
+
+Every item is **confirmed** in [`spikes/postgres`](../../../spikes/postgres/README.md) on PostgreSQL 18.7 and pgvector 0.8.7.
+
+- A `Timestamp` cast to `timestamptz` reads back unchanged with `to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`, whatever the session time zone (P3).
+- A `UNIQUE ... WITHOUT OVERLAPS` constraint cannot be partial: `WHERE` is a syntax error. A partial exclusion constraint is accepted (P4). This answers Q-67.
+- `pg_advisory_xact_lock(hashtextextended(namespace, 0))` makes a second transaction on the same namespace wait for the first to end, and not one on another namespace (P5).
+- The `simple` text search configuration, with one `phraseto_tsquery` per term joined by `|`, matches as the FTS5 query of `buildKeywordQuery` does, except that it keeps diacritics: `cafe` does not match `café` (P6).
+- `<=>` gives the cosine distance in single precision, and comparing vectors of two sizes is an error (P7).
+
+## 4. Not verified
+
+- How the keyword lane's ranking by `ts_rank_cd` compares with BM25 on the retrieval eval. The eval is run on Postgres in EPIC-10 (Q-69).
+- How the exact vector scan performs at 100,000 facts. The benchmark is run on Postgres in EPIC-10.
+- Behaviour on PostgreSQL 17 or older, or on pgvector older than 0.8.7. None is supported.
