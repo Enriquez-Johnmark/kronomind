@@ -41,6 +41,7 @@ The index of architecture decision records. Each record is short: what was decid
 | [0035](adr/0035-a-read-is-answered-only-once-it-is-recorded.md) | A caller's read is answered only once it is recorded, and the caller travels in the dependencies | Accepted |
 | [0036](adr/0036-an-annotation-is-linked-to-a-fact-and-travels-with-it.md) | An annotation is linked to a fact, never changes it, and travels with it in every read | Accepted |
 | [0037](adr/0037-an-entity-merge-waits-for-a-person-under-human-approval.md) | Under human approval, an entity merge waits for a person as a proposal | Accepted |
+| [0038](adr/0038-a-change-names-the-caller-it-was-made-for.md) | A change names the caller it was made for, once per change set | Accepted |
 
 ## How the research questions were settled
 
