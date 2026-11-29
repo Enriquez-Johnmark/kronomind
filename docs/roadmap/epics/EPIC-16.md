@@ -66,7 +66,7 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 | FL-112 | ADR: annotations linked to a fact | 6 | FL-111 | Completed |
 | FL-113 | ADR: an entity merge waits for a person under human approval | 6 | None | Completed |
 | FL-114 | Recording a fact is a read | 6 | None | Completed |
-| FL-115 | Annotations in the store and the read path | 6 | FL-112 | Pending |
+| FL-115 | Annotations in the store and the read path | 6 | FL-112 | Completed |
 | FL-116 | Annotations recorded by a person and by a caller | 6 | FL-115 | Pending |
 | FL-117 | Merge proposals under human approval | 6 | FL-113 | Pending |
 | FL-118 | An invented patient with a disputed fact and a duplicate record | 6 | FL-114, FL-116, FL-117 | Pending |
@@ -245,7 +245,7 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | FL-112 |
 | Requirements | REQ-34, REQ-35 |
@@ -275,14 +275,26 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 - [`data.md`](../../../.claude/rules/data.md); [`architecture.md`](../../../.claude/rules/architecture.md), "Writes go through one door".
 
 **Acceptance criteria.**
-- [ ] Contract tests show annotations returned by each read, in both stores.
-- [ ] A test refuses each kind out of order.
-- [ ] The benchmark of REQ-35 is run before and after.
-- [ ] `pnpm check` passes.
+- [x] Contract tests show annotations returned by each read, in both stores.
+- [x] A test refuses each kind out of order.
+- [x] The benchmark of REQ-35 is run before and after.
+- [x] `pnpm check` passes.
 
 **Validation.** The storage contract suite, operation tests, the benchmark and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-29 in a cloud session on Linux x64 with Node.js 22, test-first with the `tdd` skill, to the design the owner settled in the `grilling` rounds (ADR 0036).
+
+- **The store** (`9445f1f`): `Annotation` and `ANNOTATION_KINDS` in core, an `annotations` field on `FactWithSources`, the change `record_annotation` with the audit action `fact.annotated` on the fact, the operation `annotation` and the reason code `annotated`; migration `0017_add_annotation.sql` in SQLite; both stores read the annotations of every fact they return, with the sources that hold their text, in the read path every lane shares.
+- **The operation** (`3bcf642`): `recordAnnotation` in core, which reads the fact with the caller's access, refuses an empty text and a kind out of order, and commits the source and the annotation.
+- **The seams:** contract cases D1 to D5 in both stores, raising the registered count from 119 to 124: an annotation with its text returned by `getFact`, `listFacts`, both lanes and the proposals; an unknown fact, an unrecorded source and a taken identifier refused; a purge leaving the annotation with the marker; a caller reading the annotations of a fact it may read, and an annotation never making a hidden fact visible; the audit entry; `annotation-migration.test.ts`; four operation tests. Each was seen red before it was made green, but the migration test, written after the migration; by hand, the update trigger left out failed it, the SQLite read without annotations failed D1, D3 and D4, and the operation without its order check failed its test. All were restored.
+- **The benchmark of REQ-35**, before at `88e9311` and after at `3bcf642`, every budget met: recall p95 for no caller 43.9 and 39.5 ms at 10,000 facts, 255.0 and 256.1 ms at 100,000; for a caller with a label 45.1 and 43.3 ms, 333.5 and 330.9 ms. The synthetic namespace holds no annotations, so this measures the extra query, not the reading of many annotations.
+- **Differs from the item as written:** nothing. The lint check caught an assignment in an expression in a contract case; the commit waited for the check, which then passed.
+- **The documentation** (`9588d1c`): `INTERFACES.md`, `SCHEMA.md` and `SYSTEM-BOUNDARIES.md`.
+- **CI:** run 278, on `9588d1c`, passed every job.
+- **Not run:** Node.js 24 and 26 locally.
+- **`pnpm check`:** 163 test files and 1,623 tests passed.
 
 ### FL-116: Annotations recorded by a person and by a caller
 
