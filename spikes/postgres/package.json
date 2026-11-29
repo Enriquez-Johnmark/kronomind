@@ -1,0 +1,16 @@
+{
+  "name": "kronomind-spike-postgres",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Standalone spike: the Postgres facts EPIC-10 relies on, on PostgreSQL 18 with pgvector. Not part of the workspace.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "spike": "node spike.mjs"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}
