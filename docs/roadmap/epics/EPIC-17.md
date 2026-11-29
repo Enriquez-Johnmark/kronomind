@@ -60,7 +60,7 @@ None. The owner decided the design on 2026-11-29 (FL-119).
 | ID | Title | Phase | Depends on | Status |
 |---|---|---|---|---|
 | FL-119 | ADR: a change names the caller it was made for | 4 | None | Completed |
-| FL-120 | The caller of a change set in both stores | 4 | FL-119 | Pending |
+| FL-120 | The caller of a change set in both stores | 4 | FL-119 | Completed |
 | FL-121 | Every operation names its caller, and fact history shows it | 4 | FL-120 | Pending |
 
 ### FL-119: ADR: a change names the caller it was made for
@@ -107,7 +107,7 @@ None. The owner decided the design on 2026-11-29 (FL-119).
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-119 |
 | Requirements | REQ-34 |
@@ -141,12 +141,14 @@ None. The owner decided the design on 2026-11-29 (FL-119).
 - [`data.md`](../../../.claude/rules/data.md).
 
 **Acceptance criteria.**
-- [ ] The contract cases pass on both stores.
-- [ ] `pnpm check` passes.
+- [x] The contract cases pass on both stores.
+- [x] `pnpm check` passes.
 
 **Validation.** The contract suite and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-29 in a cloud session on Linux x64 with Node.js 22, test-first with the `tdd` skill, in `ef36d21` and `372f06f`. The seams, chosen in advance under the owner's "yes to all": the contract suite, and one adapter test for the triggers. Contract cases O1 and O2 failed first on both stores, with `invalid_input`, because the change set schema did not know `callerId`. They pass now, and the registered count is 131. Four rules were broken by hand, one at a time, and each made a test fail: the namespace check in SQLite (O2), the insert of the row (O1), the update trigger (the migration test) and the caller on the in-memory store's entries (O1). What differs from the work item as written: the in-memory store keeps the caller on each entry it holds, since only its interface is shared; `INTERFACES.md` and its parity copy gain both fields; the operations set `callerId` to null, as planned. Not run: CI, which has not started since run 287 (EPIC-16's review). `pnpm check`: format and lint clean, with one existing info in `change-sequence-generator.ts`; types clean; `Test Files  173 passed (173)`, `Tests  1669 passed (1669)`.
 
 ### FL-121: Every operation names its caller, and fact history shows it
 
