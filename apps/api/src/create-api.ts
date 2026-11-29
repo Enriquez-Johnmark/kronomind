@@ -1,4 +1,5 @@
 import {
+  ANNOTATION_KINDS,
   type Caller,
   digestToken,
   type ErrorCode,
@@ -7,7 +8,13 @@ import {
   NamespaceSchema,
   type OperationDeps,
 } from '@kronomind/core';
-import { getFactHistory, listPendingProposals, recall, recordStructuredFacts } from '@kronomind/graph-rag';
+import {
+  annotateFact,
+  getFactHistory,
+  listPendingProposals,
+  recall,
+  recordStructuredFacts,
+} from '@kronomind/graph-rag';
 import {
   buildFactInputShape,
   readFactInput,
@@ -125,6 +132,9 @@ async function recordRefusal(deps: ApiDeps, namespace: Namespace): Promise<void>
   if (!recorded.ok) deps.log(`A refused request was not recorded: ${recorded.error.message}`);
 }
 
+/** FL-116, ADR 0036: an annotation as a caller gives it. */
+const AnnotateBodySchema = z.object({ kind: z.enum(ANNOTATION_KINDS), text: z.string() });
+
 /** The dependencies of one request: the API's, with the access labels of the caller making it (ADR 0031). */
 function forCaller(deps: ApiDeps, caller: Caller): OperationDeps {
   return { ...deps, caller };
@@ -227,6 +237,20 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
     });
     if (!history.ok) return answerError(c, history.error);
     return c.json(toFactHistoryOutput(history.value.entries), 200);
+  });
+
+  app.post('/n/:namespace/facts/:factId/annotations', async (c) => {
+    const body = AnnotateBodySchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return answerError(c, { code: 'invalid_input', message: z.prettifyError(body.error) });
+    const annotated = await annotateFact(forCaller(deps, c.get('caller')), {
+      namespace: c.get('namespace'),
+      trigger: 'agent',
+      factId: c.req.param('factId'),
+      kind: body.data.kind,
+      text: body.data.text,
+    });
+    if (!annotated.ok) return answerError(c, annotated.error);
+    return c.json({ annotation_id: annotated.value.annotationId }, 201);
   });
 
   app.get('/n/:namespace/proposals', async (c) => {

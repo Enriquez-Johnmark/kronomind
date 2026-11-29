@@ -91,4 +91,24 @@ describe('readCommand', () => {
     expect(readCommand(['reads', 'list', '--limit', '0']).kind).toBe('invalid');
     expect(readCommand(['reads', 'list', '--caller']).kind).toBe('invalid');
   });
+
+  it('reads annotations add with a kind and a file, and annotations list with a fact', () => {
+    expect(
+      readCommand(['annotations', 'add', 'f-1', '--kind', 'amendment_request', '--file', 'request.txt']),
+    ).toEqual({
+      kind: 'add_annotation',
+      factId: 'f-1',
+      annotationKind: 'amendment_request',
+      path: 'request.txt',
+    });
+    expect(readCommand(['annotations', 'list', 'f-1'])).toEqual({ kind: 'list_annotations', factId: 'f-1' });
+  });
+
+  it('refuses annotations add with a kind it does not know or no file', () => {
+    expect(readCommand(['annotations', 'add', 'f-1', '--kind', 'comment', '--file', 'a.txt']).kind).toBe(
+      'invalid',
+    );
+    expect(readCommand(['annotations', 'add', 'f-1', '--kind', 'rebuttal']).kind).toBe('invalid');
+    expect(readCommand(['annotations', 'list']).kind).toBe('invalid');
+  });
 });

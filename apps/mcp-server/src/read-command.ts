@@ -1,4 +1,5 @@
-import { parseDateInput, type Timestamp } from '@kronomind/core';
+import { ANNOTATION_KINDS, parseDateInput, type Timestamp } from '@kronomind/core';
+import type { AnnotationsCommand } from './run-annotations-command.ts';
 import type { CallersCommand } from './run-callers-command.ts';
 import type { ReadsCommand } from './run-reads-command.ts';
 
@@ -20,10 +21,11 @@ export type Command =
   | { readonly kind: 'demo_healthcare' }
   | CallersCommand
   | ReadsCommand
+  | AnnotationsCommand
   | { readonly kind: 'invalid'; readonly message: string };
 
 const USAGE =
-  'Usage: kronomind maintenance | kronomind hook recall | kronomind purge sources <fact-id> | kronomind purge source <source-id> --reason erasure_requested|secret_stored | kronomind proposals list | kronomind proposals approve|reject <proposal-id> | kronomind import fhir <file> [--label-system <uri>] | kronomind demo healthcare | kronomind callers add <name> [--label <label>]... | kronomind callers token|revoke <caller-id> | kronomind callers revoke-token <token-id> | kronomind callers list | kronomind reads list [--caller <caller-id>] [--fact <fact-id>] [--since <date>] [--until <date>] [--limit <n>]';
+  'Usage: kronomind maintenance | kronomind hook recall | kronomind purge sources <fact-id> | kronomind purge source <source-id> --reason erasure_requested|secret_stored | kronomind proposals list | kronomind proposals approve|reject <proposal-id> | kronomind import fhir <file> [--label-system <uri>] | kronomind demo healthcare | kronomind callers add <name> [--label <label>]... | kronomind callers token|revoke <caller-id> | kronomind callers revoke-token <token-id> | kronomind callers list | kronomind annotations add <fact-id> --kind amendment_request|amendment_denial|statement_of_disagreement|rebuttal --file <file> | kronomind annotations list <fact-id> | kronomind reads list [--caller <caller-id>] [--fact <fact-id>] [--since <date>] [--until <date>] [--limit <n>]';
 
 /**
  * Reads the command from the arguments after the script. No argument serves MCP over stdio;
@@ -45,6 +47,7 @@ export function readCommand(args: readonly string[]): Command {
   if (command === 'proposals') return readProposalsCommand(form, id, args.length);
   if (command === 'callers') return readCallersCommand(args.slice(1));
   if (command === 'reads') return readReadsCommand(args.slice(1));
+  if (command === 'annotations') return readAnnotationsCommand(args.slice(1));
   if (command === 'demo') {
     return form === 'healthcare' && args.length === 2
       ? { kind: 'demo_healthcare' }
@@ -100,6 +103,25 @@ function readCallersCommand(args: readonly string[]): Command {
   if (form === 'revoke') return { kind: 'revoke_caller', callerId: value };
   if (form === 'revoke-token') return { kind: 'revoke_caller_token', tokenId: value };
   return { kind: 'invalid', message: USAGE };
+}
+
+/** The two forms of the annotations command (FL-116): `add` takes a kind and the file of its text. */
+function readAnnotationsCommand(args: readonly string[]): Command {
+  const [form, factId, kindFlag, kind, fileFlag, path] = args;
+  if (factId === undefined || factId === '') return { kind: 'invalid', message: USAGE };
+  if (form === 'list' && args.length === 2) return { kind: 'list_annotations', factId };
+  if (
+    form !== 'add' ||
+    args.length !== 6 ||
+    kindFlag !== '--kind' ||
+    fileFlag !== '--file' ||
+    path === undefined
+  )
+    return { kind: 'invalid', message: USAGE };
+  const annotationKind = ANNOTATION_KINDS.find((known) => known === kind);
+  if (annotationKind === undefined)
+    return { kind: 'invalid', message: `The kind "${kind}" is not one of ${ANNOTATION_KINDS.join(', ')}.` };
+  return { kind: 'add_annotation', factId, annotationKind, path };
 }
 
 /** The reads command (FL-109): `list`, then any of five flags, each with a value. A period is half-open. */

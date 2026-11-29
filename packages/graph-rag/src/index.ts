@@ -11,6 +11,7 @@ export { changeFact } from './change-fact.ts';
 export type { ExplainedAuditEntry, FactHistoryEntry, GetFactHistoryInput } from './get-fact-history.ts';
 export type { GiveFeedbackDeps, GiveFeedbackInput } from './give-feedback.ts';
 export { giveFeedback } from './give-feedback.ts';
+export { annotateFact } from './annotate-fact.ts';
 export { getFactHistory } from './get-fact-history.ts';
 export type { PendingProposal } from './list-pending-proposals.ts';
 export { listPendingProposals } from './list-pending-proposals.ts';
