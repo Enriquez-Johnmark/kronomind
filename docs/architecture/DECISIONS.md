@@ -39,6 +39,8 @@ The index of architecture decision records. Each record is short: what was decid
 | [0033](adr/0033-a-token-is-looked-up-within-its-namespace.md) | A token is looked up within the namespace of the request, and found by its digest alone | Accepted |
 | [0034](adr/0034-what-a-caller-sees-of-a-fact-it-may-read.md) | A caller sees only the sources it may read, and writes are not filtered | Accepted |
 | [0035](adr/0035-a-read-is-answered-only-once-it-is-recorded.md) | A caller's read is answered only once it is recorded, and the caller travels in the dependencies | Accepted |
+| [0036](adr/0036-an-annotation-is-linked-to-a-fact-and-travels-with-it.md) | An annotation is linked to a fact, never changes it, and travels with it in every read | Accepted |
+| [0037](adr/0037-an-entity-merge-waits-for-a-person-under-human-approval.md) | Under human approval, an entity merge waits for a person as a proposal | Accepted |
 
 ## How the research questions were settled
 
