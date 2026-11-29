@@ -113,6 +113,8 @@ export type { UnarchiveFactInput } from './operations/unarchive-fact.ts';
 export { unarchiveFact } from './operations/unarchive-fact.ts';
 export type { ProposeChangeInput } from './operations/propose-change.ts';
 export { proposeChange } from './operations/propose-change.ts';
+export type { RecordAnnotationInput } from './operations/record-annotation.ts';
+export { recordAnnotation } from './operations/record-annotation.ts';
 export type { DecideProposalInput } from './operations/decide-proposal-inputs.ts';
 export { approveProposedChange } from './operations/approve-proposed-change.ts';
 export { rejectProposedChange } from './operations/reject-proposed-change.ts';
