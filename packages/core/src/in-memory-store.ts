@@ -730,9 +730,19 @@ function applyChange(draft: State, changeSet: ChangeSet, change: Change): Failur
         return err('already_exists', `The identifier ${proposal.id} is already used by a merge proposal.`);
       }
       for (const entityId of [proposal.fromEntityId, proposal.intoEntityId]) {
-        if (draft.entities.get(entityId)?.namespace !== namespace) {
-          return err('not_found', `The entity ${entityId} does not exist.`);
-        }
+        if (!hasEntity(entityId)) return err('not_found', `The entity ${entityId} does not exist.`);
+      }
+      // ADR 0037: a pair is proposed once, either way round, so overlapping runs cannot repeat it.
+      const pair = [proposal.fromEntityId, proposal.intoEntityId].sort().join(' ');
+      const isProposed = draft.mergeProposals.some(
+        (known) =>
+          known.namespace === namespace && [known.fromEntityId, known.intoEntityId].sort().join(' ') === pair,
+      );
+      if (isProposed) {
+        return err(
+          'already_exists',
+          `The entities ${proposal.fromEntityId} and ${proposal.intoEntityId} were already proposed for a merge.`,
+        );
       }
       if (proposal.state !== 'pending' || proposal.decidedAt !== null) {
         return err(
@@ -892,12 +902,15 @@ export function createInMemoryStore(): MemoryStore {
       return source === undefined || !canReadSource(source, access) ? [] : [source];
     });
     // Every annotation of the fact goes with it, to every reader of the fact (ADR 0036).
-    const annotations = state.annotations.flatMap((annotation) => {
-      const annotationSource = state.sources.get(annotation.sourceId);
-      return annotation.factId !== fact.id || annotationSource === undefined
-        ? []
-        : [{ annotation, source: annotationSource }];
-    });
+    // Oldest first, as the SQLite store orders them; a stable sort keeps the recording order for ties.
+    const annotations = [...state.annotations]
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .flatMap((annotation) => {
+        const annotationSource = state.sources.get(annotation.sourceId);
+        return annotation.factId !== fact.id || annotationSource === undefined
+          ? []
+          : [{ annotation, source: annotationSource }];
+      });
     const archivedAt = findOpenArchive(state, fact.id)?.archivedAt ?? null;
     return structuredClone({ fact, subject, objectEntity, sources, annotations, archivedAt });
   };

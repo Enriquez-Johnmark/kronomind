@@ -314,6 +314,10 @@ export function createCommit(
   const isMergeProposalIdUsed = db.prepare<[string], unknown>(
     'SELECT 1 FROM proposed_entity_merge WHERE id = ?',
   );
+  const isPairProposed = db.prepare<{ namespace: string; first: string; second: string }, unknown>(
+    `SELECT 1 FROM proposed_entity_merge WHERE namespace = @namespace
+       AND ((from_entity_id = @first AND into_entity_id = @second) OR (from_entity_id = @second AND into_entity_id = @first))`,
+  );
   const selectMergeProposalState = db.prepare<[string, string], { state: string; proposed_at: string }>(
     'SELECT state, proposed_at FROM proposed_entity_merge WHERE id = ? AND namespace = ?',
   );
@@ -673,6 +677,17 @@ export function createCommit(
         }
         if (proposal.state !== 'pending' || proposal.decidedAt !== null) {
           refuse('invalid_input', `The merge proposal ${proposal.id} is recorded pending, with no decision.`);
+        }
+        // ADR 0037: a pair is proposed once, either way round; checked inside the transaction, so
+        // two maintenance runs cannot both propose it.
+        if (
+          isPairProposed.get({ namespace, first: proposal.fromEntityId, second: proposal.intoEntityId }) !==
+          undefined
+        ) {
+          refuse(
+            'already_exists',
+            `The entities ${proposal.fromEntityId} and ${proposal.intoEntityId} were already proposed for a merge.`,
+          );
         }
         insertMergeProposal.run({ ...proposal, namespace });
         return { fromEntityId: proposal.fromEntityId, intoEntityId: proposal.intoEntityId };

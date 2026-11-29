@@ -2098,6 +2098,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     const created = await store.commit(
       changeSet('op-e2', '2026-06-01', [
         { kind: 'create_entity', entity: entity('e-repo-2', 'example-two') },
+        { kind: 'create_entity', entity: entity('e-repo-3', 'example-three') },
       ]),
     );
     if (!created.ok) throw new Error(created.error.message);
@@ -2142,7 +2143,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
 
   test('F1: a merge proposal is recorded pending, listed oldest first in its namespace, and merges nothing', async () => {
     await createSecondRepository();
-    const second = mergeProposal('mp-2', '2026-06-03');
+    const second = { ...mergeProposal('mp-2', '2026-06-03'), fromEntityId: 'e-repo-3' };
     const first = mergeProposal('mp-1', '2026-06-02');
 
     const results = [await store.commit(proposingMerge(second)), await store.commit(proposingMerge(first))];
@@ -2181,6 +2182,25 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     const taken = await commitCode(store, proposingMerge(mergeProposal('mp-1', '2026-06-03')));
 
     expect([unknownEntity, taken]).toEqual(['not_found', 'already_exists']);
+  });
+
+  test('F5: a second merge proposal for the same pair, either way round and whatever its state, is refused', async () => {
+    await createSecondRepository();
+    expect((await store.commit(proposingMerge(mergeProposal('mp-1', '2026-06-02')))).ok).toBe(true);
+    expect((await store.commit(decidingMerge('op-d1', '2026-06-03', 'mp-1', 'rejected'))).ok).toBe(true);
+
+    const same = await commitCode(store, proposingMerge(mergeProposal('mp-2', '2026-06-04')));
+    const reversed = await commitCode(
+      store,
+      proposingMerge({
+        ...mergeProposal('mp-3', '2026-06-04'),
+        fromEntityId: 'e-repo',
+        intoEntityId: 'e-repo-2',
+      }),
+    );
+
+    expect([same, reversed]).toEqual(['already_exists', 'already_exists']);
+    expect((await mergeProposals()).map(({ id }) => id)).toEqual(['mp-1']);
   });
 
   test('F4: approving a merge proposal and merging the pair in one commit does both, or neither', async () => {
