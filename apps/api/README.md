@@ -39,7 +39,7 @@ A caller holds the access labels it was created with (`callers add <name> --labe
 
 ## Who changed a fact
 
-Every change a caller makes over the API names that caller, once per change, in the audit log ([ADR 0038](../../docs/architecture/adr/0038-a-change-names-the-caller-it-was-made-for.md)). A fact's history shows it as `caller_id`, the caller's identifier, to anyone who may read the fact; `callers list` gives the name. A change made over MCP, by a command or by maintenance names no caller.
+Every change a caller makes over the API names that caller in the audit log, stored once per change set ([ADR 0038](../../docs/architecture/adr/0038-a-change-names-the-caller-it-was-made-for.md)). A fact's history shows it as `caller_id`, the caller's identifier, to anyone who may read the fact; `callers list` gives the name. A change made over MCP, by a command or by maintenance names no caller.
 
 ## The read log
 
