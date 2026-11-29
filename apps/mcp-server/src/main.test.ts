@@ -114,6 +114,7 @@ async function writeFactWithAnotherModel(path: string): Promise<void> {
     operationId: 'op-1',
     operation: 'remember',
     trigger: 'agent',
+    callerId: null,
     reasonCode: 'stated',
     explainedBySourceId: 's-1',
     occurredAt: day.value,

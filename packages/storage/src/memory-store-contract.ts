@@ -132,6 +132,7 @@ export function changeSet(
     operationId,
     operation: 'remember',
     trigger: 'agent',
+    callerId: null,
     reasonCode: 'stated',
     explainedBySourceId: null,
     occurredAt: at(day),
@@ -2803,6 +2804,55 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     });
   });
 
+  // --- The caller of a change set (FL-120, ADR 0038) ---
+  const attachingFor = (operationId: string, callerId: string | null) =>
+    changeSet(
+      operationId,
+      '2026-06-02',
+      [
+        { kind: 'attach_source', factId: 'pg16', sourceId: 's-1' },
+        { kind: 'adjust_confidence', factId: 'pg16', confidence: 0.5 },
+      ],
+      { reasonCode: 'restated', callerId },
+    );
+  const adjustingFor = (operationId: string, callerId: string | null) =>
+    changeSet(operationId, '2026-06-03', [{ kind: 'adjust_confidence', factId: 'pg16', confidence: 0.4 }], {
+      operation: 'confidence_adjustment',
+      reasonCode: 'unused',
+      callerId,
+    });
+
+  test('O1: every audit entry of a change set made for a caller names it, and one made with no caller names none', async () => {
+    await createCallerOne();
+
+    const forCaller = await store.commit(attachingFor('op-o1', 'c-1'));
+    const forNone = await store.commit(adjustingFor('op-o2', null));
+    const entries = await auditEntries(store, 'fact', 'pg16');
+
+    expect([forCaller.ok, forNone.ok]).toEqual([true, true]);
+    expect(entries.slice(-3).map(({ operationId, callerId }) => [operationId, callerId])).toEqual([
+      ['op-o1', 'c-1'],
+      ['op-o1', 'c-1'],
+      ['op-o2', null],
+    ]);
+    expect(entries[0]?.callerId).toBeNull();
+  });
+
+  test('O2: a change set whose caller is unknown or of another namespace writes nothing and is refused', async () => {
+    const created = await store.createCaller({
+      caller: caller('c-other', { namespace: 'repo:other' }),
+      token: token('t-other', 'c-other', DIGEST_B, { namespace: 'repo:other' }),
+    });
+    const before = await auditEntries(store, 'fact', 'pg16');
+
+    const unknown = await commitCode(store, attachingFor('op-o3', 'c-unknown'));
+    const foreign = await commitCode(store, attachingFor('op-o4', 'c-other'));
+
+    expect(created.ok).toBe(true);
+    expect([unknown, foreign]).toEqual(['not_found', 'not_found']);
+    expect(await auditEntries(store, 'fact', 'pg16')).toEqual(before);
+  });
+
   /** A store holding only the first commit of the timeline, to read the receipt of the second. */
   async function createStoreWithFirstCommit(): Promise<MemoryStore> {
     const fresh = await createStore();
@@ -3459,6 +3509,7 @@ function registerSingleValueRuleAndNamespaces(
         operationId: 'op-n2b',
         operation: 'proposal',
         trigger: 'agent',
+        callerId: null,
         reasonCode: 'judged_wrong',
         explainedBySourceId: 's-n2b',
         occurredAt: at('2026-06-01'),

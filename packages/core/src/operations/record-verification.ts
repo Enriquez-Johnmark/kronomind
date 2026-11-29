@@ -26,6 +26,7 @@ export async function recordVerification(
     operationId: deps.newId(),
     operation: 'verification',
     trigger: input.trigger,
+    callerId: null,
     reasonCode: input.reasonCode,
     explainedBySourceId: null,
     occurredAt: now,

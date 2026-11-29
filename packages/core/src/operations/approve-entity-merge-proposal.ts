@@ -24,6 +24,7 @@ export async function approveEntityMergeProposal(
     operationId: deps.newId(),
     operation: 'merge',
     trigger: input.trigger,
+    callerId: null,
     reasonCode: proposal.value.reasonCode,
     explainedBySourceId: null,
     occurredAt: now,

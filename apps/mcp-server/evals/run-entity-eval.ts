@@ -49,6 +49,7 @@ async function buildPairMemory(pair: EntityPairCase) {
       operationId: `op-${index}`,
       operation: 'remember',
       trigger: 'agent',
+      callerId: null,
       reasonCode: 'stated',
       explainedBySourceId: null,
       occurredAt: at,

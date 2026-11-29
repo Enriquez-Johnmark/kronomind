@@ -47,6 +47,7 @@ async function createDatabase(): Promise<{ directory: string; path: string }> {
     operationId: 'op-1',
     operation: 'remember',
     trigger: 'agent',
+    callerId: null,
     reasonCode: 'stated',
     explainedBySourceId: 's-key',
     occurredAt: at,

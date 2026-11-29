@@ -969,6 +969,10 @@ export function createInMemoryStore(): MemoryStore {
       }
       const conflict = findSingleValueConflict(draft, changeSet);
       if (conflict !== null) return Promise.resolve(conflict);
+      const { callerId } = changeSet;
+      if (callerId !== null && callers.get(callerId)?.namespace !== changeSet.namespace) {
+        return Promise.resolve(err('not_found', `No caller ${callerId} in this namespace.`));
+      }
 
       for (const change of changeSet.changes) {
         draft.auditEntries.push({
@@ -979,6 +983,7 @@ export function createInMemoryStore(): MemoryStore {
           action: actionOf(change),
           ...targetOf(change),
           trigger: changeSet.trigger,
+          callerId,
           reasonCode: changeSet.reasonCode,
           sourceId: changeSet.explainedBySourceId,
           detail: detailOf(change, changeSet.changes, state),

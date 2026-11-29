@@ -57,6 +57,7 @@ export async function recordAnnotation(
     operationId: deps.newId(),
     operation: 'annotation',
     trigger: input.trigger,
+    callerId: null,
     reasonCode: 'annotated',
     explainedBySourceId: source.id,
     occurredAt: now,

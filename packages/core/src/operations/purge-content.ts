@@ -168,6 +168,7 @@ export async function purgeContent(
     operationId: deps.newId(),
     operation: 'purge',
     trigger: input.trigger,
+    callerId: null,
     reasonCode: input.reasonCode,
     explainedBySourceId: null,
     occurredAt: deps.now(),

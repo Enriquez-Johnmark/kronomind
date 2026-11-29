@@ -16,6 +16,7 @@ async function twoEntities() {
     operationId: 'op-1',
     operation: 'remember',
     trigger: 'agent',
+    callerId: null,
     reasonCode: 'stated',
     explainedBySourceId: null,
     occurredAt: at,

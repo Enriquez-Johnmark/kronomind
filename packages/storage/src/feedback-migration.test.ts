@@ -63,6 +63,7 @@ describe('the feedback migration', () => {
       operationId: 'op-feedback',
       operation: 'feedback',
       trigger: 'agent',
+      callerId: null,
       reasonCode: 'feedback_given',
       explainedBySourceId: null,
       occurredAt: toTimestamp(new Date('2026-05-01T00:00:00.000Z')),

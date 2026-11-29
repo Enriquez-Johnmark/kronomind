@@ -116,6 +116,7 @@ describe('reads on SQLite', () => {
       operationId: 'op-4',
       operation: 'remember',
       trigger: 'agent',
+      callerId: null,
       reasonCode: 'stated',
       explainedBySourceId: null,
       occurredAt: created,

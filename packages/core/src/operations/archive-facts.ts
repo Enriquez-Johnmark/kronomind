@@ -22,6 +22,7 @@ export async function archiveFacts(
     operationId: deps.newId(),
     operation: 'archive',
     trigger: input.trigger,
+    callerId: null,
     reasonCode: input.reasonCode,
     explainedBySourceId: null,
     occurredAt: deps.now(),

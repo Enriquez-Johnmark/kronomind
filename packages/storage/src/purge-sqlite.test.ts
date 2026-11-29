@@ -163,6 +163,10 @@ const NOT_CONTENT_COLUMNS = [
   'proposed_entity_merge.proposed_at',
   'proposed_entity_merge.state',
   'proposed_entity_merge.decided_at',
+  // The caller of a change set holds identifiers only (ADR 0038).
+  'change_set_caller.operation_id',
+  'change_set_caller.namespace',
+  'change_set_caller.caller_id',
 ];
 
 function listTables(db: Database.Database): string[] {

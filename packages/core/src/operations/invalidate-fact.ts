@@ -38,6 +38,7 @@ export function buildInvalidateFactChangeSet(parts: {
     operationId: parts.operationId,
     operation: parts.replacement === null ? 'retraction' : 'correction',
     trigger: parts.context.trigger,
+    callerId: null,
     reasonCode: parts.context.reasonCode,
     explainedBySourceId: parts.source.id,
     occurredAt: parts.occurredAt,

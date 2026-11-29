@@ -287,6 +287,8 @@ export type AuditEntry = {
   readonly targetKind: 'entity' | 'source' | 'fact' | 'feedback' | 'proposal';
   readonly targetId: string;
   readonly trigger: Trigger;
+  /** ADR 0038. The caller of the change set this entry belongs to, or null for none. */
+  readonly callerId: string | null;
   readonly reasonCode: ReasonCode;
   /** The source that explains the change. Its content is the free-text explanation. */
   readonly sourceId: SourceId | null;
@@ -560,6 +562,8 @@ export type ChangeSet = {
   readonly operationId: string;
   readonly operation: Operation;
   readonly trigger: Trigger;
+  /** ADR 0038. The caller the operation ran for, or null for none. It must be a caller of the namespace. */
+  readonly callerId: string | null;
   readonly reasonCode: ReasonCode;
   /** The source that explains the change. It may be recorded in this same change set. */
   readonly explainedBySourceId: SourceId | null;

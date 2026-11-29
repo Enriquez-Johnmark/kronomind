@@ -14,6 +14,7 @@ async function createSession() {
     operationId: 'op-entities',
     operation: 'remember',
     trigger: 'person',
+    callerId: null,
     reasonCode: 'stated',
     explainedBySourceId: null,
     occurredAt: deps.now(),

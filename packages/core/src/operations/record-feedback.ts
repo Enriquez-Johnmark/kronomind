@@ -34,6 +34,7 @@ export async function recordFeedback(
     operationId: deps.newId(),
     operation: 'feedback',
     trigger: input.trigger,
+    callerId: null,
     reasonCode: input.reasonCode,
     explainedBySourceId: source?.id ?? null,
     occurredAt: now,

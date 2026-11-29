@@ -31,6 +31,7 @@ export async function adjustConfidence(
     operationId: deps.newId(),
     operation: 'confidence_adjustment',
     trigger: input.trigger,
+    callerId: null,
     reasonCode: input.reasonCode,
     explainedBySourceId: null,
     occurredAt: deps.now(),

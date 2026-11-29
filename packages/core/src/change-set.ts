@@ -164,6 +164,8 @@ export const ChangeSetSchema = z
     operationId: z.string().min(1),
     operation: OperationSchema,
     trigger: TriggerSchema,
+    /** ADR 0038. The caller the operation ran for, or null for none. It must be a caller of the namespace. */
+    callerId: z.string().min(1).nullable(),
     reasonCode: ReasonCodeSchema,
     /** The source that explains the change. It may be recorded in this same change set. */
     explainedBySourceId: SourceIdSchema.nullable(),

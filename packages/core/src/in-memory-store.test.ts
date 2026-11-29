@@ -86,6 +86,7 @@ function changeSet(changes: readonly Change[], fields: Partial<ChangeSet> = {}):
     operationId: `op-${nextOperation}`,
     operation: 'remember',
     trigger: 'agent',
+    callerId: null,
     reasonCode: 'stated',
     explainedBySourceId: null,
     occurredAt: day('2026-01-10'),

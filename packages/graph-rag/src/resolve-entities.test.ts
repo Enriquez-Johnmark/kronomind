@@ -17,6 +17,7 @@ async function createEntities(
     operationId: `op-${entities.map((entity) => entity.id).join('-')}`,
     operation: 'remember',
     trigger: 'agent',
+    callerId: null,
     reasonCode: 'stated',
     explainedBySourceId: null,
     occurredAt: now.value,

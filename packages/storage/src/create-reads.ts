@@ -233,9 +233,11 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
      ORDER BY a.created_at, a.rowid`,
   );
   const selectAuditEntries = db.prepare<[string, string, string], AuditRow>(
-    `SELECT id, namespace, operation_id, operation, action, target_kind, target_id, trigger, reason_code,
-            source_id, detail, occurred_at
-     FROM audit_log WHERE namespace = ? AND target_kind = ? AND target_id = ? ORDER BY id`,
+    `SELECT a.id, a.namespace, a.operation_id, a.operation, a.action, a.target_kind, a.target_id, a.trigger,
+            c.caller_id, a.reason_code, a.source_id, a.detail, a.occurred_at
+     FROM audit_log a
+     LEFT JOIN change_set_caller c ON c.operation_id = a.operation_id AND c.namespace = a.namespace
+     WHERE a.namespace = ? AND a.target_kind = ? AND a.target_id = ? ORDER BY a.id`,
   );
   // The keyword lane: statements that hold any term of the query, best match first. bm25()
   // is smaller for a better match. The namespace and the time predicate are in the same

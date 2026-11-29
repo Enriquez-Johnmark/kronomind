@@ -31,6 +31,7 @@ export async function mergeEntities(
     operationId: deps.newId(),
     operation: 'merge',
     trigger: input.trigger,
+    callerId: null,
     reasonCode: input.reasonCode,
     explainedBySourceId: null,
     occurredAt: now,

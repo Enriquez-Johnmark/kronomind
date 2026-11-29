@@ -56,6 +56,7 @@ async function createEntities(
       operationId: `op-${id}`,
       operation: 'remember',
       trigger: 'agent',
+      callerId: null,
       reasonCode: 'stated',
       explainedBySourceId: null,
       occurredAt: at,

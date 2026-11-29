@@ -49,6 +49,7 @@ function changeSet(
     operationId,
     operation: 'remember',
     trigger: 'agent',
+    callerId: null,
     reasonCode: 'stated',
     explainedBySourceId: null,
     occurredAt: day('2026-01-10'),

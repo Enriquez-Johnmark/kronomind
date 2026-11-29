@@ -45,6 +45,7 @@ export function buildEndFactChangeSet(parts: {
     operationId: parts.operationId,
     operation: parts.successor === null ? 'revision' : 'succession',
     trigger: parts.context.trigger,
+    callerId: null,
     reasonCode: parts.context.reasonCode,
     explainedBySourceId: parts.source.id,
     occurredAt: parts.occurredAt,

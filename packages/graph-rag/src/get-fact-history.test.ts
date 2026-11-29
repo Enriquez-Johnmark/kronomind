@@ -548,6 +548,7 @@ describe('getFactHistory', () => {
       operationId: 'op-imported',
       operation: 'remember',
       trigger: 'maintenance',
+      callerId: null,
       reasonCode: 'stated',
       explainedBySourceId: null,
       occurredAt: recordedAt,

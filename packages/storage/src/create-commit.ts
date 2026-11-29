@@ -332,6 +332,13 @@ export function createCommit(
     `UPDATE proposed_change SET state = @state, decided_at = @decidedAt
      WHERE id = @id AND namespace = @namespace AND state = 'pending'`,
   );
+  const selectCallerNamespace = db.prepare<[string], { namespace: string }>(
+    'SELECT namespace FROM caller WHERE id = ?',
+  );
+  const insertChangeSetCaller = db.prepare(
+    `INSERT INTO change_set_caller (operation_id, namespace, caller_id)
+     VALUES (@operationId, @namespace, @callerId)`,
+  );
   const insertAuditEntry = db.prepare(
     `INSERT INTO audit_log (namespace, operation_id, operation, action, target_kind, target_id,
                             trigger, reason_code, source_id, detail, occurred_at)
@@ -769,12 +776,22 @@ export function createCommit(
     }
   }
 
+  /** Stores the caller of the change set once (ADR 0038), refusing one that is not of its namespace. */
+  function recordCaller({ callerId, namespace, operationId }: ChangeSet): void {
+    if (callerId === null) return;
+    if (selectCallerNamespace.get(callerId)?.namespace !== namespace) {
+      refuse('not_found', `No caller ${callerId} in this namespace.`);
+    }
+    insertChangeSetCaller.run({ operationId, namespace, callerId });
+  }
+
   // BEGIN IMMEDIATE takes the write lock before the first read, so that no other process can
   // commit between this commit's reads and its writes. better-sqlite3 starts one with the
   // `immediate` form of a transaction function (its lib/methods/transaction.js).
   const applyChangeSet = db.transaction((changeSet: ChangeSet): void => {
     const details = changeSet.changes.map((change) => applyChange(change, changeSet));
     refuseSingleValueConflict(changeSet);
+    recordCaller(changeSet);
     // The audit entries are written after the rows, in the order of the changes: an entry
     // points to the explaining source, which a later change of the same change set may record.
     changeSet.changes.forEach((change, index) => {

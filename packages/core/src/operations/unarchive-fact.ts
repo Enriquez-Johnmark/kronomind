@@ -18,6 +18,7 @@ export async function unarchiveFact(
     operationId: deps.newId(),
     operation: 'archive',
     trigger: input.trigger,
+    callerId: null,
     reasonCode: input.reasonCode,
     explainedBySourceId: null,
     occurredAt: deps.now(),

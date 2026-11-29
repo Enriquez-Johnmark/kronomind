@@ -33,6 +33,7 @@ export function buildRecordFactsChangeSet(parts: {
     operationId: parts.operationId,
     operation: 'remember',
     trigger: parts.context.trigger,
+    callerId: null,
     reasonCode: parts.context.reasonCode,
     explainedBySourceId: sourceId,
     occurredAt: parts.occurredAt,

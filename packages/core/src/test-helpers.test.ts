@@ -87,6 +87,7 @@ describe('createTestDeps', () => {
       operationId: 'op-1',
       operation: 'remember',
       trigger: 'agent',
+      callerId: null,
       reasonCode: 'stated',
       explainedBySourceId: null,
       occurredAt: first.now(),

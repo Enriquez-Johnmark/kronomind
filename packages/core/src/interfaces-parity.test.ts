@@ -155,6 +155,7 @@ type RefAuditEntry = {
   readonly targetKind: 'entity' | 'source' | 'fact' | 'feedback' | 'proposal';
   readonly targetId: string;
   readonly trigger: RefTrigger;
+  readonly callerId: string | null;
   readonly reasonCode: RefReasonCode;
   readonly sourceId: RefSourceId | null;
   readonly detail: Readonly<Record<string, string | number | null>> | null;
@@ -306,6 +307,7 @@ type RefChangeSet = {
   readonly operationId: string;
   readonly operation: RefOperation;
   readonly trigger: RefTrigger;
+  readonly callerId: string | null;
   readonly reasonCode: RefReasonCode;
   readonly explainedBySourceId: RefSourceId | null;
   readonly occurredAt: Timestamp;

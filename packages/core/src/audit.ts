@@ -90,6 +90,8 @@ export const AuditEntrySchema = z
     targetKind: AuditTargetKindSchema,
     targetId: z.string().min(1),
     trigger: TriggerSchema,
+    /** ADR 0038. The caller of the change set this entry belongs to, or null for none. */
+    callerId: z.string().min(1).nullable(),
     reasonCode: ReasonCodeSchema,
     /** The source that explains the change. Its content is the free-text explanation. */
     sourceId: SourceIdSchema.nullable(),

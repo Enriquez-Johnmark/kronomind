@@ -190,6 +190,7 @@ export type AuditRow = {
   readonly target_kind: string;
   readonly target_id: string;
   readonly trigger: string;
+  readonly caller_id: string | null;
   readonly reason_code: string;
   readonly source_id: string | null;
   readonly detail: string | null;
@@ -214,6 +215,7 @@ export function toAuditEntry(row: AuditRow): AuditEntry {
     targetKind: row.target_kind,
     targetId: row.target_id,
     trigger: row.trigger,
+    callerId: row.caller_id,
     reasonCode: row.reason_code,
     sourceId: row.source_id,
     detail,

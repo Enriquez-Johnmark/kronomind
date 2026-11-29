@@ -109,6 +109,7 @@ export async function reviseValidTime(
     operationId: deps.newId(),
     operation: 'revision',
     trigger: input.trigger,
+    callerId: null,
     reasonCode: input.reasonCode,
     explainedBySourceId: source.id,
     occurredAt: now,

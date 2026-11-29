@@ -32,6 +32,7 @@ const SMALL_FIXTURE: ChangeSet = {
   operationId: 'child-op-1',
   operation: 'remember',
   trigger: 'agent',
+  callerId: null,
   reasonCode: 'stated',
   explainedBySourceId: 'child-s-1',
   occurredAt: at('2026-01-10'),
