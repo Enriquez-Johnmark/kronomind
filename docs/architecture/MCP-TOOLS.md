@@ -138,6 +138,8 @@ type RecordedFact = {
   outcome: 'recorded' | 'restated';
   /** Phase 2. The stored fact this one took the place of, and how, or null. */
   supersedes: { fact_id: string; kind: 'succession' | 'correction' } | null;
+  /** FL-116, ADR 0036: the annotations of a restated fact, as every fact gives them. */
+  annotations: { annotation_id: string; kind: string; text: string | null; recorded_at: string }[];
 };
 
 type SkippedFact = {

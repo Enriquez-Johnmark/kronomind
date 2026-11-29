@@ -58,6 +58,25 @@ A statement of disagreement, and the request, denial and rebuttal around it, sta
 
 None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113, Q-89).
 
+## Review
+
+On 2026-11-29, after FL-118, the `code-review` skill reviewed everything since `f2177b9` on two axes, standards and spec, each by an agent with a fresh context. The owner had accepted the author's recommendations in advance.
+
+- **Fixed** (`2d5c528`, `e21f8d3`, `f675855`, `4dc6a23`, `8ec49ea`):
+  - a recording refused for its input or for a conflict was logged as a `record_fact` read, against Q-89; it now answers with no fact and writes no read record, which changes what FL-114's evidence says of a failed recording;
+  - the answer to recording a fact, and the recall hook, gave a fact without its annotations; both now carry them, through one shared output mapping;
+  - a pair could be proposed for a merge twice by two overlapping runs; both stores now refuse a second proposal for a pair, either way round, inside the commit (contract case F5, registered count 129);
+  - the in-memory store gave annotations in recording order and SQLite by time; both now give them oldest first;
+  - tests that checked several behaviours were split, the merge proposal tests moved beside their three operations, the single-valued predicates of a merge come from one helper, and two comments were made true.
+- **Not pursued, with the reason:**
+  - the identifier checks of `annotation` and `proposed_entity_merge` read across namespaces, as those of every other table do, since identifiers are unique in the whole database;
+  - a merge proposal's audit actions are those of every proposal, told apart by their `detail`;
+  - a released migration's unclear comment (0017) is not edited;
+  - the kinds `amendment_request` and `amendment_denial` keep the rule's own word, which the glossary otherwise avoids;
+  - the test fixtures give patients the test domain's entity type;
+  - the trigger of a caller's writes over the API stays `agent`, as before; who wrote is Q-91;
+  - under `automatic`, a pair rejected under `human_approval` could be merged; a domain's policy is fixed, so it is recorded here only.
+
 ## Work items
 
 | ID | Title | Phase | Depends on | Status |
