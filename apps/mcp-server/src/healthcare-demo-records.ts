@@ -155,3 +155,33 @@ export const DEMO_WARD_RECORDS = [
     onsetDateTime: '2025-11-02',
   },
 ];
+
+// FL-118: a third invented patient, written by two invented systems in two forms of one
+// reference, with an allergy the patient disputes.
+export const DEMO_RIGHTS_RECORDS = [
+  {
+    resourceType: 'AllergyIntolerance',
+    id: 'invented-ai-c1',
+    clinicalStatus: { coding: [{ code: 'active' }] },
+    verificationStatus: { coding: [{ code: 'confirmed' }] },
+    code: { text: 'penicillin' },
+    patient: { reference: 'Patient/invented-c', display: 'Invented Patient C' },
+    onsetDateTime: '2020-04-01',
+  },
+  {
+    resourceType: 'MedicationStatement',
+    id: 'invented-ms-c1',
+    status: 'active',
+    medicationCodeableConcept: { text: 'atorvastatin' },
+    subject: { reference: 'Patient/Invented_C', display: 'Invented Patient C' },
+    effectivePeriod: { start: '2026-01-10' },
+  },
+];
+
+/** What the invented patient asks, what is decided, and what each side says, in order. */
+export const DEMO_ANNOTATIONS = [
+  ['amendment_request', 'The patient asks to remove the penicillin allergy.'],
+  ['amendment_denial', 'Denied: a reaction was recorded in 2020.'],
+  ['statement_of_disagreement', 'The patient states they have never reacted to penicillin.'],
+  ['rebuttal', 'The 2020 reaction was observed by the invented ward.'],
+] as const;

@@ -87,6 +87,26 @@ describe('the healthcare demo', () => {
     expect(section).toContain('demo-clinician-psychiatry\trecall\tok');
   });
 
+  it('shows a disputed fact with its four annotations, and a duplicate patient joined only once a person approves', async () => {
+    const { lines } = await runDemo();
+
+    const text = lines.join('\n');
+    const section = text.slice(text.indexOf('7. What does memory keep'));
+    const waiting = section.slice(
+      section.indexOf('The duplicate job'),
+      section.indexOf('Approved by a person'),
+    );
+    const approved = section.slice(section.indexOf('Approved by a person'));
+    expect(section.startsWith('7. What does memory keep')).toBe(true);
+    for (const kind of ['amendment_request', 'amendment_denial', 'statement_of_disagreement', 'rebuttal']) {
+      expect(section).toContain(kind);
+    }
+    expect(waiting).toContain('merge proposed: Patient/Invented_C into Patient/invented-c');
+    expect(waiting).toContain('Patient/Invented_C: Invented Patient C takes atorvastatin.');
+    expect(approved).not.toContain('Patient/Invented_C');
+    expect(approved).toContain('Patient/invented-c');
+  });
+
   it('keeps its memory in the directory it is given, and nowhere else', async () => {
     const directory = newDirectory();
 

@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { healthcareDomain, importFhirResources } from '@kronomind/adapters';
 import {
+  approveEntityMergeProposal,
   approveProposedChange,
   type Caller,
   createFakeEmbedder,
@@ -12,12 +13,15 @@ import {
   parseDateInput,
   type Timestamp,
 } from '@kronomind/core';
-import { getFactHistory, recall } from '@kronomind/graph-rag';
+import { annotateFact, getFactHistory, recall } from '@kronomind/graph-rag';
+import { findDuplicateEntities, NAME_STAGE } from '@kronomind/maintenance';
 import { openSqliteMemoryStore } from '@kronomind/storage';
 import {
   DEMO_DECISION_DAY,
   DEMO_IMPORTS,
+  DEMO_ANNOTATIONS,
   DEMO_NOW,
+  DEMO_RIGHTS_RECORDS,
   DEMO_WARD_RECORDS,
   DEMO_WARD_SYSTEM,
 } from './healthcare-demo-records.ts';
@@ -171,6 +175,101 @@ async function showTwoClinicians(
   }
 }
 
+const RIGHTS_NAMESPACE = 'demo:invented-rights';
+
+/** The facts of the rights namespace, by subject then statement, each as "subject: statement". */
+async function writeRightsFacts(deps: HealthcareDemoDeps, store: MemoryStore): Promise<void> {
+  const listed = await store.listFacts({
+    namespace: RIGHTS_NAMESPACE,
+    subjectEntityId: null,
+    predicate: null,
+    touchingEntityIds: null,
+    supersededByFactId: null,
+    time: { validAt: at(DEMO_NOW), knownAt: at(DEMO_NOW) },
+    limit: READ_LIMIT,
+    access: null,
+  });
+  if (!listed.ok) throw new Error(listed.error.message);
+  const lines = listed.value.map((found) => `${found.subject.name}: ${found.fact.statement}`).sort();
+  for (const line of lines) deps.write(`    - ${line}`);
+}
+
+/**
+ * Section 7 (FL-118): a disputed fact keeps the patient's request, its denial, the statement of
+ * disagreement and the rebuttal, and every read of it returns them (ADR 0036); a duplicate record
+ * of the patient waits for a person before it is merged (ADR 0037).
+ */
+async function showPatientRights(
+  deps: HealthcareDemoDeps,
+  store: MemoryStore,
+  on: (date: string) => OperationDeps,
+): Promise<void> {
+  deps.write('');
+  deps.write(
+    '7. What does memory keep when Invented Patient C disputes an allergy, and has a duplicate record?',
+  );
+  const imported = await importFhirResources(on(DEMO_NOW), {
+    namespace: RIGHTS_NAMESPACE,
+    document: DEMO_RIGHTS_RECORDS,
+    trigger: 'person',
+  });
+  if (!imported.ok) throw new Error(imported.error.message);
+  const allergy = imported.value.entries.find(
+    (entry) => entry.resource === 'AllergyIntolerance/invented-ai-c1',
+  );
+  const allergyId = allergy?.factIds[0];
+  if (allergyId === undefined) throw new Error('The allergy was not recorded.');
+  for (const [kind, text] of DEMO_ANNOTATIONS) {
+    const annotated = await annotateFact(on(DEMO_NOW), {
+      namespace: RIGHTS_NAMESPACE,
+      trigger: 'person',
+      factId: allergyId,
+      kind,
+      text,
+    });
+    if (!annotated.ok) throw new Error(annotated.error.message);
+  }
+  const found = await store.getFact({ namespace: RIGHTS_NAMESPACE, factId: allergyId, access: null });
+  if (!found.ok || found.value === null) throw new Error('The allergy cannot be read.');
+  deps.write(`  ${found.value.fact.statement} The fact is unchanged, and every read of it returns:`);
+  for (const { annotation, source } of found.value.annotations)
+    deps.write(`    - ${annotation.kind}: ${source.content ?? ''}`);
+
+  const job = await findDuplicateEntities(
+    { ...on(DEMO_NOW), stages: [NAME_STAGE] },
+    { namespace: RIGHTS_NAMESPACE },
+  );
+  if (!job.ok) throw new Error(job.error.message);
+  const proposals = await store.listEntityMergeProposals({ namespace: RIGHTS_NAMESPACE });
+  if (!proposals.ok) throw new Error(proposals.error.message);
+  deps.write('  The duplicate job, under human approval, merges nothing; it proposes:');
+  const names = new Map<string, string>();
+  const entities = await store.listEntities({
+    namespace: RIGHTS_NAMESPACE,
+    afterEntityId: null,
+    limit: READ_LIMIT,
+  });
+  if (!entities.ok) throw new Error(entities.error.message);
+  for (const entity of entities.value) names.set(entity.id, entity.name);
+  for (const proposal of proposals.value) {
+    deps.write(
+      `    - merge proposed: ${names.get(proposal.fromEntityId)} into ${names.get(proposal.intoEntityId)}`,
+    );
+  }
+  deps.write('  Until then, memory reads two patients:');
+  await writeRightsFacts(deps, store);
+  for (const proposal of proposals.value) {
+    const approved = await approveEntityMergeProposal(on(DEMO_NOW), {
+      namespace: RIGHTS_NAMESPACE,
+      proposalId: proposal.id,
+      trigger: 'person',
+    });
+    if (!approved.ok) throw new Error(approved.error.message);
+  }
+  deps.write('  Approved by a person; memory now reads one patient, and the merge can be undone:');
+  await writeRightsFacts(deps, store);
+}
+
 export async function runHealthcareDemo(deps: HealthcareDemoDeps): Promise<number> {
   const embedder = createFakeEmbedder();
   const opened = openSqliteMemoryStore({
@@ -264,6 +363,7 @@ export async function runHealthcareDemo(deps: HealthcareDemoDeps): Promise<numbe
       }
     }
     await showTwoClinicians(deps, store, on);
+    await showPatientRights(deps, store, on);
 
     deps.write('');
     deps.write(MARKER);
