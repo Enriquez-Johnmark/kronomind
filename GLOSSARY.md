@@ -168,6 +168,14 @@ _Avoid_: conflict strategy, approval mode
 A signal from a user or agent that a recalled fact was wrong or right.
 _Avoid_: rating, vote
 
+**Proposal**:
+A change to memory held for a person to approve or reject, under the correction policy `human_approval`: the correction, succession or retraction of a stored fact, or an entity merge. Until it is decided, memory is unchanged.
+_Avoid_: pending change, suggestion
+
+**Annotation**:
+A note linked to one fact that disputes or answers it without changing it: a request to amend the fact, its denial, a statement of disagreement, or a rebuttal. Whoever reads the fact reads its annotations.
+_Avoid_: comment, note, amendment (an accepted amendment is a correction)
+
 **Entity resolution**:
 Deciding whether a newly mentioned entity is one Kronomind already knows.
 _Avoid_: deduplication (reserved for the scheduled merge), entity linking
