@@ -344,6 +344,10 @@ One row per succession, correction or retraction held for a person to decide, un
 
 [ADR 0036](adr/0036-an-annotation-is-linked-to-a-fact-and-travels-with-it.md): one row per annotation, an identifier, the namespace, the fact it is linked to, its kind (`amendment_request`, `amendment_denial`, `statement_of_disagreement` or `rebuttal`), the source that holds its text, and `created_at`. Triggers refuse every update and every delete. The text is in the source, so a purge of the source replaces it with the marker and leaves the row; the schema inventory classifies every column of the row as not content. The `record_annotation` change writes the row and one audit entry on the fact, action `fact.annotated`, `detail` `{ annotationId }`, under the operation `annotation` and the reason code `annotated`. Every read that returns facts reads their annotations with their sources in one more query, by `annotation_by_fact`.
 
+### `proposed_entity_merge`, migration `0018_add_proposed_entity_merge.sql` (FL-117)
+
+[ADR 0037](adr/0037-an-entity-merge-waits-for-a-person-under-human-approval.md): one row per merge proposal: an identifier, the namespace, the entity to merge and the one it would be merged into (they differ), the reason code, `proposed_at`, `state` (`pending`, `approved` or `rejected`) and `decided_at`, set exactly when the state is not pending. Triggers refuse every delete and every update but deciding a pending proposal once, which may change nothing else. It holds no text, so purge never reaches it. The `record_merge_proposal` and `decide_merge_proposal` changes write one audit entry each, target kind `proposal`, actions `proposal.recorded`, `proposal.approved` and `proposal.rejected`.
+
 ## Planned additions
 
 None remain. Every addition planned for phases 2 and 3 is now a migration, described under "Added by later migrations". An alias table was planned and is left out by [ADR 0021](adr/0021-no-alias-table-merges-serve-as-aliases.md).

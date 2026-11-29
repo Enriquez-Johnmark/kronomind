@@ -63,6 +63,7 @@ Each package exports only what another package needs. Everything else stays priv
 | Conflict judge, phase 2 | `ConflictJudge`, `ConflictJudgeInput`, `ConflictVerdict`, `JUDGE_CANDIDATE_LIMIT` |
 | Feedback responder, phase 2 | `FeedbackResponder`, and `FeedbackFollowUp`, what it did (FL-060) |
 | Callers, phase 4 | `Caller`, `CallerToken` and their schemas, and `digestToken`, the SHA-256 a token is stored and found by (FL-106) |
+| Merge proposals, phase 6 | `EntityMergeProposal` and its schema; `proposeEntityMerge`, with `ProposeEntityMergeInput`, `approveEntityMergeProposal` and `rejectEntityMergeProposal` (FL-117, ADR 0037) |
 | Annotations, phase 6 | `Annotation`, its schema and `ANNOTATION_KINDS`; `recordAnnotation`, with `RecordAnnotationInput` (FL-115, ADR 0036) |
 | Access, phase 4 | `AccessLabel` and its schema; `ReadAccess`, what a read may return; `canReadSource` and `canReadFact`, the rule of ADR 0031 that the in-memory store applies and the SQLite store writes once in SQL, and `readAccessOf`, a caller's labels (FL-108) |
 | Read log, phase 4 | `ReadRecord`, `ReadKind`, `ReadOutcome`, their schemas and `READ_KINDS` (FL-109, ADR 0032) |
