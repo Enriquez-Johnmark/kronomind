@@ -1,0 +1,397 @@
+# EPIC-16: Patient rights and patient identity on invented data
+
+| | |
+|---|---|
+| Status | Pending |
+| Phases | 6 |
+| Packages | `@kronomind/core`, `@kronomind/storage`, `@kronomind/graph-rag`, `@kronomind/maintenance`, `apps/api`, `apps/mcp-server` |
+| Requirements | REQ-34, REQ-35 |
+
+Terms in bold are defined in [`GLOSSARY.md`](../../../GLOSSARY.md). Where another document disagrees with [`INTERFACES.md`](../../architecture/INTERFACES.md), `INTERFACES.md` wins.
+
+The fourth stage of the healthcare proof, after [EPIC-15](EPIC-15.md), planned with the owner in `grilling` rounds on 2026-11-28 and 2026-11-29. **Nothing here makes Kronomind ready for patient data**; tests and demos use invented data only ([ADR 0026](../../architecture/adr/0026-healthcare-proof-before-phase-4.md)).
+
+## Outcome
+
+A statement of disagreement, and the request, denial and rebuttal around it, stay linked to the fact they are about and travel with it in every read, as 45 CFR 164.526 asks ([`patient-amendment-rights.md`](../../research/industries/patient-amendment-rights.md)). Duplicate records of one patient are joined only when a person approves. Recording a fact is a read in the read log (Q-89).
+
+## Scope
+
+- Research and two ADRs (FL-111 to FL-113).
+- The read kind `record_fact` (FL-114).
+- **Annotations**: the store and the read path, then the command and the API (FL-115, FL-116).
+- Merge **proposals** (FL-117).
+- A test and a demo section on an invented patient (FL-118), and a review of the epic.
+
+## Out of scope
+
+- Importing annotations from FHIR (Q-90).
+- The caller in the audit log (Q-91).
+- Postgres: [EPIC-10](EPIC-10.md).
+- The three open decisions EPIC-14 keeps deferred.
+
+## Boundaries and constraints
+
+- **Writes go through one door** ([`architecture.md`](../../../.claude/rules/architecture.md)).
+- **Schema changes are new migrations**, in both stores, with the contract suite extended ([`data.md`](../../../.claude/rules/data.md)).
+- **Annotations are in the read path every lane shares**, never only in a route (ADR 0036).
+
+## Dependencies
+
+| Epic | Why |
+|---|---|
+| [EPIC-15](EPIC-15.md) | Callers, access labels and the read log, which annotations and the new read kind build on |
+| [EPIC-09](EPIC-09.md) | The duplicate entity job and the reversible merge that merge proposals build on |
+
+## Deliverables
+
+- ADR 0036 and ADR 0037, and one research document.
+- Migrations for the read kind, annotations and merge proposals, with the contract cases.
+- The `annotations` command, a route for them, and the `proposals` command deciding merges.
+
+## Success criteria
+
+- In both stores, every read that returns a fact returns its annotations, and a caller who may read a fact reads all of them.
+- Under `human_approval`, no entity merge happens without a person's approval.
+
+## Open decisions
+
+None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113, Q-89).
+
+## Work items
+
+| ID | Title | Phase | Depends on | Status |
+|---|---|---|---|---|
+| FL-111 | The right to amend and FHIR R4 read in primary sources | 6 | None | Completed |
+| FL-112 | ADR: annotations linked to a fact | 6 | FL-111 | Completed |
+| FL-113 | ADR: an entity merge waits for a person under human approval | 6 | None | Completed |
+| FL-114 | Recording a fact is a read | 6 | None | Pending |
+| FL-115 | Annotations in the store and the read path | 6 | FL-112 | Pending |
+| FL-116 | Annotations recorded by a person and by a caller | 6 | FL-115 | Pending |
+| FL-117 | Merge proposals under human approval | 6 | FL-113 | Pending |
+| FL-118 | An invented patient with a disputed fact and a duplicate record | 6 | FL-114, FL-116, FL-117 | Pending |
+
+### FL-111: The right to amend and FHIR R4 read in primary sources
+
+| | |
+|---|---|
+| Status | Completed |
+| Phase | 6 |
+| Depends on | None |
+| Requirements | REQ-34 |
+| Components | `docs/research/industries/` |
+
+**Objective.** Find what a record keeper must do with a request to amend a record, and what FHIR R4 defines for it.
+
+**Background.** EPIC-14 left annotations for a statement of disagreement open; HIPAA 164.526(d)(4) asks for them ([`healthcare-rules.md`](../../research/industries/healthcare-rules.md), H1).
+
+**Outcome.** A research document with sourced, labelled findings.
+
+**Scope.**
+- 45 CFR 164.526 and 164.530(j) in full; FHIR R4 and the HL7 corrections guide.
+
+**Non-goals.**
+- A design: FL-112.
+
+**Functional requirements.**
+1. Each finding has its source, its access date and a confidence label.
+
+**Technical requirements.**
+- The format of the other research documents.
+
+**Constraints.**
+- [`engineering-principles.md`](../../../.claude/rules/engineering-principles.md), "Accuracy".
+
+**Acceptance criteria.**
+- [x] The document exists, and what could not be read is an open question.
+
+**Validation.** Review of the document.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-28 and 2026-11-29 in a cloud session: [`patient-amendment-rights.md`](../../research/industries/patient-amendment-rights.md), read by an agent of the session from eCFR, through its versioner API, and from hl7.org. Every hhs.gov page answered 403, so HHS guidance is Q-92; the corrections guide's profiles are Q-90.
+
+### FL-112: ADR: annotations linked to a fact
+
+| | |
+|---|---|
+| Status | Completed |
+| Phase | 6 |
+| Depends on | FL-111 |
+| Requirements | REQ-34 |
+| Components | `docs/architecture/` |
+
+**Objective.** Decide how a request to amend, its denial, a statement of disagreement and a rebuttal are linked to a fact.
+
+**Background.** FL-111.
+
+**Outcome.** An accepted ADR 0036.
+
+**Scope.**
+- ADR 0036, listed in `DECISIONS.md`, and the glossary term annotation.
+
+**Non-goals.**
+- Any code.
+
+**Functional requirements.**
+1. The ADR names the alternatives rejected.
+
+**Technical requirements.**
+- The format of the other ADRs.
+
+**Constraints.**
+- [`domain-modeling`](../../../.claude/skills/domain-modeling/SKILL.md).
+
+**Acceptance criteria.**
+- [x] ADR 0036 is accepted by the owner.
+
+**Validation.** Review by the owner.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Settled by the owner on 2026-11-29 in `grilling` rounds 3 and 4: four kinds on the denial path, an accepted amendment a correction; an annotation with its text in a source, through `commit`; no FHIR import; returned with its fact by every read; visible to whoever reads the fact; in order; written by a command and over the API; kept through purge as a marker. [ADR 0036](../../architecture/adr/0036-an-annotation-is-linked-to-a-fact-and-travels-with-it.md) and the glossary's annotation and proposal record it.
+
+### FL-113: ADR: an entity merge waits for a person under human approval
+
+| | |
+|---|---|
+| Status | Completed |
+| Phase | 6 |
+| Depends on | None |
+| Requirements | REQ-34 |
+| Components | `docs/architecture/` |
+
+**Objective.** Decide how a merge of duplicate entities waits for a person under `human_approval`.
+
+**Background.** EPIC-14, "Patient merges under approval": under `human_approval` the duplicate job only reports.
+
+**Outcome.** An accepted ADR 0037.
+
+**Scope.**
+- ADR 0037, listed in `DECISIONS.md`.
+
+**Non-goals.**
+- Any code.
+
+**Functional requirements.**
+1. The ADR names the alternatives rejected.
+
+**Technical requirements.**
+- The format of the other ADRs.
+
+**Constraints.**
+- [`domain-modeling`](../../../.claude/skills/domain-modeling/SKILL.md).
+
+**Acceptance criteria.**
+- [x] ADR 0037 is accepted by the owner.
+
+**Validation.** Review by the owner.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Settled by the owner on 2026-11-29 in `grilling` round 2: a merge proposal in a table of its own, decided with the `proposals` command, never over the API, a rejected pair never proposed again, and no access label changed. [ADR 0037](../../architecture/adr/0037-an-entity-merge-waits-for-a-person-under-human-approval.md) records it.
+
+### FL-114: Recording a fact is a read
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 6 |
+| Depends on | None |
+| Requirements | REQ-34 |
+| Components | `@kronomind/core`, `@kronomind/storage`, `@kronomind/graph-rag` |
+
+**Objective.** Record the answer to recording a fact in the read log, as the owner decided for Q-89.
+
+**Background.** Q-89; ADR 0035. `POST facts` returns the fact recorded or restated, read with the caller's access, and writes no read record.
+
+**Outcome.** A read kind `record_fact`, written by `recordStructuredFacts` for a caller.
+
+**Scope.**
+- A migration that widens the kinds of `read_record`, in both stores, and the record written by the use case.
+
+**Non-goals.**
+- Recording a request refused for its input: it reads nothing.
+
+**Functional requirements.**
+1. A caller's recording writes one read record with the facts returned.
+2. A recording with no caller writes nothing.
+
+**Technical requirements.**
+- A new numbered migration; the table is rebuilt with every row copied, as migration 11 did.
+
+**Constraints.**
+- [`data.md`](../../../.claude/rules/data.md).
+
+**Acceptance criteria.**
+- [ ] A test shows the record of a recording by a caller, and none for no caller.
+- [ ] A migration test shows every row kept.
+- [ ] `pnpm check` passes.
+
+**Validation.** Contract, migration and use-case tests, and `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+### FL-115: Annotations in the store and the read path
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 6 |
+| Depends on | FL-112 |
+| Requirements | REQ-34, REQ-35 |
+| Components | `@kronomind/core`, `@kronomind/storage` |
+
+**Objective.** Store annotations and return them with their fact from every read, as ADR 0036 decides.
+
+**Background.** ADR 0036.
+
+**Outcome.** An annotation change in `commit`, a table by migration, and an `annotations` field on every fact a read returns.
+
+**Scope.**
+- The type, the change and its audit entry, the operation that records one in order, the migration, and the read path of both stores.
+
+**Non-goals.**
+- The command and the API route: FL-116.
+
+**Functional requirements.**
+1. An annotation out of order is refused with `invalid_input`.
+2. Every read that returns a fact returns its annotations.
+3. A purge of an annotation's source leaves the annotation with the marker.
+
+**Technical requirements.**
+- A new numbered migration; the contract suite gains the cases.
+
+**Constraints.**
+- [`data.md`](../../../.claude/rules/data.md); [`architecture.md`](../../../.claude/rules/architecture.md), "Writes go through one door".
+
+**Acceptance criteria.**
+- [ ] Contract tests show annotations returned by each read, in both stores.
+- [ ] A test refuses each kind out of order.
+- [ ] The benchmark of REQ-35 is run before and after.
+- [ ] `pnpm check` passes.
+
+**Validation.** The storage contract suite, operation tests, the benchmark and `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+### FL-116: Annotations recorded by a person and by a caller
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 6 |
+| Depends on | FL-115 |
+| Requirements | REQ-34 |
+| Components | `apps/mcp-server`, `apps/api`, `@kronomind/transport-json` |
+
+**Objective.** Let a person record and list annotations with a command, and a caller over the HTTP API.
+
+**Background.** ADR 0036.
+
+**Outcome.** `annotations add` and `annotations list`, a route `POST facts/<id>/annotations`, and annotations in the JSON of every fact.
+
+**Scope.**
+- The command, the route, and the JSON shapes.
+
+**Non-goals.**
+- An import from FHIR (Q-90).
+
+**Functional requirements.**
+1. A caller annotates only a fact it may read; another answers 404.
+2. Annotations appear with each fact in recall, history and proposals.
+
+**Technical requirements.**
+- The route translates, calls one use case, and translates the result.
+
+**Constraints.**
+- [`architecture.md`](../../../.claude/rules/architecture.md).
+
+**Acceptance criteria.**
+- [ ] Command and API tests record, list and refuse.
+- [ ] `pnpm check` passes.
+
+**Validation.** Command and API tests, and `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+### FL-117: Merge proposals under human approval
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 6 |
+| Depends on | FL-113 |
+| Requirements | REQ-34 |
+| Components | `@kronomind/core`, `@kronomind/storage`, `@kronomind/maintenance`, `apps/mcp-server` |
+
+**Objective.** Let the duplicate job propose a merge under `human_approval`, and a person decide it, as ADR 0037 decides.
+
+**Background.** ADR 0037.
+
+**Outcome.** A merge proposal table by migration, the job storing proposals, and the `proposals` command deciding them.
+
+**Scope.**
+- The type, the changes, the migration, the job, and the command.
+
+**Non-goals.**
+- A route of the HTTP API.
+
+**Functional requirements.**
+1. Approving merges the two entities, reversibly.
+2. Rejecting changes nothing, and the pair is never proposed again.
+
+**Technical requirements.**
+- A new numbered migration; the contract suite gains the cases.
+
+**Constraints.**
+- [`data.md`](../../../.claude/rules/data.md).
+
+**Acceptance criteria.**
+- [ ] Contract tests record, list and decide merge proposals in both stores.
+- [ ] A job test proposes, and does not propose a rejected pair again.
+- [ ] `pnpm check` passes.
+
+**Validation.** The contract suite, job and command tests, and `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+### FL-118: An invented patient with a disputed fact and a duplicate record
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 6 |
+| Depends on | FL-114, FL-116, FL-117 |
+| Requirements | REQ-34 |
+| Components | `apps/api`, `apps/mcp-server` |
+
+**Objective.** Show, on invented data, a statement of disagreement travelling with its fact and a duplicate patient joined by a person.
+
+**Background.** The healthcare proof of EPIC-13 to EPIC-15.
+
+**Outcome.** A test on both stores and a section of the demo.
+
+**Scope.**
+- An API test and a demo section on invented records.
+
+**Non-goals.**
+- Real data of any kind.
+
+**Functional requirements.**
+1. A caller who reads the disputed fact reads its annotations, and the read log holds the read.
+2. A merge waits until a person approves it.
+
+**Technical requirements.**
+- Invented data only, as ADR 0026 requires.
+
+**Constraints.**
+- [ADR 0026](../../architecture/adr/0026-healthcare-proof-before-phase-4.md).
+
+**Acceptance criteria.**
+- [ ] The test passes on both stores.
+- [ ] `pnpm check` passes.
+
+**Validation.** The test and `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
