@@ -88,7 +88,7 @@ None. The owner decided the design on 2026-11-29 (FL-123). The decisions EPIC-10
 |---|---|---|---|---|
 | FL-122 | PostgreSQL 18, pgvector and node-postgres read in primary sources and a spike | 4 | None | Completed |
 | FL-123 | ADRs: the Postgres store, and its lock on a namespace | 4 | FL-122 | Completed |
-| FL-124 | The software development domain as a domain adapter | 4 | None | Pending |
+| FL-124 | The software development domain as a domain adapter | 4 | None | Completed |
 | FL-125 | The Postgres store's connection, schema and migrations | 4 | FL-123 | Pending |
 | FL-126 | The Postgres commit | 4 | FL-125 | Pending |
 | FL-127 | The Postgres reads | 4 | FL-126 | Pending |
@@ -181,7 +181,7 @@ None. The owner decided the design on 2026-11-29 (FL-123). The decisions EPIC-10
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | None |
 | Requirements | REQ-31 |
@@ -210,12 +210,14 @@ None. The owner decided the design on 2026-11-29 (FL-123). The decisions EPIC-10
 - [`architecture.md`](../../../.claude/rules/architecture.md).
 
 **Acceptance criteria.**
-- [ ] The search finds none.
-- [ ] `pnpm check` passes.
+- [x] The search finds none.
+- [x] `pnpm check` passes.
 
 **Validation.** The search and `pnpm check`.
 
 **Completion evidence.** The commits, the search and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-29 in a cloud session on Linux x64 with Node.js 22, in `28250b3` and `2517e10`. The domain moved with what is its own: `EXACT_NAME_ENTITY_TYPES`, `PATH_VALUED_PREDICATES` and `findSymbolNames`, and the code base map of FL-084 (`recordCodebaseMap` and `readDeclarations`), which records the domain's `defined_in` facts about `symbol` entities. Thirty files of the two apps and of `adapters` now import them from `@kronomind/adapters`. Two tests of `graph-rag`, of extraction and of feedback, use a small domain of their own, as test data, because `graph-rag` may not import `adapters`. The search of `packages/graph-rag/src` and `packages/core/src`, outside `.test.ts` files, for the domain's five entity types and nine predicates finds three lines, all in test helpers of `core` (`create-test-deps.ts`, `proposal-test-memory.ts` and `merge-proposal-test-memory.ts`). What differs from the work item as written: `readDependencyVersion` and `describeDependencyVersion` stay in `graph-rag`, because they name no entity type or predicate; the extraction instructions still name a repository as the subject of "we" (FL-078), which would need a change to `remember`'s input. A first run of Biome with `--write` sorted the imports of about sixty untouched files; those changes were undone. The spike's example address held a user and a password, which the repository's secret check refuses, so `ce606d1` moved them to `PGUSER` and `PGPASSWORD`; CI on the commits before it fails that check. `pnpm check`: format and lint clean, with the existing info; types clean; `Test Files  173 passed (173)`, `Tests  1674 passed (1674)`.
 
 ### FL-125: The Postgres store's connection, schema and migrations
 
