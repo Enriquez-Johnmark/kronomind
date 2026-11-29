@@ -2843,14 +2843,15 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       caller: caller('c-other', { namespace: 'repo:other' }),
       token: token('t-other', 'c-other', DIGEST_B, { namespace: 'repo:other' }),
     });
-    const before = await auditEntries(store, 'fact', 'pg16');
+    const pg16 = () => store.getFact({ namespace: NAMESPACE, factId: 'pg16', access: null });
+    const before = [await auditEntries(store, 'fact', 'pg16'), await pg16()];
 
     const unknown = await commitCode(store, attachingFor('op-o3', 'c-unknown'));
     const foreign = await commitCode(store, attachingFor('op-o4', 'c-other'));
 
     expect(created.ok).toBe(true);
     expect([unknown, foreign]).toEqual(['not_found', 'not_found']);
-    expect(await auditEntries(store, 'fact', 'pg16')).toEqual(before);
+    expect([await auditEntries(store, 'fact', 'pg16'), await pg16()]).toEqual(before);
   });
 
   /** A store holding only the first commit of the timeline, to read the receipt of the second. */

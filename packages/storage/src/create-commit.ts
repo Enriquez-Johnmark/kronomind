@@ -332,8 +332,8 @@ export function createCommit(
     `UPDATE proposed_change SET state = @state, decided_at = @decidedAt
      WHERE id = @id AND namespace = @namespace AND state = 'pending'`,
   );
-  const selectCallerNamespace = db.prepare<[string], { namespace: string }>(
-    'SELECT namespace FROM caller WHERE id = ?',
+  const selectCallerOfNamespace = db.prepare<[string, string], { found: 1 }>(
+    'SELECT 1 AS found FROM caller WHERE id = ? AND namespace = ?',
   );
   const insertChangeSetCaller = db.prepare(
     `INSERT INTO change_set_caller (operation_id, namespace, caller_id)
@@ -779,7 +779,7 @@ export function createCommit(
   /** Stores the caller of the change set once (ADR 0038), refusing one that is not of its namespace. */
   function recordCaller({ callerId, namespace, operationId }: ChangeSet): void {
     if (callerId === null) return;
-    if (selectCallerNamespace.get(callerId)?.namespace !== namespace) {
+    if (selectCallerOfNamespace.get(callerId, namespace) === undefined) {
       refuse('not_found', `No caller ${callerId} in this namespace.`);
     }
     insertChangeSetCaller.run({ operationId, namespace, callerId });
