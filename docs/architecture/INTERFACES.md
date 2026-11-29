@@ -534,8 +534,24 @@ export type FactWithSources = {
   readonly subject: Entity;
   readonly objectEntity: Entity | null;
   readonly sources: readonly Source[];
+  /** FL-115, ADR 0036. Every annotation of the fact, oldest first, with the source that holds its text. */
+  readonly annotations: readonly { readonly annotation: Annotation; readonly source: Source }[];
   /** Phase 3. Since when the fact is an archived fact, or null when it is not (FL-065). */
   readonly archivedAt: Timestamp | null;
+};
+
+/**
+ * FL-115, ADR 0036. A note linked to one fact that disputes or answers it without changing it.
+ * Its text is the content of its own source, which carries no access label; it is never updated
+ * or deleted, and a purge of its source leaves it with the marker.
+ */
+export type Annotation = {
+  readonly id: string;
+  readonly namespace: Namespace;
+  readonly factId: FactId;
+  readonly kind: 'amendment_request' | 'amendment_denial' | 'statement_of_disagreement' | 'rebuttal';
+  readonly sourceId: SourceId;
+  readonly createdAt: Timestamp;
 };
 
 export type ChangeSet = {
@@ -589,6 +605,8 @@ export type Change =
   | { readonly kind: 'unarchive_fact'; readonly factId: FactId }
   /** Phase 2 (FL-043). Stores a pending proposal. Changes no fact. */
   | { readonly kind: 'record_proposal'; readonly proposal: ProposedChange }
+  /** FL-115. Links an annotation to a fact; its fact and its source must exist. Audit action `fact.annotated` on the fact, detail `{ annotationId }`. */
+  | { readonly kind: 'record_annotation'; readonly annotation: Annotation }
   /** Phase 2 (FL-043). Decides a pending proposal, once, at the change set's `occurredAt`. */
   | { readonly kind: 'decide_proposal'; readonly proposalId: string; readonly decision: 'approved' | 'rejected' };
 
@@ -1017,6 +1035,7 @@ export declare function rejectProposedChange(
 ): Promise<Result<{ readonly proposalId: string }>>;
 ```
 
+- **An annotation is recorded in order (FL-115, ADR 0036).** `recordAnnotation(deps, { namespace, trigger, factId, kind, text })` reads the fact with the access of `deps.caller`, answers `not_found` for one it may not read, refuses an empty text and a kind out of order with `invalid_input` (a denial needs an earlier request on the fact, a statement of disagreement an earlier denial, a rebuttal an earlier statement), and commits the source of kind `annotation` that holds the text and one `record_annotation` change under the operation `annotation`, reason code `annotated`. It changes no fact.
 - **A proposal holds the operation's input, not its change set (FL-043).** `proposeChange` reads the stored fact, which must be live, refuses a succession that would end it before it began, and commits the source and one `record_proposal` change under the operation `proposal`, with the caller's trigger and reason code. `approveProposedChange` requires the trigger `person`, reads the pending proposal, refuses one whose source was purged with `invalid_input`, and builds the change set of `endFact` or `invalidateFact` from its stored input at that moment (a retraction is `invalidateFact` with no replacement, and a succession with no new fact is `endFact` with no successor, FL-095), with the source recorded with the proposal, which is not recorded again; it adds one `decide_proposal` change and commits both together, under the operation `succession` or `correction` and the proposal's reason code. The facts it writes are therefore recorded at the time of approval, and a known-at question between proposal and approval returns the stored fact unchanged. `rejectProposedChange` requires the trigger `person` and commits one `decide_proposal` change under the operation `proposal`, reason code `requested`. Errors: `invalid_input` for another trigger, `not_found` for a proposal never made in the namespace, `already_exists` for one already decided (told apart by the proposal's audit entries), `already_invalidated` and `conflict` at approval, which leave the proposal pending, `storage_failed`. Who may decide is not checked before the regulated domains ([ADR 0011](adr/0011-namespace-on-every-row.md)).
 
 - **Verification is recorded, not applied.** `recordVerification` (FL-049) commits one `record_verification` change under the operation `verification`, which appends a row to the `fact_verification` table: fact, outcome, method, time. Its audit entry, action `fact.verified`, targets the fact, with `detail` `{ verificationId }`; the outcome and the method are in the row, not in the entry. The reason code for a scheduled check is `verification_due`.
