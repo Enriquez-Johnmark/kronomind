@@ -122,7 +122,8 @@ export type ReadRecord = {
   readonly namespace: Namespace;
   readonly callerId: string | null;
   readonly readAt: Timestamp;
-  readonly kind: 'recall' | 'fact_history' | 'list_proposals' | 'refused';
+  /** 'record_fact' from FL-114: the facts a recording answers with. */
+  readonly kind: 'recall' | 'fact_history' | 'list_proposals' | 'record_fact' | 'refused';
   /** 'ok', the code of the error the read answered, or 'unauthorized' for a refused request. */
   readonly outcome: 'ok' | 'unauthorized' | ErrorCode;
   readonly factIds: readonly FactId[];
