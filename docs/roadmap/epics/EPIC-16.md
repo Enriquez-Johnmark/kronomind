@@ -68,7 +68,7 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 | FL-114 | Recording a fact is a read | 6 | None | Completed |
 | FL-115 | Annotations in the store and the read path | 6 | FL-112 | Completed |
 | FL-116 | Annotations recorded by a person and by a caller | 6 | FL-115 | Completed |
-| FL-117 | Merge proposals under human approval | 6 | FL-113 | Pending |
+| FL-117 | Merge proposals under human approval | 6 | FL-113 | Completed |
 | FL-118 | An invented patient with a disputed fact and a duplicate record | 6 | FL-114, FL-116, FL-117 | Pending |
 
 ### FL-111: The right to amend and FHIR R4 read in primary sources
@@ -350,7 +350,7 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | FL-113 |
 | Requirements | REQ-34 |
@@ -379,13 +379,25 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 - [`data.md`](../../../.claude/rules/data.md).
 
 **Acceptance criteria.**
-- [ ] Contract tests record, list and decide merge proposals in both stores.
-- [ ] A job test proposes, and does not propose a rejected pair again.
-- [ ] `pnpm check` passes.
+- [x] Contract tests record, list and decide merge proposals in both stores.
+- [x] A job test proposes, and does not propose a rejected pair again.
+- [x] `pnpm check` passes.
 
 **Validation.** The contract suite, job and command tests, and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-29 in a cloud session on Linux x64 with Node.js 22, test-first with the `tdd` skill, to ADR 0037. The owner accepted the author's recommendations in advance; the decisions taken that way are that a merge proposal reuses the audit actions `proposal.recorded`, `proposal.approved` and `proposal.rejected`; that approving commits the merge and the decision together, so a refused merge leaves the proposal pending; that the job counts a new proposal as flagged, with the reason `merge_proposed` and its identifier; and that `proposals list` names both entities, read in one pass over the namespace's entities when a merge proposal is pending.
+
+- **The store** (`d7482b1`): `EntityMergeProposal`, the changes `record_merge_proposal` and `decide_merge_proposal`, `MemoryStore.listEntityMergeProposals`, and migration `0018_add_proposed_entity_merge.sql`, in both stores.
+- **The operations** (`fefeaf6`): `proposeEntityMerge`, `approveEntityMergeProposal` and `rejectEntityMergeProposal`, the last two for a person only.
+- **The job** (`1f7c8dc`): under `human_approval`, `findDuplicateEntities` proposes a pair it finds to be the same, and skips a pair that has a proposal, pending or decided.
+- **The command** (`bdcdc55`): `proposals list`, `approve` and `reject` take merge proposals too.
+- **The seams:** contract cases F1 to F4 in both stores, raising the registered count from 124 to 128: a proposal recorded pending and listed, decided once, refused for an unknown entity or a taken identifier, and approved in one commit with its merge, or neither; `merge-proposal-migration.test.ts`; three operation tests; two job tests, proposing once and never again after a rejection; three command tests on an in-memory store. Each was seen red before it was made green, but the migration test, written after the migration; by hand, the trigger without the clause on `from_entity_id` failed it, as did approval without its decision the operation test. Both were restored.
+- **The documentation** (`57d814d`): `INTERFACES.md`, `SCHEMA.md`, `SYSTEM-BOUNDARIES.md` and the MCP server's guide.
+- **CI:** run 284, on `57d814d`, passed every job.
+- **Not run:** Node.js 24 and 26 locally.
+- **`pnpm check`:** 168 test files and 1,649 tests passed.
 
 ### FL-118: An invented patient with a disputed fact and a duplicate record
 
