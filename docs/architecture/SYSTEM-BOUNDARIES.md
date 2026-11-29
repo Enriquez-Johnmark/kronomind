@@ -23,7 +23,7 @@ apps/mcp-server ──► graph-rag ─────► core ◄── storage
      └───────────────────────────────────────────┘
 ```
 
-`adapters` holds the domain adapters, one module per domain, from the healthcare proof on ([ADR 0026](adr/0026-healthcare-proof-before-phase-4.md)). It sits beside `maintenance` in the drawing: the app imports it, and it imports `core`.
+`adapters` holds the domain adapters, one module per domain, from the healthcare proof on ([ADR 0026](adr/0026-healthcare-proof-before-phase-4.md)). It sits beside `maintenance` in the drawing: the app imports it, and it imports `core` and `graph-rag`. From FL-124 it holds the software development domain too, so that `graph-rag` knows no domain (REQ-31).
 
 `embedder` holds the local `Embedder`, and `transport-json` the JSON shapes that both apps read and answer with: a fact's input and output, a recall, a fact's history. Each moved out of `apps/mcp-server` when `apps/api` became their second user (FL-107). The graph-rag, maintenance and storage packages may not import either.
 
@@ -76,7 +76,7 @@ The test helpers are ordinary exports of the one `index.ts`. They import no test
 | Group | Exports |
 |---|---|
 | Use cases | `remember`, `recordStructuredFacts`, `changeFact`, `recall`, `getFactHistory`, and from phase 2 `giveFeedback`, with their input and output types; from phase 4 `listPendingProposals`, with `PendingProposal`, which records a caller's read as `recall` and `getFactHistory` do (FL-109) |
-| Domain | `softwareDevelopmentDomain`, and from phase 3 the checks the verification job takes from it: `findSymbolNames` (FL-071), and `readDependencyVersion` and `describeDependencyVersion` (FL-062) |
+| Verification checks, phase 3 | `readDependencyVersion` and `describeDependencyVersion`, which the verification job uses (FL-062). No domain is defined here: the software development domain is in `@kronomind/adapters` from FL-124 |
 | Secret check, phase 3 | `checkForSecrets`, with `CheckedField`: the check of FL-022, passed by the composition root to the LLM verification rung of `@kronomind/maintenance`, which may not import this package, so that no file it matches is sent to the LLM (FL-051) |
 | Retrieval eval | `recallWithSettings`, with `RecallSettings` and `DEFAULT_RECALL_SETTINGS`: recall with explicit lane weights, lane list length and fusion constant, for the eval in `apps/mcp-server/evals/` (FL-033) |
 
@@ -86,7 +86,8 @@ Rank fusion and entity resolution are internal.
 
 | Group | Exports |
 |---|---|
-| Domains | `healthcareDomain`, for a proof on invented data only (FL-091) |
+| Domains | `softwareDevelopmentDomain`, with `EXACT_NAME_ENTITY_TYPES`, `PATH_VALUED_PREDICATES` and `findSymbolNames` (FL-071), moved from `graph-rag` in FL-124; `healthcareDomain`, for a proof on invented data only (FL-091) |
+| Code base map | `recordCodebaseMap`, with `CodebaseReader`, `CodebaseMapCounts` and `MAP_FILE_SIZE_LIMIT`, and `readDeclarations`, `isMappedSourcePath` and `Declaration` (FL-084), moved from `graph-rag` in FL-124 because they record the software development domain's `defined_in` facts |
 | FHIR import | `importFhirResources`, with `ImportFhirResourcesInput`, `FhirImportEntry` and `FhirImportOutcome` (FL-092) |
 
 ### `@kronomind/storage`
