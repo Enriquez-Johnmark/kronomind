@@ -348,6 +348,10 @@ One row per succession, correction or retraction held for a person to decide, un
 
 [ADR 0037](adr/0037-an-entity-merge-waits-for-a-person-under-human-approval.md): one row per merge proposal: an identifier, the namespace, the entity to merge and the one it would be merged into (they differ), the reason code, `proposed_at`, `state` (`pending`, `approved` or `rejected`) and `decided_at`, set exactly when the state is not pending. Triggers refuse every delete and every update but deciding a pending proposal once, which may change nothing else. It holds no text, so purge never reaches it. The `record_merge_proposal` and `decide_merge_proposal` changes write one audit entry each, target kind `proposal`, actions `proposal.recorded`, `proposal.approved` and `proposal.rejected`.
 
+### `change_set_caller`, migration `0019_add_change_set_caller.sql` (FL-120)
+
+[ADR 0038](adr/0038-a-change-names-the-caller-it-was-made-for.md): one row per change set made for a caller: `operation_id`, the identifier its audit entries share, as the primary key; the namespace; and `caller_id`, a reference to `caller`. The commit writes it after applying the changes and checking the single-value rule, before the audit entries, in the same transaction, only when `ChangeSet.callerId` is not null, and refuses with `not_found` a caller that is not of the change set's namespace. `listAuditEntries` reads it with a left join on the operation identifier and the namespace, so an entry of a change set with no caller, or committed before this migration, has `callerId` null. Triggers refuse every update and every delete. It holds no text, so purge never reaches it.
+
 ## Planned additions
 
 None remain. Every addition planned for phases 2 and 3 is now a migration, described under "Added by later migrations". An alias table was planned and is left out by [ADR 0021](adr/0021-no-alias-table-merges-serve-as-aliases.md).
