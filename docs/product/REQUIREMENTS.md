@@ -70,7 +70,7 @@ The consolidated list of what Kronomind must do, with the epics and work items t
 | REQ-31 | The core is generic: only a domain adapter knows its domain | prompt s.2 | Yes | EPIC-04 (phase 1), EPIC-10 (phase 4) | FL-006, FL-018, FL-021; none yet for phase 4 |
 | REQ-32 | A Postgres adapter with pgvector passes the storage contract suite, and an HTTP API exposes the use cases | prompt s.3 | Yes, in phase 4 | EPIC-10, EPIC-15 | FL-101, FL-102, FL-103, FL-106, FL-107 |
 | REQ-33 | Document management: a document adapter, a Python worker that turns PDF files and scans (OCR) into text to be remembered, a human approval flow, and keeping organisations' memory apart (multi-tenancy), built on namespaces | prompt s.3 | Yes, in phase 5 | EPIC-11 | None yet |
-| REQ-34 | Domain adapters for seven further domains; regulated ones need human-approved correction, per-fact access control and private deployment | prompt appendix A | Yes, in phase 6 | EPIC-12, EPIC-13, EPIC-14, EPIC-15, EPIC-16 | FL-088, FL-089, FL-091, FL-092, FL-093, FL-094, FL-096, FL-097, FL-098, FL-099, FL-100, FL-101, FL-103, FL-104, FL-105, FL-106, FL-107, FL-108, FL-109, FL-110, FL-111, FL-112, FL-113, FL-114, FL-115, FL-116, FL-117, FL-118 |
+| REQ-34 | Domain adapters for seven further domains; regulated ones need human-approved correction, per-fact access control and private deployment | prompt appendix A | Yes, in phase 6 | EPIC-12, EPIC-13, EPIC-14, EPIC-15, EPIC-16, EPIC-17 | FL-088, FL-089, FL-091, FL-092, FL-093, FL-094, FL-096, FL-097, FL-098, FL-099, FL-100, FL-101, FL-103, FL-104, FL-105, FL-106, FL-107, FL-108, FL-109, FL-110, FL-111, FL-112, FL-113, FL-114, FL-115, FL-116, FL-117, FL-118, FL-119, FL-120, FL-121 |
 
 Notes on the mapping:
 
