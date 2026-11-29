@@ -55,6 +55,28 @@ Every change made for a **caller** names that caller, so the audit log says who 
 
 None. The owner decided the design on 2026-11-29 (FL-119).
 
+## Review
+
+On 2026-11-29, after FL-121, the `code-review` skill reviewed everything since `850f7a3` on two axes, standards and spec, each by an agent with a fresh context. The owner had accepted the author's recommendations in advance.
+
+- **Fixed** (`7284d7c`, `0bd4710`, `42dc014`):
+  - the commit's check of a caller read its namespace and compared it in code, against "every query filters on `namespace`"; the query now filters on it;
+  - contract case O2 checked only the audit entries of a refused change set; it now checks that the fact is unchanged too;
+  - no single fact's history showed two clinicians, as the success criteria ask; the API test now has one caller request an amendment and the other deny it;
+  - no test showed that a correction names its caller, or that MCP names none; one test of `invalidateFact` and one of the MCP history tool now do;
+  - one test checked both triggers; there is now one per trigger;
+  - the API's README said the caller is stored once per change; it is once per change set;
+  - the count comment of the contract suite listed some groups only; it now says what it counts.
+- **Not pursued, with the reason:**
+  - `deps.caller?.id ?? null` is written in each operation, as `readAccessOf` is called in each read; a helper would hide a one-line expression;
+  - the purge command, the archiving job and the duplicate job each write `{ ...deps, caller: null }` with a comment, which says at the call that they have no caller;
+  - the caller's identifier stays a string, as in `Caller` and `ReadRecord`;
+  - the three change-set builders take `callerId` beside `operationId` and `occurredAt`; bundling them is a change to every builder for no rule;
+  - `change_set_caller` is keyed by the operation identifier alone, which is unique in the whole database, and its join also names the namespace, so that no join crosses namespaces;
+  - a revision over the API is not tested, because the API has no route that revises a fact; the correction test covers the shared path;
+  - the first FL-120 commit spans several packages, because the change set's type forces it; history is not rewritten.
+- **CI:** runs 292 to 295, on the work items, and run 296, on `42dc014` with the review's fixes, passed every job on Linux and macOS with Node 22 and 26. `pnpm check` in the session: 173 test files and 1,674 tests passed.
+
 ## Work items
 
 | ID | Title | Phase | Depends on | Status |
