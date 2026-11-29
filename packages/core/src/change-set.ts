@@ -9,6 +9,7 @@ import {
   SourceIdSchema,
   SourceSchema,
 } from './fact.ts';
+import { EntityMergeProposalSchema } from './entity-merge-proposal.ts';
 import { EntityMergeSchema } from './entity-merge.ts';
 import { FactVerificationSchema } from './fact-verification.ts';
 import { FeedbackSchema } from './feedback.ts';
@@ -90,6 +91,18 @@ export const ChangeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('unarchive_fact'), factId: FactIdSchema }).readonly(),
   /** Phase 2 (FL-043). Stores a pending proposal. Changes no fact. Its stored fact must exist. */
   z.strictObject({ kind: z.literal('record_proposal'), proposal: ProposedChangeSchema }).readonly(),
+  /** FL-117, ADR 0037. Stores a pending merge proposal. Changes no entity. Both entities must exist. */
+  z
+    .strictObject({ kind: z.literal('record_merge_proposal'), proposal: EntityMergeProposalSchema })
+    .readonly(),
+  /** FL-117. Decides a pending merge proposal, once, at the change set's `occurredAt`. */
+  z
+    .strictObject({
+      kind: z.literal('decide_merge_proposal'),
+      proposalId: z.string().min(1),
+      decision: z.enum(['approved', 'rejected']),
+    })
+    .readonly(),
   /** FL-115, ADR 0036. Links an annotation to a fact. Changes no fact. Its fact and its source must exist. */
   z.strictObject({ kind: z.literal('record_annotation'), annotation: AnnotationSchema }).readonly(),
   /** Phase 2 (FL-043). Decides a pending proposal, once, at the change set's `occurredAt`. */
@@ -128,6 +141,10 @@ function findForeignRow(namespace: string, change: Change): string | null {
       return change.proposal.namespace === namespace ? null : `proposal ${change.proposal.id}`;
     case 'record_annotation':
       return change.annotation.namespace === namespace ? null : `annotation ${change.annotation.id}`;
+    case 'record_merge_proposal':
+      return change.proposal.namespace === namespace ? null : `merge proposal ${change.proposal.id}`;
+    case 'decide_merge_proposal':
+      return null;
     case 'record_feedback':
       return change.feedback.namespace === namespace ? null : `feedback ${change.feedback.id}`;
     case 'record_verification':

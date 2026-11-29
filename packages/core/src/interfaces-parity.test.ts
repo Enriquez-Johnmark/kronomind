@@ -8,6 +8,7 @@ import type { Change, ChangeSet, CommitReceipt } from './change-set.ts';
 import type { Domain, PredicateDefinition } from './domain.ts';
 import type { Embedder } from './embedder.ts';
 import type { EntityMerge } from './entity-merge.ts';
+import type { EntityMergeProposal } from './entity-merge-proposal.ts';
 import type { FactUsage } from './fact-usage.ts';
 import type { FactVerification } from './fact-verification.ts';
 import type { Feedback } from './feedback.ts';
@@ -162,6 +163,18 @@ type RefAuditEntry = {
 
 type RefTimeFilter = { readonly validAt: Timestamp; readonly knownAt: Timestamp };
 
+/** FL-117, ADR 0037. A merge of two entities held for a person. */
+type RefEntityMergeProposal = {
+  readonly id: string;
+  readonly namespace: RefNamespace;
+  readonly fromEntityId: RefEntityId;
+  readonly intoEntityId: RefEntityId;
+  readonly reasonCode: RefReasonCode;
+  readonly proposedAt: Timestamp;
+  readonly state: 'pending' | 'approved' | 'rejected';
+  readonly decidedAt: Timestamp | null;
+};
+
 /** FL-115, ADR 0036. A note linked to one fact, with its text in its own source. */
 type RefAnnotation = {
   readonly id: string;
@@ -211,6 +224,12 @@ type RefChange =
   | { readonly kind: 'unarchive_fact'; readonly factId: RefFactId }
   | { readonly kind: 'record_proposal'; readonly proposal: RefProposedChange }
   | { readonly kind: 'record_annotation'; readonly annotation: RefAnnotation }
+  | { readonly kind: 'record_merge_proposal'; readonly proposal: RefEntityMergeProposal }
+  | {
+      readonly kind: 'decide_merge_proposal';
+      readonly proposalId: string;
+      readonly decision: 'approved' | 'rejected';
+    }
   | {
       readonly kind: 'decide_proposal';
       readonly proposalId: string;
@@ -462,6 +481,9 @@ interface RefMemoryStore {
     readonly digest: string;
   }): Promise<Result<RefCaller | null>>;
   recordRead(record: RefReadRecord): Promise<Result<null>>;
+  listEntityMergeProposals(query: {
+    readonly namespace: RefNamespace;
+  }): Promise<Result<readonly RefEntityMergeProposal[]>>;
   listReadRecords(query: {
     readonly namespace: RefNamespace;
     readonly callerId: string | null;
@@ -552,6 +574,7 @@ const parity: {
   readonly CallerToken: Same<CallerToken, RefCallerToken>;
   readonly ReadRecord: Same<ReadRecord, RefReadRecord>;
   readonly Annotation: Same<Annotation, RefAnnotation>;
+  readonly EntityMergeProposal: Same<EntityMergeProposal, RefEntityMergeProposal>;
   readonly Change: Same<Change, RefChange>;
   readonly ChangeSet: Same<ChangeSet, RefChangeSet>;
   readonly CommitReceipt: Same<CommitReceipt, RefCommitReceipt>;
@@ -586,6 +609,7 @@ const parity: {
   CallerToken: true,
   ReadRecord: true,
   Annotation: true,
+  EntityMergeProposal: true,
   Change: true,
   ChangeSet: true,
   CommitReceipt: true,
@@ -600,6 +624,6 @@ describe('the types derived from the schemas', () => {
   it('have the shapes that INTERFACES.md commits to', () => {
     // The real check is the type of `parity` above, made by the compiler.
     expect(Object.values(parity).every((same) => same === true)).toBe(true);
-    expect(Object.keys(parity)).toHaveLength(33);
+    expect(Object.keys(parity)).toHaveLength(34);
   });
 });

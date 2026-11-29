@@ -92,6 +92,7 @@ export function openSqliteMemoryStore(options: SqliteMemoryStoreOptions): Result
       listStaleFacts: (query) => read(() => reads.listStaleFacts(query)),
       listOrphanedFacts: (query) => read(() => reads.listOrphanedFacts(query)),
       listEntityMerges: (query) => read(() => ok(reads.listEntityMerges(query))),
+      listEntityMergeProposals: (query) => read(() => ok(reads.listEntityMergeProposals(query))),
       listPendingProposals: (query) => read(() => ok(reads.listPendingProposals(query))),
       recordFactUsage: (usage) => {
         try {

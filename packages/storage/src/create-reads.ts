@@ -17,6 +17,8 @@ import { CONFIDENCE_AT_KNOWN_AT, LATEST_CONFIDENCE } from './confidence-columns.
 import { resolveEntityIdsOfArray, sameEntityIds, sameEntityIdsOfArray } from './entity-resolution-sql.ts';
 import { type EmbeddingModel, toBlob } from './embedding-model.ts';
 import {
+  type EntityMergeProposalRow,
+  toEntityMergeProposal,
   type AnnotationRow,
   type AuditRow,
   type EntityMergeRow,
@@ -133,6 +135,9 @@ export type SqliteReads = {
   readonly listEntityMerges: (
     query: Parameters<MemoryStore['listEntityMerges']>[0],
   ) => ReturnType<typeof toEntityMerge>[];
+  readonly listEntityMergeProposals: (
+    query: Parameters<MemoryStore['listEntityMergeProposals']>[0],
+  ) => ReturnType<typeof toEntityMergeProposal>[];
   readonly listFeedback: (
     query: Parameters<MemoryStore['listFeedback']>[0],
   ) => ReturnType<typeof toFeedback>[];
@@ -268,6 +273,10 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
     `SELECT id, namespace, stored_fact_id, kind, changed_at, new_fact, source_id, reason_code,
             proposed_at, state, decided_at
      FROM proposed_change WHERE namespace = ? AND state = 'pending' ORDER BY proposed_at, rowid`,
+  );
+  const selectMergeProposals = db.prepare<[string], EntityMergeProposalRow>(
+    `SELECT id, namespace, from_entity_id, into_entity_id, reason_code, proposed_at, state, decided_at
+     FROM proposed_entity_merge WHERE namespace = ? ORDER BY proposed_at, rowid`,
   );
   const selectMerges = db.prepare<[string], EntityMergeRow>(
     `SELECT id, namespace, from_entity_id, into_entity_id, merged_at, undone_at FROM entity_merge
@@ -497,6 +506,10 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
 
     listEntityMerges(query) {
       return selectMerges.all(query.namespace).map(toEntityMerge);
+    },
+
+    listEntityMergeProposals(query) {
+      return selectMergeProposals.all(query.namespace).map(toEntityMergeProposal);
     },
 
     listFeedback(query) {

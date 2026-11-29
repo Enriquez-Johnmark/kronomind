@@ -75,6 +75,8 @@ export type { ValidPeriod } from './valid-period.ts';
 export { matchesTimeFilter, periodsOverlap } from './valid-period.ts';
 export type { ReadAccess } from './read-access.ts';
 export { canReadFact, canReadSource, readAccessOf } from './read-access.ts';
+export type { EntityMergeProposal } from './entity-merge-proposal.ts';
+export { EntityMergeProposalSchema } from './entity-merge-proposal.ts';
 export type { ReadKind, ReadOutcome, ReadRecord } from './read-record.ts';
 export { READ_KINDS, ReadOutcomeSchema, ReadRecordSchema } from './read-record.ts';
 export { createFakeEmbedder } from './create-fake-embedder.ts';

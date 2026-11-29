@@ -154,6 +154,15 @@ const NOT_CONTENT_COLUMNS = [
   'annotation.kind',
   'annotation.source_id',
   'annotation.created_at',
+  // A merge proposal names two entities and holds no text (ADR 0037).
+  'proposed_entity_merge.id',
+  'proposed_entity_merge.namespace',
+  'proposed_entity_merge.from_entity_id',
+  'proposed_entity_merge.into_entity_id',
+  'proposed_entity_merge.reason_code',
+  'proposed_entity_merge.proposed_at',
+  'proposed_entity_merge.state',
+  'proposed_entity_merge.decided_at',
 ];
 
 function listTables(db: Database.Database): string[] {

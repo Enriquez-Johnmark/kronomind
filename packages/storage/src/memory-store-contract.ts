@@ -10,6 +10,7 @@ import type {
   Change,
   ChangeSet,
   Entity,
+  EntityMergeProposal,
   Fact,
   FactVerification,
   FactWithSources,
@@ -2090,6 +2091,142 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
         detail: { annotationId: 'a-1' },
       },
     ]);
+  });
+
+  // --- Merge proposals (FL-117, ADR 0037) ---
+  const createSecondRepository = async () => {
+    const created = await store.commit(
+      changeSet('op-e2', '2026-06-01', [
+        { kind: 'create_entity', entity: entity('e-repo-2', 'example-two') },
+      ]),
+    );
+    if (!created.ok) throw new Error(created.error.message);
+  };
+  const mergeProposal = (id: string, day: string): EntityMergeProposal => ({
+    id,
+    namespace: NAMESPACE,
+    fromEntityId: 'e-repo-2',
+    intoEntityId: 'e-repo',
+    reasonCode: 'same_entity',
+    proposedAt: at(day),
+    state: 'pending',
+    decidedAt: null,
+  });
+  const proposingMerge = (proposed: EntityMergeProposal): ChangeSet =>
+    changeSet(
+      `op-${proposed.id}`,
+      proposed.proposedAt.slice(0, 10),
+      [{ kind: 'record_merge_proposal', proposal: proposed }],
+      {
+        operation: 'proposal',
+        trigger: 'maintenance',
+        reasonCode: 'same_entity',
+      },
+    );
+  const decidingMerge = (
+    operationId: string,
+    day: string,
+    proposalId: string,
+    decision: 'approved' | 'rejected',
+  ) =>
+    changeSet(operationId, day, [{ kind: 'decide_merge_proposal', proposalId, decision }], {
+      operation: 'proposal',
+      trigger: 'person',
+      reasonCode: 'requested',
+    });
+  const mergeProposals = async () => {
+    const listed = await store.listEntityMergeProposals({ namespace: NAMESPACE });
+    if (!listed.ok) throw new Error(listed.error.message);
+    return listed.value;
+  };
+
+  test('F1: a merge proposal is recorded pending, listed oldest first in its namespace, and merges nothing', async () => {
+    await createSecondRepository();
+    const second = mergeProposal('mp-2', '2026-06-03');
+    const first = mergeProposal('mp-1', '2026-06-02');
+
+    const results = [await store.commit(proposingMerge(second)), await store.commit(proposingMerge(first))];
+    const merges = await store.listEntityMerges({ namespace: NAMESPACE });
+    const elsewhere = await store.listEntityMergeProposals({ namespace: 'repo:other' });
+
+    expect(results.map((result) => result.ok)).toEqual([true, true]);
+    expect(await mergeProposals()).toEqual([first, second]);
+    expect(merges.ok && merges.value).toEqual([]);
+    expect(elsewhere.ok && elsewhere.value).toEqual([]);
+  });
+
+  test('F2: a merge proposal is decided once, and a second decision or an unknown one is refused', async () => {
+    await createSecondRepository();
+    expect((await store.commit(proposingMerge(mergeProposal('mp-1', '2026-06-02')))).ok).toBe(true);
+
+    const rejected = await store.commit(decidingMerge('op-d1', '2026-06-03', 'mp-1', 'rejected'));
+    const again = await commitCode(store, decidingMerge('op-d2', '2026-06-04', 'mp-1', 'approved'));
+    const unknown = await commitCode(store, decidingMerge('op-d3', '2026-06-04', 'mp-unknown', 'approved'));
+
+    expect(rejected.ok).toBe(true);
+    expect([again, unknown]).toEqual(['already_exists', 'not_found']);
+    expect((await mergeProposals()).map(({ state, decidedAt }) => [state, decidedAt])).toEqual([
+      ['rejected', at('2026-06-03')],
+    ]);
+  });
+
+  test('F3: a merge proposal naming an unknown entity, or with a taken identifier, is refused', async () => {
+    await createSecondRepository();
+    expect((await store.commit(proposingMerge(mergeProposal('mp-1', '2026-06-02')))).ok).toBe(true);
+
+    const unknownEntity = await commitCode(
+      store,
+      proposingMerge({ ...mergeProposal('mp-2', '2026-06-02'), fromEntityId: 'e-unknown' }),
+    );
+    const taken = await commitCode(store, proposingMerge(mergeProposal('mp-1', '2026-06-03')));
+
+    expect([unknownEntity, taken]).toEqual(['not_found', 'already_exists']);
+  });
+
+  test('F4: approving a merge proposal and merging the pair in one commit does both, or neither', async () => {
+    await createSecondRepository();
+    expect((await store.commit(proposingMerge(mergeProposal('mp-1', '2026-06-02')))).ok).toBe(true);
+    const merge = (id: string, into: string) => ({
+      kind: 'merge_entities' as const,
+      merge: {
+        id,
+        namespace: NAMESPACE,
+        fromEntityId: 'e-repo-2',
+        intoEntityId: into,
+        mergedAt: at('2026-06-03'),
+        undoneAt: null,
+      },
+      singleValuedPredicates: [DATABASE, NODE],
+    });
+    const decision = {
+      kind: 'decide_merge_proposal' as const,
+      proposalId: 'mp-1',
+      decision: 'approved' as const,
+    };
+
+    const refused = await commitCode(
+      store,
+      changeSet('op-bad', '2026-06-03', [merge('m-bad', 'e-unknown'), decision], {
+        operation: 'merge',
+        trigger: 'person',
+        reasonCode: 'same_entity',
+      }),
+    );
+    const stillPending = (await mergeProposals()).map(({ state }) => state);
+    const approved = await store.commit(
+      changeSet('op-ok', '2026-06-03', [merge('m-1', 'e-repo'), decision], {
+        operation: 'merge',
+        trigger: 'person',
+        reasonCode: 'same_entity',
+      }),
+    );
+    const merges = await store.listEntityMerges({ namespace: NAMESPACE });
+
+    expect(refused).not.toBe(null);
+    expect(stillPending).toEqual(['pending']);
+    expect(approved.ok).toBe(true);
+    expect((await mergeProposals()).map(({ state }) => state)).toEqual(['approved']);
+    expect(merges.ok && merges.value.map((made) => made.id)).toEqual(['m-1']);
   });
 
   // --- A unit beside a value (FL-099, ADR 0028) ---

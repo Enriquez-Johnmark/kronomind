@@ -12,6 +12,7 @@ import type {
   TimeFilter,
 } from './fact.ts';
 import type { EntityMerge } from './entity-merge.ts';
+import type { EntityMergeProposal } from './entity-merge-proposal.ts';
 import type { FactUsage } from './fact-usage.ts';
 import type { FactVerification } from './fact-verification.ts';
 import type { Feedback } from './feedback.ts';
@@ -201,6 +202,11 @@ export interface MemoryStore {
     readonly readUntil: Timestamp | null;
     readonly limit: number;
   }): Promise<Result<readonly ReadRecord[]>>;
+
+  /** FL-117, ADR 0037. Every merge proposal of the namespace, decided ones included, oldest first. */
+  listEntityMergeProposals(query: {
+    readonly namespace: Namespace;
+  }): Promise<Result<readonly EntityMergeProposal[]>>;
 
   /** Phase 3. Every merge of the namespace, undone ones included, in the order they were made. */
   listEntityMerges(query: { readonly namespace: Namespace }): Promise<Result<readonly EntityMerge[]>>;

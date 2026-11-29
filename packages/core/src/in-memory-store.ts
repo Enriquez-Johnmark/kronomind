@@ -13,6 +13,7 @@ import {
   type TimeFilter,
 } from './fact.ts';
 import type { EntityMerge } from './entity-merge.ts';
+import type { EntityMergeProposal } from './entity-merge-proposal.ts';
 import type { FactUsage } from './fact-usage.ts';
 import type { FactVerification } from './fact-verification.ts';
 import type { Feedback } from './feedback.ts';
@@ -59,6 +60,8 @@ type State = {
   readonly proposals: ProposedChange[];
   /** Annotations in the order they were recorded (FL-115). */
   readonly annotations: Annotation[];
+  /** Merge proposals in the order they were proposed, decided ones included (FL-117). */
+  readonly mergeProposals: EntityMergeProposal[];
   /** The size of the vectors held, once the first one is recorded. */
   dimensions: number | null;
 };
@@ -79,6 +82,7 @@ function createEmptyState(): State {
     archives: [],
     proposals: [],
     annotations: [],
+    mergeProposals: [],
     dimensions: null,
   };
 }
@@ -100,6 +104,7 @@ function copyState(state: State): State {
     archives: [...state.archives],
     proposals: [...state.proposals],
     annotations: [...state.annotations],
+    mergeProposals: [...state.mergeProposals],
     dimensions: state.dimensions,
   };
 }
@@ -109,7 +114,10 @@ function entityKey(namespace: Namespace, type: string, name: string): string {
 }
 
 const ACTION_OF_CHANGE: {
-  readonly [Kind in Exclude<Change['kind'], 'purge_content' | 'decide_proposal'>]: AuditAction;
+  readonly [Kind in Exclude<
+    Change['kind'],
+    'purge_content' | 'decide_proposal' | 'decide_merge_proposal'
+  >]: AuditAction;
 } = {
   create_entity: 'entity.created',
   record_source: 'source.recorded',
@@ -125,13 +133,14 @@ const ACTION_OF_CHANGE: {
   unarchive_fact: 'fact.unarchived',
   record_proposal: 'proposal.recorded',
   record_annotation: 'fact.annotated',
+  record_merge_proposal: 'proposal.recorded',
 };
 
 /** What happened to the target of a change. A purge's action depends on what it purged. */
 function actionOf(change: Change): AuditAction {
   if (change.kind === 'purge_content')
     return change.targetKind === 'source' ? 'source.purged' : 'fact.purged';
-  if (change.kind === 'decide_proposal')
+  if (change.kind === 'decide_proposal' || change.kind === 'decide_merge_proposal')
     return change.decision === 'approved' ? 'proposal.approved' : 'proposal.rejected';
   return ACTION_OF_CHANGE[change.kind];
 }
@@ -168,6 +177,10 @@ function targetOf(change: Change): {
       return { targetKind: 'proposal', targetId: change.proposal.id };
     case 'record_annotation':
       return { targetKind: 'fact', targetId: change.annotation.factId };
+    case 'record_merge_proposal':
+      return { targetKind: 'proposal', targetId: change.proposal.id };
+    case 'decide_merge_proposal':
+      return { targetKind: 'proposal', targetId: change.proposalId };
     case 'decide_proposal':
       return { targetKind: 'proposal', targetId: change.proposalId };
     default: {
@@ -277,6 +290,10 @@ function detailOf(change: Change, changes: readonly Change[], before: State): Au
       return { storedFactId: change.proposal.storedFactId };
     case 'record_annotation':
       return { annotationId: change.annotation.id };
+    case 'record_merge_proposal':
+      return { fromEntityId: change.proposal.fromEntityId, intoEntityId: change.proposal.intoEntityId };
+    case 'decide_merge_proposal':
+      return null;
     case 'decide_proposal':
       return null;
     default: {
@@ -705,6 +722,44 @@ function applyChange(draft: State, changeSet: ChangeSet, change: Change): Failur
         );
       }
       draft.annotations.push(annotation);
+      return null;
+    }
+    case 'record_merge_proposal': {
+      const { proposal } = change;
+      if (draft.mergeProposals.some((known) => known.id === proposal.id)) {
+        return err('already_exists', `The identifier ${proposal.id} is already used by a merge proposal.`);
+      }
+      for (const entityId of [proposal.fromEntityId, proposal.intoEntityId]) {
+        if (draft.entities.get(entityId)?.namespace !== namespace) {
+          return err('not_found', `The entity ${entityId} does not exist.`);
+        }
+      }
+      if (proposal.state !== 'pending' || proposal.decidedAt !== null) {
+        return err(
+          'invalid_input',
+          `The merge proposal ${proposal.id} is recorded pending, with no decision.`,
+        );
+      }
+      draft.mergeProposals.push(proposal);
+      return null;
+    }
+    case 'decide_merge_proposal': {
+      const index = draft.mergeProposals.findIndex(
+        (known) => known.id === change.proposalId && known.namespace === namespace,
+      );
+      const known = draft.mergeProposals[index];
+      if (known === undefined)
+        return err('not_found', `No merge proposal ${change.proposalId} in this namespace.`);
+      if (known.state !== 'pending') {
+        return err('already_exists', `The merge proposal ${change.proposalId} was already ${known.state}.`);
+      }
+      if (changeSet.occurredAt < known.proposedAt) {
+        return err(
+          'invalid_input',
+          `The merge proposal ${change.proposalId} cannot be decided before it was proposed.`,
+        );
+      }
+      draft.mergeProposals[index] = { ...known, state: change.decision, decidedAt: changeSet.occurredAt };
       return null;
     }
     case 'decide_proposal': {
@@ -1222,6 +1277,13 @@ export function createInMemoryStore(): MemoryStore {
           return storedFact === null ? [] : [{ proposal, storedFact }];
         });
       return Promise.resolve(ok(structuredClone(pending)));
+    },
+
+    listEntityMergeProposals(query) {
+      const listed = state.mergeProposals
+        .filter((proposal) => proposal.namespace === query.namespace)
+        .sort((a, b) => a.proposedAt.localeCompare(b.proposedAt));
+      return Promise.resolve(ok(structuredClone(listed)));
     },
 
     listEntityMerges(query) {

@@ -19,7 +19,10 @@ import { resolvedEntityId, sameEntityIds } from './entity-resolution-sql.ts';
 import { type EmbeddingModel, toBlob } from './embedding-model.ts';
 
 const ACTION_OF_CHANGE: {
-  readonly [Kind in Exclude<Change['kind'], 'purge_content' | 'decide_proposal'>]: AuditAction;
+  readonly [Kind in Exclude<
+    Change['kind'],
+    'purge_content' | 'decide_proposal' | 'decide_merge_proposal'
+  >]: AuditAction;
 } = {
   create_entity: 'entity.created',
   record_source: 'source.recorded',
@@ -35,13 +38,14 @@ const ACTION_OF_CHANGE: {
   unarchive_fact: 'fact.unarchived',
   record_proposal: 'proposal.recorded',
   record_annotation: 'fact.annotated',
+  record_merge_proposal: 'proposal.recorded',
 };
 
 /** What happened to the target of a change. A purge's action depends on what it purged. */
 function actionOf(change: Change): AuditAction {
   if (change.kind === 'purge_content')
     return change.targetKind === 'source' ? 'source.purged' : 'fact.purged';
-  if (change.kind === 'decide_proposal')
+  if (change.kind === 'decide_proposal' || change.kind === 'decide_merge_proposal')
     return change.decision === 'approved' ? 'proposal.approved' : 'proposal.rejected';
   return ACTION_OF_CHANGE[change.kind];
 }
@@ -78,6 +82,10 @@ function targetOf(change: Change): {
       return { targetKind: 'proposal', targetId: change.proposal.id };
     case 'record_annotation':
       return { targetKind: 'fact', targetId: change.annotation.factId };
+    case 'record_merge_proposal':
+      return { targetKind: 'proposal', targetId: change.proposal.id };
+    case 'decide_merge_proposal':
+      return { targetKind: 'proposal', targetId: change.proposalId };
     case 'decide_proposal':
       return { targetKind: 'proposal', targetId: change.proposalId };
     default: {
@@ -298,6 +306,21 @@ export function createCommit(
      VALUES (@id, @namespace, @factId, @kind, @sourceId, @createdAt)`,
   );
   const isAnnotationIdUsed = db.prepare<[string], unknown>('SELECT 1 FROM annotation WHERE id = ?');
+  const insertMergeProposal = db.prepare(
+    `INSERT INTO proposed_entity_merge (id, namespace, from_entity_id, into_entity_id, reason_code, proposed_at,
+                                        state, decided_at)
+     VALUES (@id, @namespace, @fromEntityId, @intoEntityId, @reasonCode, @proposedAt, 'pending', NULL)`,
+  );
+  const isMergeProposalIdUsed = db.prepare<[string], unknown>(
+    'SELECT 1 FROM proposed_entity_merge WHERE id = ?',
+  );
+  const selectMergeProposalState = db.prepare<[string, string], { state: string; proposed_at: string }>(
+    'SELECT state, proposed_at FROM proposed_entity_merge WHERE id = ? AND namespace = ?',
+  );
+  const decideMergeProposal = db.prepare(
+    `UPDATE proposed_entity_merge SET state = @state, decided_at = @decidedAt
+     WHERE id = @id AND namespace = @namespace AND state = 'pending'`,
+  );
   const selectProposalState = db.prepare<[string, string], { state: string; proposed_at: string }>(
     'SELECT state, proposed_at FROM proposed_change WHERE id = ? AND namespace = ?',
   );
@@ -638,6 +661,42 @@ export function createCommit(
         }
         insertAnnotation.run({ ...annotation, namespace });
         return { annotationId: annotation.id };
+      }
+      case 'record_merge_proposal': {
+        const { proposal } = change;
+        if (isMergeProposalIdUsed.get(proposal.id) !== undefined) {
+          refuse('already_exists', `The identifier ${proposal.id} is already used by a merge proposal.`);
+        }
+        for (const entityId of [proposal.fromEntityId, proposal.intoEntityId]) {
+          if (hasEntity.get(entityId, namespace) === undefined)
+            refuse('not_found', `The entity ${entityId} does not exist.`);
+        }
+        if (proposal.state !== 'pending' || proposal.decidedAt !== null) {
+          refuse('invalid_input', `The merge proposal ${proposal.id} is recorded pending, with no decision.`);
+        }
+        insertMergeProposal.run({ ...proposal, namespace });
+        return { fromEntityId: proposal.fromEntityId, intoEntityId: proposal.intoEntityId };
+      }
+      case 'decide_merge_proposal': {
+        const known = selectMergeProposalState.get(change.proposalId, namespace);
+        if (known === undefined)
+          refuse('not_found', `No merge proposal ${change.proposalId} in this namespace.`);
+        if (known.state !== 'pending') {
+          refuse('already_exists', `The merge proposal ${change.proposalId} was already ${known.state}.`);
+        }
+        if (changeSet.occurredAt < known.proposed_at) {
+          refuse(
+            'invalid_input',
+            `The merge proposal ${change.proposalId} cannot be decided before it was proposed.`,
+          );
+        }
+        decideMergeProposal.run({
+          id: change.proposalId,
+          namespace,
+          state: change.decision,
+          decidedAt: changeSet.occurredAt,
+        });
+        return null;
       }
       case 'decide_proposal': {
         const known = selectProposalState.get(change.proposalId, namespace);

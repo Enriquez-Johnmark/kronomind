@@ -1,4 +1,6 @@
 import {
+  type EntityMergeProposal,
+  EntityMergeProposalSchema,
   type Annotation,
   AnnotationSchema,
   type AuditEntry,
@@ -293,5 +295,29 @@ export function toAnnotation(row: AnnotationRow): Annotation {
     kind: row.kind,
     sourceId: row.source_id,
     createdAt: row.annotation_created_at,
+  });
+}
+
+export type EntityMergeProposalRow = {
+  readonly id: string;
+  readonly namespace: string;
+  readonly from_entity_id: string;
+  readonly into_entity_id: string;
+  readonly reason_code: string;
+  readonly proposed_at: string;
+  readonly state: string;
+  readonly decided_at: string | null;
+};
+
+export function toEntityMergeProposal(row: EntityMergeProposalRow): EntityMergeProposal {
+  return parseRow(EntityMergeProposalSchema, 'proposed_entity_merge', {
+    id: row.id,
+    namespace: row.namespace,
+    fromEntityId: row.from_entity_id,
+    intoEntityId: row.into_entity_id,
+    reasonCode: row.reason_code,
+    proposedAt: row.proposed_at,
+    state: row.state,
+    decidedAt: row.decided_at,
   });
 }
