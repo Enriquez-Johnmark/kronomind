@@ -93,12 +93,16 @@ export async function runPurgeCommand(
     for (const source of sources.values()) deps.write(describeSource(source));
     return 0;
   }
-  const purged = await purgeContent(deps, {
-    namespace: deps.namespace,
-    trigger: 'person',
-    reasonCode: command.reason,
-    sourceId: command.sourceId,
-  });
+  // A person's command has no caller (ADR 0038).
+  const purged = await purgeContent(
+    { ...deps, caller: null },
+    {
+      namespace: deps.namespace,
+      trigger: 'person',
+      reasonCode: command.reason,
+      sourceId: command.sourceId,
+    },
+  );
   if (!purged.ok) {
     deps.write(`${purged.error.code}: ${purged.error.message}`);
     return 1;

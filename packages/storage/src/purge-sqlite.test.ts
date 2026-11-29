@@ -318,7 +318,7 @@ async function purgeKey(store: MemoryStore) {
     return `purge-${count}`;
   };
   const purged = await purgeContent(
-    { store, now: () => at('2026-06-01'), newId },
+    { store, caller: null, now: () => at('2026-06-01'), newId },
     { namespace: NAMESPACE, trigger: 'person', reasonCode: 'secret_stored', sourceId: 's-key' },
   );
   if (!purged.ok) throw new Error(purged.error.message);

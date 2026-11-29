@@ -414,6 +414,7 @@ describe('buildInvalidateFactChangeSet', () => {
   const shared = {
     context: reportedWrong,
     operationId: 'operation-1',
+    callerId: null,
     occurredAt: now,
     source,
     factId: 'fact-1',

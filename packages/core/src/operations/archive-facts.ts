@@ -11,7 +11,7 @@ export type ArchiveFactsInput = ChangeContext & { readonly factIds: readonly Fac
  * The reason code is `unused` for the archiving job, `requested` otherwise.
  */
 export async function archiveFacts(
-  deps: Pick<OperationDeps, 'store' | 'now' | 'newId'>,
+  deps: Pick<OperationDeps, 'store' | 'now' | 'newId' | 'caller'>,
   input: ArchiveFactsInput,
 ): Promise<Result<{ readonly archiveIds: readonly string[] }>> {
   const changes = input.factIds.map(
@@ -22,7 +22,7 @@ export async function archiveFacts(
     operationId: deps.newId(),
     operation: 'archive',
     trigger: input.trigger,
-    callerId: null,
+    callerId: deps.caller?.id ?? null,
     reasonCode: input.reasonCode,
     explainedBySourceId: null,
     occurredAt: deps.now(),

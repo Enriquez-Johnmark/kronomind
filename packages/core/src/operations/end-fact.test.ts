@@ -415,6 +415,7 @@ describe('buildEndFactChangeSet', () => {
   const shared = {
     context: reportedEnded,
     operationId: 'operation-2',
+    callerId: null,
     occurredAt: now,
     source,
     originalFactId: 'pg14',

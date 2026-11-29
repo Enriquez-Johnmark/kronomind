@@ -315,6 +315,7 @@ describe('buildRecordFactsChangeSet', () => {
     const changeSet = buildRecordFactsChangeSet({
       context,
       operationId: 'operation-1',
+      callerId: null,
       occurredAt: now,
       source,
       prepared: {

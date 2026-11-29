@@ -4,7 +4,7 @@ import { type DecideProposalInput, readPendingProposal, requirePerson } from './
 
 /** Phase 2 (FL-043). Marks a pending proposal rejected, in one commit, and changes no fact. */
 export async function rejectProposedChange(
-  deps: Pick<OperationDeps, 'store' | 'now' | 'newId'>,
+  deps: Pick<OperationDeps, 'store' | 'now' | 'newId' | 'caller'>,
   input: DecideProposalInput,
 ): Promise<Result<{ readonly proposalId: string }>> {
   const person = requirePerson(input);
@@ -16,7 +16,7 @@ export async function rejectProposedChange(
     operationId: deps.newId(),
     operation: 'proposal',
     trigger: input.trigger,
-    callerId: null,
+    callerId: deps.caller?.id ?? null,
     reasonCode: 'requested',
     explainedBySourceId: null,
     occurredAt: deps.now(),

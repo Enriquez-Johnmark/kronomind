@@ -12,8 +12,9 @@ import {
   proposeEntityMerge,
 } from '@kronomind/core';
 import { openSqliteMemoryStore } from '@kronomind/storage';
-import { RecallOutputSchema } from '@kronomind/transport-json';
+import { FactHistoryOutputSchema, RecallOutputSchema } from '@kronomind/transport-json';
 import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { createApi } from './create-api.ts';
 
 const NAMESPACE = 'patients:invented';
@@ -154,6 +155,43 @@ describe.each(STORES)(
       expect(records.ok && records.value.map(({ kind, outcome }) => [kind, outcome])).toEqual([
         ['recall', 'ok'],
       ]);
+    });
+
+    it('names in a fact history the caller each change was made for, and none for the import a person ran', async () => {
+      const clinic = await createClinic(openStore);
+      const annotated = await clinic.send(
+        RECORDS_TOKEN,
+        `facts/${encodeURIComponent(clinic.allergy)}/annotations`,
+        {
+          kind: 'amendment_request',
+          text: 'The patient asks to remove the penicillin allergy.',
+        },
+      );
+      const recorded = await clinic.send(CLINICIAN_TOKEN, 'facts', {
+        fact: {
+          subject: { type: 'patient', name: 'Patient/invented-a' },
+          predicate: 'takes',
+          object: { value: 'metformin' },
+          statement: 'Invented Patient A takes metformin.',
+        },
+        source: { kind: 'agent_note' },
+      });
+      const recordedId = z.object({ fact: z.object({ fact_id: z.string() }) }).parse(await recorded.json())
+        .fact.fact_id;
+      const changesOf = async (factId: string) =>
+        FactHistoryOutputSchema.parse(
+          await (await clinic.send(CLINICIAN_TOKEN, `facts/${encodeURIComponent(factId)}/history`)).json(),
+        ).entries.flatMap((entry) => entry.changes.map((change) => [change.action, change.caller_id]));
+
+      const allergyChanges = await changesOf(clinic.allergy);
+      const recordedChanges = await changesOf(recordedId);
+
+      expect([annotated.status, recorded.status]).toEqual([201, 201]);
+      expect(allergyChanges).toEqual([
+        ['fact.recorded', null],
+        ['fact.annotated', 'c-records'],
+      ]);
+      expect(recordedChanges).toEqual([['fact.recorded', 'c-clinician']]);
     });
 
     it('keeps the duplicate record apart until a person approves the merge, and then reads both facts under one patient', async () => {

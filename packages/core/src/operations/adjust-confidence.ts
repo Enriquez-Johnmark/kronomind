@@ -16,7 +16,7 @@ export type AdjustConfidenceInput = ChangeContext & {
  * one recorded at or before their known-at date. Returns the confidence that held before.
  */
 export async function adjustConfidence(
-  deps: Pick<OperationDeps, 'store' | 'now' | 'newId'>,
+  deps: Pick<OperationDeps, 'store' | 'now' | 'newId' | 'caller'>,
   input: AdjustConfidenceInput,
 ): Promise<Result<{ readonly factId: FactId; readonly previousConfidence: number }>> {
   const { namespace, factId, confidence } = input;
@@ -31,7 +31,7 @@ export async function adjustConfidence(
     operationId: deps.newId(),
     operation: 'confidence_adjustment',
     trigger: input.trigger,
-    callerId: null,
+    callerId: deps.caller?.id ?? null,
     reasonCode: input.reasonCode,
     explainedBySourceId: null,
     occurredAt: deps.now(),

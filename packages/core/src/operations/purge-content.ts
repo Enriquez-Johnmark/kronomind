@@ -125,7 +125,7 @@ async function findPurgeSet(
  * backups and copies of the file, entity names, and what was sent to the LLM provider.
  */
 export async function purgeContent(
-  deps: Pick<OperationDeps, 'store' | 'now' | 'newId'>,
+  deps: Pick<OperationDeps, 'store' | 'now' | 'newId' | 'caller'>,
   input: PurgeContentInput,
 ): Promise<
   Result<{ readonly purgedSourceIds: readonly SourceId[]; readonly purgedFactIds: readonly FactId[] }>
@@ -168,7 +168,7 @@ export async function purgeContent(
     operationId: deps.newId(),
     operation: 'purge',
     trigger: input.trigger,
-    callerId: null,
+    callerId: deps.caller?.id ?? null,
     reasonCode: input.reasonCode,
     explainedBySourceId: null,
     occurredAt: deps.now(),

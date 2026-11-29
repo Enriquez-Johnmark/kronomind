@@ -10,7 +10,7 @@ import { readPendingMergeProposal } from './read-pending-merge-proposal.ts';
  * merge can be undone like any other.
  */
 export async function approveEntityMergeProposal(
-  deps: Pick<OperationDeps, 'store' | 'domain' | 'now' | 'newId'>,
+  deps: Pick<OperationDeps, 'store' | 'domain' | 'now' | 'newId' | 'caller'>,
   input: DecideProposalInput,
 ): Promise<Result<{ readonly mergeId: string }>> {
   const person = requirePerson(input);
@@ -24,7 +24,7 @@ export async function approveEntityMergeProposal(
     operationId: deps.newId(),
     operation: 'merge',
     trigger: input.trigger,
-    callerId: null,
+    callerId: deps.caller?.id ?? null,
     reasonCode: proposal.value.reasonCode,
     explainedBySourceId: null,
     occurredAt: now,

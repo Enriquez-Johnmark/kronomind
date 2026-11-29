@@ -68,6 +68,7 @@ describe('the archiving migration', () => {
     const archived = await archiveFacts(
       {
         store: opened.value,
+        caller: null,
         now: () => toTimestamp(new Date('2026-05-01')),
         newId: () => {
           count += 1;

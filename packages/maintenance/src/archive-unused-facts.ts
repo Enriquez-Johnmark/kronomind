@@ -44,12 +44,16 @@ export async function archiveUnusedFacts(
       flaggedItems.push({ id: fact.id, reason: 'unused' });
       continue;
     }
-    const archived = await archiveFacts(deps, {
-      namespace: input.namespace,
-      trigger: 'maintenance',
-      reasonCode: 'unused',
-      factIds: [fact.id],
-    });
+    // A maintenance job has no caller (ADR 0038).
+    const archived = await archiveFacts(
+      { ...deps, caller: null },
+      {
+        namespace: input.namespace,
+        trigger: 'maintenance',
+        reasonCode: 'unused',
+        factIds: [fact.id],
+      },
+    );
     // A fact invalidated or archived meanwhile by another process was examined, not failed.
     if (archived.ok) changed += 1;
     else if (archived.error.code !== 'already_invalidated' && archived.error.code !== 'already_exists')

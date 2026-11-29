@@ -16,7 +16,7 @@ export type RecordVerificationInput = ChangeContext & {
  * so that the audit log shows both the finding and the action.
  */
 export async function recordVerification(
-  deps: Pick<OperationDeps, 'store' | 'now' | 'newId'>,
+  deps: Pick<OperationDeps, 'store' | 'now' | 'newId' | 'caller'>,
   input: RecordVerificationInput,
 ): Promise<Result<{ readonly verificationId: string }>> {
   const now = deps.now();
@@ -26,7 +26,7 @@ export async function recordVerification(
     operationId: deps.newId(),
     operation: 'verification',
     trigger: input.trigger,
-    callerId: null,
+    callerId: deps.caller?.id ?? null,
     reasonCode: input.reasonCode,
     explainedBySourceId: null,
     occurredAt: now,

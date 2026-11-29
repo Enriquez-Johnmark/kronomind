@@ -5,7 +5,7 @@ import { readPendingMergeProposal } from './read-pending-merge-proposal.ts';
 
 /** FL-117, ADR 0037. A person rejects a pending merge proposal, in one commit, and nothing is merged. */
 export async function rejectEntityMergeProposal(
-  deps: Pick<OperationDeps, 'store' | 'now' | 'newId'>,
+  deps: Pick<OperationDeps, 'store' | 'now' | 'newId' | 'caller'>,
   input: DecideProposalInput,
 ): Promise<Result<{ readonly proposalId: string }>> {
   const person = requirePerson(input);
@@ -17,7 +17,7 @@ export async function rejectEntityMergeProposal(
     operationId: deps.newId(),
     operation: 'proposal',
     trigger: input.trigger,
-    callerId: null,
+    callerId: deps.caller?.id ?? null,
     reasonCode: 'requested',
     explainedBySourceId: null,
     occurredAt: deps.now(),

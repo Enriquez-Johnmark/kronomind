@@ -14,7 +14,7 @@ export type ProposeEntityMergeInput = ChangeContext & {
  * merges nothing. Both entities must exist in the namespace.
  */
 export async function proposeEntityMerge(
-  deps: Pick<OperationDeps, 'store' | 'now' | 'newId'>,
+  deps: Pick<OperationDeps, 'store' | 'now' | 'newId' | 'caller'>,
   input: ProposeEntityMergeInput,
 ): Promise<Result<{ readonly proposalId: string }>> {
   if (input.fromEntityId === input.intoEntityId) {
@@ -36,7 +36,7 @@ export async function proposeEntityMerge(
     operationId: deps.newId(),
     operation: 'proposal',
     trigger: input.trigger,
-    callerId: null,
+    callerId: deps.caller?.id ?? null,
     reasonCode: input.reasonCode,
     explainedBySourceId: null,
     occurredAt: now,

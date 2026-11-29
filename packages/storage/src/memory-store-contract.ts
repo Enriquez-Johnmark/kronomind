@@ -2044,7 +2044,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       return `purge-${count}`;
     };
     const purged = await purgeContent(
-      { store, now: () => at('2026-06-02'), newId },
+      { store, caller: null, now: () => at('2026-06-02'), newId },
       { namespace: NAMESPACE, trigger: 'person', reasonCode: 'erasure_requested', sourceId: 's-a-1' },
     );
 
@@ -2574,7 +2574,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       return `purge-${date}-${count}`;
     };
     return purgeContent(
-      { store, now: () => at(date), newId },
+      { store, caller: null, now: () => at(date), newId },
       { namespace, trigger: 'person', reasonCode: 'secret_stored', sourceId: 's-key' },
     );
   };

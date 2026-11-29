@@ -58,7 +58,7 @@ export async function proposeChange(
     operationId: deps.newId(),
     operation: 'proposal',
     trigger: input.trigger,
-    callerId: null,
+    callerId: deps.caller?.id ?? null,
     reasonCode: input.reasonCode,
     explainedBySourceId: source.id,
     occurredAt: now,

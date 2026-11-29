@@ -18,7 +18,7 @@ export type MergeEntitiesInput = ChangeContext & {
  * would make a cycle.
  */
 export async function mergeEntities(
-  deps: Pick<OperationDeps, 'store' | 'domain' | 'now' | 'newId'>,
+  deps: Pick<OperationDeps, 'store' | 'domain' | 'now' | 'newId' | 'caller'>,
   input: MergeEntitiesInput,
 ): Promise<Result<{ readonly mergeId: string }>> {
   if (input.fromEntityId === input.intoEntityId) {
@@ -31,7 +31,7 @@ export async function mergeEntities(
     operationId: deps.newId(),
     operation: 'merge',
     trigger: input.trigger,
-    callerId: null,
+    callerId: deps.caller?.id ?? null,
     reasonCode: input.reasonCode,
     explainedBySourceId: null,
     occurredAt: now,

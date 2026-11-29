@@ -22,6 +22,8 @@ export type RecordFactsInput = ChangeContext & {
 export function buildRecordFactsChangeSet(parts: {
   readonly context: ChangeContext;
   readonly operationId: string;
+  /** ADR 0038. The caller the change set is made for, or null. */
+  readonly callerId: string | null;
   readonly occurredAt: Timestamp;
   readonly source: Source;
   readonly prepared: PreparedDrafts;
@@ -33,7 +35,7 @@ export function buildRecordFactsChangeSet(parts: {
     operationId: parts.operationId,
     operation: 'remember',
     trigger: parts.context.trigger,
-    callerId: null,
+    callerId: parts.callerId,
     reasonCode: parts.context.reasonCode,
     explainedBySourceId: sourceId,
     occurredAt: parts.occurredAt,
@@ -70,6 +72,7 @@ export async function recordFacts(
     buildRecordFactsChangeSet({
       context: input,
       operationId: deps.newId(),
+      callerId: deps.caller?.id ?? null,
       occurredAt: now,
       source,
       prepared: prepared.value,

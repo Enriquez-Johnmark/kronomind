@@ -11,6 +11,8 @@ export const FactHistoryOutputSchema = z.object({
           operation: z.string(),
           action: z.string(),
           trigger: z.string(),
+          /** ADR 0038. The identifier of the caller the change was made for, or null. */
+          caller_id: z.string().nullable(),
           reason_code: z.string(),
           explanation: z.string().nullable(),
           occurred_at: z.string(),
@@ -31,6 +33,7 @@ export function toFactHistoryOutput(
         operation: change.operation,
         action: change.action,
         trigger: change.trigger,
+        caller_id: change.callerId,
         reason_code: change.reasonCode,
         explanation: change.explanation,
         occurred_at: change.occurredAt,

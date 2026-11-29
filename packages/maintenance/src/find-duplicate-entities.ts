@@ -132,6 +132,8 @@ export async function findDuplicateEntities(
   input: { readonly namespace: Namespace },
 ): Promise<Result<JobCounts>> {
   const { namespace } = input;
+  // A maintenance job has no caller (ADR 0038).
+  const withNoCaller = { ...deps, caller: null };
   const read = await readAllEntities(deps, namespace);
   if (!read.ok) return read;
   const exactTypes = deps.exactEntityTypes ?? [];
@@ -174,7 +176,7 @@ export async function findDuplicateEntities(
     }
     if (deps.domain.correctionPolicy === 'human_approval') {
       if (proposed.has(pairKey(pair.earlier.id, pair.later.id))) continue;
-      const proposal = await proposeEntityMerge(deps, {
+      const proposal = await proposeEntityMerge(withNoCaller, {
         namespace,
         trigger: 'maintenance',
         reasonCode: 'same_entity',
@@ -185,7 +187,7 @@ export async function findDuplicateEntities(
       else failed += 1;
       continue;
     }
-    const merged = await mergeEntities(deps, {
+    const merged = await mergeEntities(withNoCaller, {
       namespace,
       trigger: 'maintenance',
       reasonCode: 'same_entity',

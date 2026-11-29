@@ -25,6 +25,8 @@ export type EndFactInput = ChangeContext & {
 export function buildEndFactChangeSet(parts: {
   readonly context: ChangeContext;
   readonly operationId: string;
+  /** ADR 0038. The caller the change set is made for, or null. */
+  readonly callerId: string | null;
   readonly occurredAt: Timestamp;
   readonly source: Source;
   readonly originalFactId: FactId;
@@ -45,7 +47,7 @@ export function buildEndFactChangeSet(parts: {
     operationId: parts.operationId,
     operation: parts.successor === null ? 'revision' : 'succession',
     trigger: parts.context.trigger,
-    callerId: null,
+    callerId: parts.callerId,
     reasonCode: parts.context.reasonCode,
     explainedBySourceId: parts.source.id,
     occurredAt: parts.occurredAt,
@@ -124,6 +126,7 @@ export async function planEndFact(
   const changeSet = buildEndFactChangeSet({
     context: input,
     operationId: deps.newId(),
+    callerId: deps.caller?.id ?? null,
     occurredAt: now,
     source: made,
     originalFactId: factId,

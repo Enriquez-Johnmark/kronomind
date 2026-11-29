@@ -10,7 +10,7 @@ export type UnarchiveFactInput = ChangeContext & { readonly factId: FactId };
  * recalling an archived fact does not unarchive it.
  */
 export async function unarchiveFact(
-  deps: Pick<OperationDeps, 'store' | 'now' | 'newId'>,
+  deps: Pick<OperationDeps, 'store' | 'now' | 'newId' | 'caller'>,
   input: UnarchiveFactInput,
 ): Promise<Result<null>> {
   const committed = await deps.store.commit({
@@ -18,7 +18,7 @@ export async function unarchiveFact(
     operationId: deps.newId(),
     operation: 'archive',
     trigger: input.trigger,
-    callerId: null,
+    callerId: deps.caller?.id ?? null,
     reasonCode: input.reasonCode,
     explainedBySourceId: null,
     occurredAt: deps.now(),

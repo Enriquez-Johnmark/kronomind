@@ -24,6 +24,8 @@ export type InvalidateFactInput = ChangeContext & {
 export function buildInvalidateFactChangeSet(parts: {
   readonly context: ChangeContext;
   readonly operationId: string;
+  /** ADR 0038. The caller the change set is made for, or null. */
+  readonly callerId: string | null;
   readonly occurredAt: Timestamp;
   readonly source: Source;
   readonly factId: FactId;
@@ -38,7 +40,7 @@ export function buildInvalidateFactChangeSet(parts: {
     operationId: parts.operationId,
     operation: parts.replacement === null ? 'retraction' : 'correction',
     trigger: parts.context.trigger,
-    callerId: null,
+    callerId: parts.callerId,
     reasonCode: parts.context.reasonCode,
     explainedBySourceId: parts.source.id,
     occurredAt: parts.occurredAt,
@@ -90,6 +92,7 @@ export async function planInvalidateFact(
   const changeSet = buildInvalidateFactChangeSet({
     context: input,
     operationId: deps.newId(),
+    callerId: deps.caller?.id ?? null,
     occurredAt: now,
     source: made,
     factId,

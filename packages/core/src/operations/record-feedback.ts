@@ -19,7 +19,7 @@ export type RecordFeedbackInput = ChangeContext & {
  * date can be.
  */
 export async function recordFeedback(
-  deps: Pick<OperationDeps, 'store' | 'now' | 'newId'>,
+  deps: Pick<OperationDeps, 'store' | 'now' | 'newId' | 'caller'>,
   input: RecordFeedbackInput,
 ): Promise<Result<{ readonly feedbackId: string }>> {
   const { namespace } = input;
@@ -34,7 +34,7 @@ export async function recordFeedback(
     operationId: deps.newId(),
     operation: 'feedback',
     trigger: input.trigger,
-    callerId: null,
+    callerId: deps.caller?.id ?? null,
     reasonCode: input.reasonCode,
     explainedBySourceId: source?.id ?? null,
     occurredAt: now,
