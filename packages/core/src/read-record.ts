@@ -5,9 +5,10 @@ import { TimestampSchema } from './timestamp.ts';
 
 /**
  * EPIC-15, ADR 0032. What a read was: a recall, a fact's history, the list of pending proposals,
- * or a request refused before it read anything, for a token that matches no caller (ADR 0033).
+ * the answer to recording a fact (FL-114, Q-89), or a request refused before it read anything,
+ * for a token that matches no caller (ADR 0033).
  */
-export const READ_KINDS = ['recall', 'fact_history', 'list_proposals', 'refused'] as const;
+export const READ_KINDS = ['recall', 'fact_history', 'list_proposals', 'record_fact', 'refused'] as const;
 export type ReadKind = (typeof READ_KINDS)[number];
 
 /** How a read ended: `ok`, the code of the error it answered, or `unauthorized` when it was refused. */

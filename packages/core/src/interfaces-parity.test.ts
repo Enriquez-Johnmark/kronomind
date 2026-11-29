@@ -337,7 +337,7 @@ type RefReadRecord = {
   readonly namespace: RefNamespace;
   readonly callerId: string | null;
   readonly readAt: Timestamp;
-  readonly kind: 'recall' | 'fact_history' | 'list_proposals' | 'refused';
+  readonly kind: 'recall' | 'fact_history' | 'list_proposals' | 'record_fact' | 'refused';
   readonly outcome: 'ok' | 'unauthorized' | ErrorCode;
   readonly factIds: readonly RefFactId[];
 };

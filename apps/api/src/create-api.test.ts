@@ -315,6 +315,7 @@ describe('the HTTP API, and the read log', () => {
           .map(({ callerId, kind, outcome, factIds }) => ({ callerId, kind, outcome, factIds }))
           .reverse(),
     ).toEqual([
+      { callerId: 'c-a', kind: 'record_fact', outcome: 'ok', factIds: [fromA.fact.fact_id] },
       { callerId: 'c-a', kind: 'recall', outcome: 'ok', factIds: [fromA.fact.fact_id] },
       { callerId: 'c-b', kind: 'fact_history', outcome: 'not_found', factIds: [] },
       { callerId: 'c-b', kind: 'list_proposals', outcome: 'ok', factIds: [] },

@@ -12,6 +12,7 @@ import {
   recordFacts,
   type Trigger,
 } from '@kronomind/core';
+import { recordReadOfCaller } from './record-read-of-caller.ts';
 import { type CheckedField, checkForSecrets } from './check-for-secrets.ts';
 import { conflictsWithEachOther } from './compare-with-candidates.ts';
 import { compareWithMemory } from './compare-with-memory.ts';
@@ -107,9 +108,24 @@ function listCheckedFields(input: RecordStructuredFactsInput): CheckedField[] {
  * with no LLM call. A fact already live gains the source and is not recorded again. A fact
  * that would break the single-value rule, with a stored fact or with another given fact,
  * fails the whole call with `conflict`, and nothing is written. Refuses text that contains a
- * secret.
+ * secret. For a caller, the facts it is answered with are a read, recorded as `record_fact`
+ * before it is answered (FL-114, ADR 0035).
  */
 export async function recordStructuredFacts(
+  deps: OperationDeps,
+  input: RecordStructuredFactsInput,
+): Promise<Result<{ readonly facts: readonly RememberedFact[] }>> {
+  const recorded = await recordAndReadBack(deps, input);
+  return recordReadOfCaller(deps, {
+    namespace: input.namespace,
+    kind: 'record_fact',
+    result: recorded,
+    factIdsOf: (value) => value.facts.map((found) => found.fact.id),
+  });
+}
+
+/** The recording itself, and the facts it answers with, read with the caller's access. */
+async function recordAndReadBack(
   deps: OperationDeps,
   input: RecordStructuredFactsInput,
 ): Promise<Result<{ readonly facts: readonly RememberedFact[] }>> {

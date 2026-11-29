@@ -129,6 +129,43 @@ describe('recordStructuredFacts', () => {
     expect([own.ok, forNoCaller.ok]).toEqual([true, true]);
   });
 
+  it("records a caller's recording in the read log with the facts it returned, and nothing for no caller", async () => {
+    const deps = createTestDeps({ now: '2026-06-01' });
+    const caller = await createTestCaller(deps.store, { namespace: NAMESPACE, accessLabels: [] });
+
+    const byCaller = await recordStructuredFacts(
+      { ...deps, caller },
+      { namespace: NAMESPACE, facts: [dependsOn('zod')], source: SOURCE, trigger: 'agent' },
+    );
+    await recordStructuredFacts(deps, {
+      namespace: NAMESPACE,
+      facts: [dependsOn('vitest')],
+      source: SOURCE,
+      trigger: 'agent',
+    });
+    const records = await deps.store.listReadRecords({
+      namespace: NAMESPACE,
+      callerId: null,
+      factId: null,
+      readFrom: null,
+      readUntil: null,
+      limit: 10,
+    });
+
+    expect(byCaller.ok).toBe(true);
+    if (!byCaller.ok || !records.ok) return;
+    expect(
+      records.value.map(({ callerId, kind, outcome, factIds }) => ({ callerId, kind, outcome, factIds })),
+    ).toEqual([
+      {
+        callerId: caller.id,
+        kind: 'record_fact',
+        outcome: 'ok',
+        factIds: byCaller.value.facts.map((found) => found.fact.id),
+      },
+    ]);
+  });
+
   it('attaches the source to a live fact that is given again', async () => {
     const memory = createMemory();
     const [first] = await recordedIds(await memory.record('2026-01-10', [postgres('15')]));
