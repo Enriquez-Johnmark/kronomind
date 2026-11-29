@@ -86,17 +86,21 @@ describe('recordAnnotation', () => {
     ]);
   });
 
-  it('refuses an empty text, and a fact that is not in the namespace', async () => {
+  it('refuses an annotation with an empty text', async () => {
     const deps = createTestDeps({ now: '2026-06-01' });
     const factId = await recordOne(deps);
 
     const empty = await annotate(deps, factId, 'amendment_request', '  ');
+
+    expect(empty.ok ? null : empty.error.code).toBe('invalid_input');
+  });
+
+  it('answers not_found for a fact that is not in the namespace', async () => {
+    const deps = createTestDeps({ now: '2026-06-01' });
+
     const unknown = await annotate(deps, 'f-unknown', 'amendment_request');
 
-    expect([empty, unknown].map((result) => (result.ok ? null : result.error.code))).toEqual([
-      'invalid_input',
-      'not_found',
-    ]);
+    expect(unknown.ok ? null : unknown.error.code).toBe('not_found');
   });
 
   it('lets a caller annotate only a fact it may read, and answers not_found for one it may not', async () => {

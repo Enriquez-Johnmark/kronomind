@@ -1,4 +1,5 @@
 import type { OperationDeps } from '../operation-deps.ts';
+import { singleValuedPredicatesOf } from './single-valued-predicates.ts';
 import { ok, type Result } from '../result.ts';
 import { type DecideProposalInput, requirePerson } from './decide-proposal-inputs.ts';
 import { readPendingMergeProposal } from './read-pending-merge-proposal.ts';
@@ -37,9 +38,7 @@ export async function approveEntityMergeProposal(
           mergedAt: now,
           undoneAt: null,
         },
-        singleValuedPredicates: deps.domain.predicates
-          .filter((predicate) => predicate.cardinality === 'single')
-          .map((predicate) => predicate.name),
+        singleValuedPredicates: singleValuedPredicatesOf(deps.domain),
       },
       { kind: 'decide_merge_proposal', proposalId: input.proposalId, decision: 'approved' },
     ],

@@ -72,7 +72,8 @@ async function readEntityNames(deps: ProposalsCommandDeps): Promise<Result<Map<s
  * proposals, oldest first, those of a stored fact and then the merge proposals of FL-117, or
  * approves or rejects one of either with the trigger `person`. Only the list
  * prints statements, because a person must see what they approve; no form prints a source's
- * content. It holds no rule about facts: each form is one read or one operation.
+ * content. It holds no rule about facts: `list` reads, and `approve` or `reject` finds which kind
+ * of proposal the identifier names and runs that kind's one operation.
  */
 export async function runProposalsCommand(
   deps: ProposalsCommandDeps,

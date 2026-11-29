@@ -1,5 +1,6 @@
 import type { EntityId } from '../fact.ts';
 import type { OperationDeps } from '../operation-deps.ts';
+import { singleValuedPredicatesOf } from './single-valued-predicates.ts';
 import { err, ok, type Result } from '../result.ts';
 import type { ChangeContext } from './operation-inputs.ts';
 
@@ -44,9 +45,7 @@ export async function mergeEntities(
           mergedAt: now,
           undoneAt: null,
         },
-        singleValuedPredicates: deps.domain.predicates
-          .filter((predicate) => predicate.cardinality === 'single')
-          .map((predicate) => predicate.name),
+        singleValuedPredicates: singleValuedPredicatesOf(deps.domain),
       },
     ],
   });

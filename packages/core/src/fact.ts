@@ -128,7 +128,6 @@ export type Source = z.infer<typeof SourceSchema>;
 /** The text that replaces purged content (ADR 0012). A row's `purgedAt` says it was purged. */
 export const PURGED_MARKER = '[purged]';
 
-/** A fact as a read returns it: with the entities it names and the sources it came from. */
 /**
  * FL-115, ADR 0036. The four kinds of annotation, in the order they come on a fact: a request
  * to amend it, its denial, a statement of disagreement, and a rebuttal (45 CFR 164.526(d)).
@@ -156,6 +155,7 @@ export const AnnotationSchema = z
   .readonly();
 export type Annotation = z.infer<typeof AnnotationSchema>;
 
+/** A fact as a read returns it: with the entities it names, the sources it came from, and its annotations. */
 export const FactWithSourcesSchema = z
   .strictObject({
     fact: FactSchema,
