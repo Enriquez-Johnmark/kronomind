@@ -159,14 +159,15 @@ describe.each(STORES)(
 
     it('names in a fact history the caller each change was made for, and none for the import a person ran', async () => {
       const clinic = await createClinic(openStore);
-      const annotated = await clinic.send(
-        RECORDS_TOKEN,
-        `facts/${encodeURIComponent(clinic.allergy)}/annotations`,
-        {
-          kind: 'amendment_request',
-          text: 'The patient asks to remove the penicillin allergy.',
-        },
-      );
+      const annotations = `facts/${encodeURIComponent(clinic.allergy)}/annotations`;
+      const requested = await clinic.send(RECORDS_TOKEN, annotations, {
+        kind: 'amendment_request',
+        text: 'The patient asks to remove the penicillin allergy.',
+      });
+      const denied = await clinic.send(CLINICIAN_TOKEN, annotations, {
+        kind: 'amendment_denial',
+        text: 'Denied: a reaction was recorded in 2020.',
+      });
       const recorded = await clinic.send(CLINICIAN_TOKEN, 'facts', {
         fact: {
           subject: { type: 'patient', name: 'Patient/invented-a' },
@@ -186,10 +187,11 @@ describe.each(STORES)(
       const allergyChanges = await changesOf(clinic.allergy);
       const recordedChanges = await changesOf(recordedId);
 
-      expect([annotated.status, recorded.status]).toEqual([201, 201]);
+      expect([requested.status, denied.status, recorded.status]).toEqual([201, 201, 201]);
       expect(allergyChanges).toEqual([
         ['fact.recorded', null],
         ['fact.annotated', 'c-records'],
+        ['fact.annotated', 'c-clinician'],
       ]);
       expect(recordedChanges).toEqual([['fact.recorded', 'c-clinician']]);
     });

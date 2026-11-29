@@ -6,6 +6,7 @@ import { createInMemoryStore } from '../in-memory-store.ts';
 import type { MemoryStore } from '../memory-store.ts';
 import type { OperationDeps } from '../operation-deps.ts';
 import { type Timestamp, toTimestamp } from '../timestamp.ts';
+import { createTestCaller } from '../create-test-caller.ts';
 import { buildInvalidateFactChangeSet, invalidateFact } from './invalidate-fact.ts';
 import type { FactDraft, NewEntity, NewSource } from './operation-inputs.ts';
 import { recordFacts } from './record-facts.ts';
@@ -227,6 +228,33 @@ describe('invalidateFact', () => {
       'reported_wrong',
       'reported_wrong',
       'reported_wrong',
+    ]);
+  });
+
+  it('names the caller it ran for on the audit entry of the fact it corrects (ADR 0038)', async () => {
+    const memory = createMemory();
+    const factId = await record(memory.on(RECORDED_ON), draft('runs_ci_on', 'Node 20'));
+    const caller = await createTestCaller(memory.store, { namespace: NAMESPACE, accessLabels: [] });
+
+    const corrected = await invalidateFact(
+      { ...memory.on(CORRECTED_ON), caller },
+      {
+        ...reportedWrong,
+        factId,
+        source: note('CI was on Node 22.'),
+        replacement: draft('runs_ci_on', 'Node 22'),
+      },
+    );
+    const listed = await memory.store.listAuditEntries({
+      namespace: NAMESPACE,
+      targetKind: 'fact',
+      targetId: factId,
+    });
+
+    expect(corrected.ok).toBe(true);
+    expect(listed.ok && listed.value.map(({ action, callerId }) => [action, callerId])).toEqual([
+      ['fact.recorded', null],
+      ['fact.invalidated', caller.id],
     ]);
   });
 

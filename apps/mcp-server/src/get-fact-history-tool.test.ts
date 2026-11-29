@@ -11,6 +11,7 @@ const ChangeSchema = z.object({
   operation: z.string(),
   action: z.string(),
   trigger: z.string(),
+  caller_id: z.string().nullable(),
   reason_code: z.string(),
   explanation: z.string().nullable(),
   occurred_at: z.string(),
@@ -80,6 +81,15 @@ describe('the get_fact_history tool', () => {
     ]);
     expect(entries.map((entry) => entry.fact_id)).toContain(flyIo);
     for (const entry of entries) expect(entry.changes.length, entry.fact_id).toBeGreaterThan(0);
+  });
+
+  it('names no caller on any change, because MCP over stdio has none', async () => {
+    const { render } = await recordSuccession();
+
+    const { entries } = await history(render);
+    const callerIds = entries.flatMap((entry) => entry.changes.map((change) => change.caller_id));
+
+    expect(new Set(callerIds)).toEqual(new Set([null]));
   });
 
   it('returns each change with its operation, reason code and explanation', async () => {
