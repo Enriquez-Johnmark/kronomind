@@ -109,13 +109,15 @@ function listCheckedFields(input: RecordStructuredFactsInput): CheckedField[] {
  * that would break the single-value rule, with a stored fact or with another given fact,
  * fails the whole call with `conflict`, and nothing is written. Refuses text that contains a
  * secret. For a caller, the facts it is answered with are a read, recorded as `record_fact`
- * before it is answered (FL-114, ADR 0035).
+ * before it is answered (FL-114, ADR 0035); a refused recording answers with none and records none.
  */
 export async function recordStructuredFacts(
   deps: OperationDeps,
   input: RecordStructuredFactsInput,
 ): Promise<Result<{ readonly facts: readonly RememberedFact[] }>> {
   const recorded = await recordAndReadBack(deps, input);
+  // A recording refused, for its input or a conflict, answers with no fact, so it read nothing (Q-89).
+  if (!recorded.ok) return recorded;
   return recordReadOfCaller(deps, {
     namespace: input.namespace,
     kind: 'record_fact',

@@ -166,6 +166,27 @@ describe('recordStructuredFacts', () => {
     ]);
   });
 
+  it("records no read for a caller's recording that is refused, since it answers with no fact", async () => {
+    const deps = createTestDeps({ now: '2026-06-01' });
+    const caller = await createTestCaller(deps.store, { namespace: NAMESPACE, accessLabels: [] });
+
+    const refused = await recordStructuredFacts(
+      { ...deps, caller },
+      { namespace: NAMESPACE, facts: [dependsOn('zod')], source: { ...SOURCE, kind: ' ' }, trigger: 'agent' },
+    );
+    const records = await deps.store.listReadRecords({
+      namespace: NAMESPACE,
+      callerId: null,
+      factId: null,
+      readFrom: null,
+      readUntil: null,
+      limit: 10,
+    });
+
+    expect(refused.ok ? null : refused.error.code).toBe('invalid_input');
+    expect(records.ok && records.value).toEqual([]);
+  });
+
   it('attaches the source to a live fact that is given again', async () => {
     const memory = createMemory();
     const [first] = await recordedIds(await memory.record('2026-01-10', [postgres('15')]));
