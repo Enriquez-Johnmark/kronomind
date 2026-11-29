@@ -2,7 +2,7 @@
 
 The index of Kronomind's delivery plan: its phases, epics and work items, their dependencies and their status. Details of each work item are in its epic file. How to read and maintain this index is in [`README.md`](README.md); the requirements it traces to are in [`docs/product/REQUIREMENTS.md`](../product/REQUIREMENTS.md).
 
-**Status on 2026-11-29:** the first feature code exists. 118 of 118 work items are `Completed`: FL-001, FL-002, FL-003, FL-004, FL-005, FL-006, FL-007, FL-008, FL-009, FL-010, FL-011, FL-012, FL-013, FL-014, FL-015, FL-016, FL-017, FL-018, FL-019, FL-020, FL-021, FL-022, FL-023, FL-024, FL-025, FL-026, FL-027, FL-028, FL-029, FL-030, FL-031, FL-032, FL-033, FL-034, FL-035, FL-036, FL-037, FL-038, FL-039, FL-040, FL-041, FL-042, FL-043, FL-044, FL-045, FL-046, FL-047, FL-048, FL-049, FL-050, FL-051, FL-052, FL-053, FL-054, FL-055, FL-056, FL-057, FL-058, FL-059, FL-060, FL-061, FL-062, FL-063, FL-064, FL-065, FL-066, FL-067, FL-068, FL-069, FL-070, FL-071, FL-072, FL-073, FL-074, FL-075, FL-076, FL-077, FL-078, FL-079, FL-080, FL-081, FL-082, FL-083, FL-084, FL-085, FL-086, FL-087, FL-088, FL-089, FL-090, FL-091, FL-092, FL-093, FL-094, FL-095, FL-096, FL-097, FL-098, FL-099, FL-100, FL-101, FL-102, FL-103, FL-104, FL-105, FL-106, FL-107, FL-108, FL-109, FL-110, FL-111, FL-112, FL-113, FL-114, FL-115, FL-116, FL-117, FL-118. The rest are `Pending`. There are no dates in this plan.
+**Status on 2026-11-29:** the first feature code exists. 119 of 121 work items are `Completed`: FL-001, FL-002, FL-003, FL-004, FL-005, FL-006, FL-007, FL-008, FL-009, FL-010, FL-011, FL-012, FL-013, FL-014, FL-015, FL-016, FL-017, FL-018, FL-019, FL-020, FL-021, FL-022, FL-023, FL-024, FL-025, FL-026, FL-027, FL-028, FL-029, FL-030, FL-031, FL-032, FL-033, FL-034, FL-035, FL-036, FL-037, FL-038, FL-039, FL-040, FL-041, FL-042, FL-043, FL-044, FL-045, FL-046, FL-047, FL-048, FL-049, FL-050, FL-051, FL-052, FL-053, FL-054, FL-055, FL-056, FL-057, FL-058, FL-059, FL-060, FL-061, FL-062, FL-063, FL-064, FL-065, FL-066, FL-067, FL-068, FL-069, FL-070, FL-071, FL-072, FL-073, FL-074, FL-075, FL-076, FL-077, FL-078, FL-079, FL-080, FL-081, FL-082, FL-083, FL-084, FL-085, FL-086, FL-087, FL-088, FL-089, FL-090, FL-091, FL-092, FL-093, FL-094, FL-095, FL-096, FL-097, FL-098, FL-099, FL-100, FL-101, FL-102, FL-103, FL-104, FL-105, FL-106, FL-107, FL-108, FL-109, FL-110, FL-111, FL-112, FL-113, FL-114, FL-115, FL-116, FL-117, FL-118, FL-119. The rest are `Pending`. There are no dates in this plan.
 
 ## Delivery phases
 
@@ -14,7 +14,7 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 | 1. Product 1 for code | Claude Code and Codex save and recall project memory through the MCP server, from one SQLite file, with as-of and known-at questions answered correctly. | The smoke test records a fact, restarts the server and recalls it (FL-037). The storage contract suite passes against SQLite (FL-014 to FL-017, FL-068). Every extraction case passes in replay: each required fact is extracted and no forbidden one is (FL-069). The owner has registered the server with both hosts on an Apple Silicon Mac (FL-038). The performance targets in REQ-35 are met within their stated tolerance (FL-066). | 45 |
 | 2. Self-correction | New information that conflicts with a stored fact is resolved, or proposed for approval, at write time. Feedback is recorded and acted on. Content can be purged. | On the timeline scenarios in replay, the staleness rate and the false invalidation rate are 0 (FL-042). After a purge, the content cannot be read through any read method or query of the database (FL-061). Under the human-approval policy a change waits as a proposal until a person approves it with a command (FL-070). | 14 |
 | 3. Self-healing | A maintenance run verifies code facts against the repository without an LLM, merges duplicate entities, repairs anchors and archives unused facts. | On fixture repositories, with an LLM client that fails if called, a changed manifest version supersedes the stored fact (FL-062), and a deleted file or a missing function name flags it (FL-050, FL-071). A merge can be undone (FL-063). An archived fact is left out of recall and can be restored (FL-065, FL-073). | 17 |
-| 4. Generic core, Postgres and HTTP API | See [EPIC-10](epics/EPIC-10.md) | Defined when the phase is near | 10 |
+| 4. Generic core, Postgres and HTTP API | See [EPIC-10](epics/EPIC-10.md) | Defined when the phase is near | 13 |
 | 5. Document management | See [EPIC-11](epics/EPIC-11.md) | Defined when the phase is near | Not yet written |
 | 6. Domain adapters | See [EPIC-12](epics/EPIC-12.md) | Defined when the phase is near | 21 |
 
@@ -38,6 +38,7 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 | [EPIC-14](epics/EPIC-14.md) | Clinical facts on invented data | 6 | 5 | Completed |
 | [EPIC-15](epics/EPIC-15.md) | Callers, access control and read auditing | 4 | 10 | Completed |
 | [EPIC-16](epics/EPIC-16.md) | Patient rights and patient identity on invented data | 6 | 8 | Completed |
+| [EPIC-17](epics/EPIC-17.md) | The caller of a change | 4 | 3 | Pending |
 
 ## Work items
 
@@ -162,6 +163,9 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 | [FL-108](epics/EPIC-15.md#fl-108-per-fact-access-control-in-the-read-path) | Per-fact access control in the read path | EPIC-15 | FL-104, FL-107 | Completed |
 | [FL-109](epics/EPIC-15.md#fl-109-read-access-auditing) | Read-access auditing | EPIC-15 | FL-105, FL-107 | Completed |
 | [FL-110](epics/EPIC-15.md#fl-110-two-invented-clinicians-through-the-api) | Two invented clinicians through the API | EPIC-15 | FL-108, FL-109 | Completed |
+| [FL-119](epics/EPIC-17.md#fl-119-adr-a-change-names-the-caller-it-was-made-for) | ADR: a change names the caller it was made for | EPIC-17 | None | Completed |
+| [FL-120](epics/EPIC-17.md#fl-120-the-caller-of-a-change-set-in-both-stores) | The caller of a change set in both stores | EPIC-17 | FL-119 | Pending |
+| [FL-121](epics/EPIC-17.md#fl-121-every-operation-names-its-caller-and-fact-history-shows-it) | Every operation names its caller, and fact history shows it | EPIC-17 | FL-120 | Pending |
 
 ### Phase 6: Domain adapters
 
@@ -564,6 +568,11 @@ flowchart LR
     FL109["FL-109"]
     FL110["FL-110"]
   end
+  subgraph EPIC17["EPIC-17 The caller of a change"]
+    FL119["FL-119"]
+    FL120["FL-120"]
+    FL121["FL-121"]
+  end
   FL102 --> FL103
   FL101 --> FL103
   FL101 --> FL104
@@ -577,6 +586,8 @@ flowchart LR
   FL107 --> FL109
   FL108 --> FL110
   FL109 --> FL110
+  FL119 --> FL120
+  FL120 --> FL121
 ```
 
 ### Phase 6
@@ -644,9 +655,9 @@ Work items grouped by how many steps of prerequisites lie behind them. Every ite
 
 | Step | Work items |
 |---|---|
-| 1 | FL-001, FL-088, FL-101, FL-102, FL-111, FL-113, FL-114 |
-| 2 | FL-002, FL-004, FL-040, FL-089, FL-103, FL-104, FL-105, FL-112, FL-117 |
-| 3 | FL-005, FL-022, FL-030, FL-091, FL-106, FL-115 |
+| 1 | FL-001, FL-088, FL-101, FL-102, FL-111, FL-113, FL-114, FL-119 |
+| 2 | FL-002, FL-004, FL-040, FL-089, FL-103, FL-104, FL-105, FL-112, FL-117, FL-120 |
+| 3 | FL-005, FL-022, FL-030, FL-091, FL-106, FL-115, FL-121 |
 | 4 | FL-006, FL-013, FL-107, FL-116 |
 | 5 | FL-007, FL-018, FL-019, FL-026, FL-108, FL-109, FL-118 |
 | 6 | FL-012, FL-027, FL-056, FL-110 |
