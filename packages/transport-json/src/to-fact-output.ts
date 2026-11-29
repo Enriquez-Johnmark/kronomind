@@ -1,5 +1,6 @@
 import type { FactWithSources } from '@kronomind/core';
 import { z } from 'zod';
+import { AnnotationOutputSchema, toAnnotationOutputs } from './to-annotation-outputs.ts';
 
 /** A fact as the tools return it, in the field names of MCP-TOOLS.md. */
 export const FactOutputSchema = z.object({
@@ -22,18 +23,8 @@ export const FactOutputSchema = z.object({
       observed_at: z.string(),
     }),
   ),
-  /**
-   * FL-116, ADR 0036: every annotation of the fact, oldest first, with its text, which goes with
-   * the fact wherever it goes (45 CFR 164.526(d)(5)). A purged text is the marker.
-   */
-  annotations: z.array(
-    z.object({
-      annotation_id: z.string(),
-      kind: z.string(),
-      text: z.string().nullable(),
-      recorded_at: z.string(),
-    }),
-  ),
+  /** FL-116, ADR 0036: every annotation of the fact, oldest first, with its text. */
+  annotations: z.array(AnnotationOutputSchema),
 });
 export type FactOutput = z.infer<typeof FactOutputSchema>;
 
@@ -43,7 +34,7 @@ export type FactOutput = z.infer<typeof FactOutputSchema>;
  * cite it; an annotation is given with its text, which must go with the fact.
  */
 export function toFactOutput(found: FactWithSources): FactOutput {
-  const { fact, subject, objectEntity, sources, annotations } = found;
+  const { fact, subject, objectEntity, sources } = found;
   return {
     fact_id: fact.id,
     statement: fact.statement,
@@ -66,11 +57,6 @@ export function toFactOutput(found: FactWithSources): FactOutput {
       version: source.version,
       observed_at: source.observedAt,
     })),
-    annotations: annotations.map(({ annotation, source }) => ({
-      annotation_id: annotation.id,
-      kind: annotation.kind,
-      text: source.content,
-      recorded_at: annotation.createdAt,
-    })),
+    annotations: toAnnotationOutputs(found),
   };
 }

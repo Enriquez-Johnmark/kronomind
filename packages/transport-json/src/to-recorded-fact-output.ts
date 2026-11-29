@@ -1,5 +1,6 @@
 import type { RememberedFact } from '@kronomind/graph-rag';
 import { z } from 'zod';
+import { AnnotationOutputSchema, toAnnotationOutputs } from './to-annotation-outputs.ts';
 
 /** A fact that a recording tool wrote or restated, in the field names of MCP-TOOLS.md. */
 export const RecordedFactOutputSchema = z.object({
@@ -10,6 +11,8 @@ export const RecordedFactOutputSchema = z.object({
   outcome: z.enum(['recorded', 'restated']),
   /** The stored fact this one took the place of, and how, or null (FL-042). */
   supersedes: z.object({ fact_id: z.string(), kind: z.enum(['succession', 'correction']) }).nullable(),
+  /** FL-116, ADR 0036: a restated fact may be annotated, and its annotations go with it. */
+  annotations: z.array(AnnotationOutputSchema),
 });
 
 /** Translates a remembered fact into the tool output. */
@@ -24,5 +27,6 @@ export function toRecordedFactOutput(remembered: RememberedFact): z.infer<typeof
       remembered.supersedes === null
         ? null
         : { fact_id: remembered.supersedes.factId, kind: remembered.supersedes.kind },
+    annotations: toAnnotationOutputs(remembered),
   };
 }
