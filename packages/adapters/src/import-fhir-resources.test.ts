@@ -1,4 +1,5 @@
 // Every patient, medication and date below is invented. No record of a real person is used.
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import {
   approveProposedChange,
   createTestDeps,
@@ -8,7 +9,6 @@ import {
   parseDateInput,
   type Timestamp,
 } from '@kronomind/core';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import { describe, expect, it } from 'vitest';
 import { healthcareDomain } from './healthcare-domain.ts';
 import { type FhirImportEntry, importFhirResources } from './import-fhir-resources.ts';

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import { err, type LlmClient } from '@kronomind/core';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import { judgeConflicts } from '@kronomind/maintenance';
 import { describe, expect, it } from 'vitest';
 import { JUDGE_CASES_DIRECTORY, type JudgeCase, loadJudgeCases, parseJudgeCase } from './judge-case.ts';

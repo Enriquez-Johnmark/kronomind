@@ -1,3 +1,4 @@
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import {
   archiveFacts,
   createTestDeps,
@@ -11,7 +12,6 @@ import {
   recordFacts,
   type Timestamp,
 } from '@kronomind/core';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import fc from 'fast-check';

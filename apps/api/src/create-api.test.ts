@@ -1,6 +1,6 @@
 // The HTTP API of FL-107 through Hono's app.request, with no network port. Every caller is invented.
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import { createTestDeps, digestToken, proposeChange } from '@kronomind/core';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import {
   FactHistoryOutputSchema,
   RecallOutputSchema,

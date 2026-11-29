@@ -1,6 +1,7 @@
 import {
   adjustConfidence,
   createTestDeps,
+  type Domain,
   err,
   type FeedbackResponder,
   type MemoryStore,
@@ -10,20 +11,52 @@ import {
 } from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
 import { giveFeedback } from './give-feedback.ts';
-import { softwareDevelopmentDomain } from './software-development-domain.ts';
+
+/**
+ * A domain for these tests: the entity types and predicates the extraction cases use. The
+ * software development domain itself is in @kronomind/adapters, which graph-rag may not import.
+ */
+const REPOSITORY_DOMAIN: Domain = {
+  name: 'test_repository',
+  entityTypes: ['repository', 'dependency'],
+  predicates: [
+    {
+      name: 'uses_test_framework',
+      description: 'A repository runs its tests with a dependency.',
+      cardinality: 'single',
+    },
+    {
+      name: 'uses_package_manager',
+      description: 'A repository installs its dependencies with a dependency.',
+      cardinality: 'single',
+    },
+    {
+      name: 'deploys_to',
+      description: 'A repository is deployed to a named target, given as a value.',
+      cardinality: 'single',
+    },
+    {
+      name: 'listens_on_port',
+      description: 'A dependency accepts connections on a port, given as a value.',
+      cardinality: 'single',
+    },
+  ],
+  extractionInstructions: 'Extract facts about the repository.',
+  correctionPolicy: 'automatic',
+};
 
 const NAMESPACE = 'repo:shop-api';
 const COMMENT = 'We moved to Vitest in March; Jest is gone.';
 
 /** A memory holding "shop-api uses Jest", with a clock that each step sets. */
 async function rememberJest() {
-  const first = createTestDeps({ now: '2026-01-10', domain: softwareDevelopmentDomain });
+  const first = createTestDeps({ now: '2026-01-10', domain: REPOSITORY_DOMAIN });
   const { store } = first;
   let count = 100;
   const on = (date: string): OperationDeps =>
     createTestDeps({
       now: date,
-      domain: softwareDevelopmentDomain,
+      domain: REPOSITORY_DOMAIN,
       store,
       newId: () => {
         count += 1;

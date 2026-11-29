@@ -2,9 +2,11 @@
 // pending succession proposal. It runs the test entry, which routes commands exactly as main.ts
 // does but with the fake embedder, because approving records a fact and the local model is not
 // in the cache during `pnpm check`.
+
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import {
   createFakeEmbedder,
   createTestDeps,
@@ -13,7 +15,6 @@ import {
   proposeChange,
   recordFacts,
 } from '@kronomind/core';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import { openSqliteMemoryStore } from '@kronomind/storage';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startServerProcess } from './testing/server-process.ts';

@@ -1,7 +1,7 @@
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import { createTestDeps } from '@kronomind/core';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import { describe, expect, it } from 'vitest';
 import { createKronomindServer, type ServerDeps } from './create-kronomind-server.ts';
 import { SERVER_INSTRUCTIONS } from './server-instructions.ts';

@@ -1,8 +1,47 @@
-import { createScriptedLlm, err, type LlmClient, parseDateInput, type Timestamp } from '@kronomind/core';
+import {
+  createScriptedLlm,
+  type Domain,
+  err,
+  type LlmClient,
+  parseDateInput,
+  type Timestamp,
+} from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { buildExtractionInstructions, buildExtractionSchema, extractFacts } from './extract-facts.ts';
-import { softwareDevelopmentDomain } from './software-development-domain.ts';
+
+/**
+ * A domain for these tests: the entity types and predicates the extraction cases use. The
+ * software development domain itself is in @kronomind/adapters, which graph-rag may not import.
+ */
+const REPOSITORY_DOMAIN: Domain = {
+  name: 'test_repository',
+  entityTypes: ['repository', 'dependency'],
+  predicates: [
+    {
+      name: 'uses_test_framework',
+      description: 'A repository runs its tests with a dependency.',
+      cardinality: 'single',
+    },
+    {
+      name: 'uses_package_manager',
+      description: 'A repository installs its dependencies with a dependency.',
+      cardinality: 'single',
+    },
+    {
+      name: 'deploys_to',
+      description: 'A repository is deployed to a named target, given as a value.',
+      cardinality: 'single',
+    },
+    {
+      name: 'listens_on_port',
+      description: 'A dependency accepts connections on a port, given as a value.',
+      cardinality: 'single',
+    },
+  ],
+  extractionInstructions: 'Extract facts about the repository.',
+  correctionPolicy: 'automatic',
+};
 
 /** The reference time of every call: the moment the text is taken to be written. */
 const NOW = at('2026-03-16T10:00:00.000Z');
@@ -31,7 +70,7 @@ function scripted(responses: readonly unknown[]): { llm: LlmClient; requests: Ll
 }
 
 function deps(llm: LlmClient) {
-  return { llm, domain: softwareDevelopmentDomain, now: () => NOW };
+  return { llm, domain: REPOSITORY_DOMAIN, now: () => NOW };
 }
 
 /** A fact as the model returns it, with the fields a test does not care about filled in. */
@@ -95,7 +134,7 @@ function walk(node: unknown, found = { objects: [] as z.infer<typeof JsonSchemaN
 
 describe('extractFacts', () => {
   it('the extraction schema stays inside the structured output limits', () => {
-    const jsonSchema = z.toJSONSchema(buildExtractionSchema(softwareDevelopmentDomain));
+    const jsonSchema = z.toJSONSchema(buildExtractionSchema(REPOSITORY_DOMAIN));
 
     const { objects, unions } = walk(jsonSchema);
 
@@ -234,10 +273,10 @@ describe('extractFacts', () => {
 
     await extractFacts(deps(llm), 'Some text.');
 
-    for (const type of softwareDevelopmentDomain.entityTypes) {
+    for (const type of REPOSITORY_DOMAIN.entityTypes) {
       expect(requests[0]?.instructions).toContain(`- ${type}`);
     }
-    for (const predicate of softwareDevelopmentDomain.predicates) {
+    for (const predicate of REPOSITORY_DOMAIN.predicates) {
       expect(requests[0]?.instructions).toContain(`- ${predicate.name} (`);
       expect(requests[0]?.instructions).toContain(predicate.description);
     }
@@ -318,18 +357,16 @@ describe('extractFacts on the shapes of the extraction cases', () => {
 
 describe('the extraction instructions', () => {
   it('name the configured repository as the subject of "we" when one is given', () => {
-    const instructions = buildExtractionInstructions(softwareDevelopmentDomain, 'shop-api');
+    const instructions = buildExtractionInstructions(REPOSITORY_DOMAIN, 'shop-api');
 
     expect(instructions).toContain('This memory is about the repository shop-api.');
     expect(instructions).toContain('"we", "our", "us" or "this repository"');
   });
 
   it('are unchanged when no repository is given', () => {
-    const without = buildExtractionInstructions(softwareDevelopmentDomain);
+    const without = buildExtractionInstructions(REPOSITORY_DOMAIN);
 
     expect(without).not.toContain('This memory is about the repository');
-    expect(buildExtractionInstructions(softwareDevelopmentDomain, 'shop-api').replace(without, '')).not.toBe(
-      '',
-    );
+    expect(buildExtractionInstructions(REPOSITORY_DOMAIN, 'shop-api').replace(without, '')).not.toBe('');
   });
 });

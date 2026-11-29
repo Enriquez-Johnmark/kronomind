@@ -1,14 +1,12 @@
-import { type LlmClient, ok, type Result } from '@kronomind/core';
 import {
   type CodebaseReader,
-  checkForSecrets,
-  describeDependencyVersion,
   EXACT_NAME_ENTITY_TYPES,
   findSymbolNames,
   PATH_VALUED_PREDICATES,
-  readDependencyVersion,
   recordCodebaseMap,
-} from '@kronomind/graph-rag';
+} from '@kronomind/adapters';
+import { type LlmClient, ok, type Result } from '@kronomind/core';
+import { checkForSecrets, describeDependencyVersion, readDependencyVersion } from '@kronomind/graph-rag';
 import {
   archiveUnusedFacts,
   createLlmVerificationRung,

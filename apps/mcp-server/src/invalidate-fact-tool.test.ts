@@ -1,7 +1,7 @@
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { TEST_NAMESPACE } from './testing/connect-in-process.ts';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import { createToolSession } from './testing/tool-session.ts';
 
 const RecordedSchema = z.object({ fact: z.object({ fact_id: z.string() }) });

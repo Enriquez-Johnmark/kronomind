@@ -1,6 +1,6 @@
+import { healthcareDomain, softwareDevelopmentDomain } from '@kronomind/adapters';
 import { createTestDeps, recordFacts } from '@kronomind/core';
-import { healthcareDomain } from '@kronomind/adapters';
-import { giveFeedback, softwareDevelopmentDomain } from '@kronomind/graph-rag';
+import { giveFeedback } from '@kronomind/graph-rag';
 import { describe, expect, it } from 'vitest';
 import { buildServerDeps, findRepositoryName } from './build-server-deps.ts';
 import { TEST_NAMESPACE, UNREACHABLE_LLM } from './testing/connect-in-process.ts';

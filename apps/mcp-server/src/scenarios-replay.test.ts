@@ -2,10 +2,10 @@
 // and no API key. Each scenario is one test; the report and the four metrics are printed by
 // the last. A missing recording fails the run and names the record command. It sits in src
 // because the model label comes from the task map of the Anthropic client (FL-019).
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import type { ConflictJudge, LlmClient } from '@kronomind/core';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
-import { describe, expect, it } from 'vitest';
 import { judgeConflicts } from '@kronomind/maintenance';
+import { describe, expect, it } from 'vitest';
 import { createScenarioLlm } from '../evals/create-scenario-llm.ts';
 import { runScenario, type ScenarioResult } from '../evals/run-scenario.ts';
 import { loadScenarios, SCENARIOS_DIRECTORY } from '../evals/scenario.ts';

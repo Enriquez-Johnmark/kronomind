@@ -2,11 +2,13 @@
 // 10,000 and 100,000 facts, against the budgets of REQ-35. Run by hand or by the scheduled
 // eval job: it needs the real embedding model and takes minutes. It sits in src, not evals,
 // because it builds the local embedder and starts main.ts (the precedent of FL-033).
+
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { cpus, arch, release, tmpdir, type } from 'node:os';
+import { arch, cpus, release, tmpdir, type } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import {
   type Caller,
   type Embedder,
@@ -14,7 +16,8 @@ import {
   parseDateInput,
   type Timestamp,
 } from '@kronomind/core';
-import { recall, recordStructuredFacts, remember, softwareDevelopmentDomain } from '@kronomind/graph-rag';
+import { createLocalEmbedder } from '@kronomind/embedder';
+import { recall, recordStructuredFacts, remember } from '@kronomind/graph-rag';
 import { openSqliteMemoryStore } from '@kronomind/storage';
 import {
   type BenchmarkRow,
@@ -28,7 +31,6 @@ import {
   createAnthropicMessageSender,
   DEFAULT_LLM_MODELS,
 } from './create-anthropic-llm-client.ts';
-import { createLocalEmbedder } from '@kronomind/embedder';
 import { INITIALIZE_REQUEST, startServerProcess, waitFor } from './testing/server-process.ts';
 
 /** The one place in the evals that reads the real time: durations, in milliseconds. */

@@ -2,9 +2,11 @@
 // SQLite store, a fixture repository, one fact about the database recorded from a file at a
 // commit, and a maintenance run built as the composition root builds it. Not a test file: it
 // imports no test framework.
+
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import {
   createFakeEmbedder,
   createTestDeps,
@@ -14,7 +16,6 @@ import {
   TEST_DOMAIN,
   toTimestamp,
 } from '@kronomind/core';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import { runMaintenance } from '@kronomind/maintenance';
 import { openSqliteMemoryStore } from '@kronomind/storage';
 import { createGitRepositoryReader } from '../create-git-repository-reader.ts';

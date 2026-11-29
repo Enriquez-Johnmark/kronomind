@@ -1,5 +1,5 @@
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import { createInMemoryStore } from '@kronomind/core';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { KRONOMIND_TOOLS } from './kronomind-tools.ts';

@@ -1,7 +1,6 @@
 import { join } from 'node:path';
-import { healthcareDomain } from '@kronomind/adapters';
+import { healthcareDomain, softwareDevelopmentDomain } from '@kronomind/adapters';
 import { type Domain, err, ok, type Result } from '@kronomind/core';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import { z } from 'zod';
 
 /** What the API needs from its environment. The namespace is not here: each request names its own. */

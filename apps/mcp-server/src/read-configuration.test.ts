@@ -1,6 +1,5 @@
 import { join } from 'node:path';
-import { healthcareDomain } from '@kronomind/adapters';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
+import { healthcareDomain, softwareDevelopmentDomain } from '@kronomind/adapters';
 import { describe, expect, it } from 'vitest';
 import { readConfiguration } from './read-configuration.ts';
 

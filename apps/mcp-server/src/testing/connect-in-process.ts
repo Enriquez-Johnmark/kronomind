@@ -1,3 +1,4 @@
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import {
   type ConflictJudge,
   createTestDeps,
@@ -5,7 +6,6 @@ import {
   type LlmClient,
   type MemoryStore,
 } from '@kronomind/core';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import type { FileSourceAnchorer } from '../anchor-file-source.ts';

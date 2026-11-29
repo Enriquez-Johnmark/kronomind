@@ -11,10 +11,8 @@ import {
   ok,
   type Result,
 } from '@kronomind/core';
-import { checkForSecrets } from './check-for-secrets.ts';
+import { checkForSecrets, recordStructuredFacts, type StructuredFactInput } from '@kronomind/graph-rag';
 import { type Declaration, isMappedSourcePath, readDeclarations } from './read-declarations.ts';
-import { recordStructuredFacts } from './record-structured-facts.ts';
-import type { StructuredFactInput } from './structured-fact-input.ts';
 
 /** What the map reads of a repository, at commits, never the working tree. */
 export type CodebaseReader = {

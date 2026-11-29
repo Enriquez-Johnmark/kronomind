@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import { describe, expect, it } from 'vitest';
 import { EXTRACTION_CASE_KINDS, type ExtractionCase, parseExtractionCase } from './extraction-case.ts';
 

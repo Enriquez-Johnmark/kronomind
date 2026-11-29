@@ -1,5 +1,5 @@
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import { createInMemoryStore, type MemoryStore } from '@kronomind/core';
-import { softwareDevelopmentDomain } from '@kronomind/graph-rag';
 import type { Client } from '@modelcontextprotocol/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';

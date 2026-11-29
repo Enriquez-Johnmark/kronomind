@@ -1,8 +1,10 @@
 // The extraction step that the extraction cases of FL-029 measure in production use: the text
 // goes through the `remember` use case on empty memory, and the facts it recorded come back.
+
 import { join } from 'node:path';
+import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import { createTestDeps, type FactWithSources, type LlmClient, ok } from '@kronomind/core';
-import { remember, softwareDevelopmentDomain } from '@kronomind/graph-rag';
+import { remember } from '@kronomind/graph-rag';
 import type { ExtractedFact, ExtractFacts } from './score-extraction.ts';
 
 /** Where the recordings of the extraction cases are. */
