@@ -216,7 +216,7 @@ Use case: `getFactHistory`.
 
 Output: `{ entries: HistoryEntry[] }`, ordered by valid time and then by recorded time. The entries are the facts linked to the given fact by supersession, followed in both directions. For a single-valued predicate they also include every other fact for the same subject and predicate, which is the whole timeline of that value.
 
-Each entry is a `RecalledFact` without `score`, plus `changes`, a list of `{ operation, action, trigger, reason_code, explanation, occurred_at }`, where `explanation` is the content of the source that explains the change, or `null` if there is none or it was purged, taken from the audit log. The explanation of a change is the content of the source that `source_id` names.
+Each entry is a `RecalledFact` without `score`, plus `changes`, a list of `{ operation, action, trigger, caller_id, reason_code, explanation, occurred_at }`, where `caller_id` is the identifier of the caller the change was made for, or `null` for a change made over MCP, by a command or by maintenance ([ADR 0038](adr/0038-a-change-names-the-caller-it-was-made-for.md)), and `explanation` is the content of the source that explains the change, or `null` if there is none or it was purged, taken from the audit log. The explanation of a change is the content of the source that `source_id` names.
 
 ### `give_feedback`
 

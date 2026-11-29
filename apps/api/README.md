@@ -37,6 +37,10 @@ The [MCP server's README](../mcp-server/README.md) lists the other `callers` com
 
 A caller holds the access labels it was created with (`callers add <name> --label ward:a`), and a source may carry one ([ADR 0031](../../docs/architecture/adr/0031-access-labels-sit-on-sources-and-facts-inherit-them.md)). A caller reads a fact when at least one of its sources has no label or one of the caller's, and sees only those sources of it ([ADR 0034](../../docs/architecture/adr/0034-what-a-caller-sees-of-a-fact-it-may-read.md)). A fact it may not read is left out of recall, of history and of the proposals, and its history answers 404 as an unknown fact does. Every fact comes with its annotations and their text, whoever reads it, because a statement of disagreement must go wherever the fact goes ([ADR 0036](../../docs/architecture/adr/0036-an-annotation-is-linked-to-a-fact-and-travels-with-it.md)).
 
+## Who changed a fact
+
+Every change a caller makes over the API names that caller, once per change, in the audit log ([ADR 0038](../../docs/architecture/adr/0038-a-change-names-the-caller-it-was-made-for.md)). A fact's history shows it as `caller_id`, the caller's identifier, to anyone who may read the fact; `callers list` gives the name. A change made over MCP, by a command or by maintenance names no caller.
+
 ## The read log
 
 Every read by a caller is recorded before it is answered: who, when, the kind of read, how it ended, and the identifiers of the facts it returned, never the question or a fact's text ([ADR 0032](../../docs/architecture/adr/0032-every-read-by-a-caller-is-recorded-in-a-read-log.md), [ADR 0035](../../docs/architecture/adr/0035-a-read-is-answered-only-once-it-is-recorded.md)). A read that cannot be recorded answers 500 with `storage_failed` and returns nothing. A refused request is recorded with no caller. A person lists the log with the MCP server's command:
@@ -55,7 +59,7 @@ Each route sits under `/n/<namespace>/`, with the namespace URL-encoded (`patien
 |---|---|---|
 | `GET recall?question=…` | Recalls facts, as the `recall` tool does. Optional: `as_of`, `known_at` (dates), `limit` (1 to 100, default 10), `include_archived=true` | 200 with `{ facts }` |
 | `POST facts` | Records one fact, as the `record_fact` tool does. Body: `{ fact, source: { kind, locator?, version?, access_label? } }`, at most 1 MiB. `access_label` must be one of the caller's own labels, else 400; left out, the source is open | 201 with `{ fact }` when recorded, 200 when it restates a current fact |
-| `GET facts/<fact-id>/history` | A fact's history, as the `get_fact_history` tool does | 200 with `{ entries }` |
+| `GET facts/<fact-id>/history` | A fact's history, as the `get_fact_history` tool does. Each change names the caller it was made for in `caller_id`, or `null` for none (ADR 0038) | 200 with `{ entries }` |
 | `POST facts/<fact-id>/annotations` | Links an annotation to a fact the caller may read (FL-116, ADR 0036). Body: `{ kind, text }`, the kind one of `amendment_request`, `amendment_denial`, `statement_of_disagreement` and `rebuttal`, in that order on a fact | 201 with `{ annotation_id }`; 404 for a fact the caller may not read |
 | `GET proposals` | The pending proposals | 200 with `{ proposals }` |
 
