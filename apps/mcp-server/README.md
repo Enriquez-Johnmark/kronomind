@@ -138,6 +138,7 @@ The agent's own plan and Kronomind's key are separate ([`MCP-TOOLS.md`](../../do
 | `node src/main.ts callers revoke <caller-id>` and `callers revoke-token <token-id>` | Revokes a caller, and so all its tokens, or one token |
 | `node src/main.ts callers list` | Lists the callers with their labels and their tokens by identifier, never a token or a digest |
 | `node src/main.ts reads list [--caller <caller-id>] [--fact <fact-id>] [--since <date>] [--until <date>] [--limit <n>]` | Lists the read log of the HTTP API, newest first, one tab-separated line per read: when, the caller or `-` for a refused request, the kind, the outcome, and the facts returned. The period is half-open; the limit is 100 unless given (FL-109) |
+| `node src/main.ts annotations add <fact-id> --kind <kind> --file <file>` and `annotations list <fact-id>` | Adds an annotation to a fact, with the text of the file and the trigger `person`, or lists a fact's annotations, one tab-separated line each: when, the kind, the identifier and the text. The kinds are `amendment_request`, `amendment_denial`, `statement_of_disagreement` and `rebuttal`, in that order on a fact; one out of order exits with 1 (FL-116, ADR 0036) |
 | `node src/main.ts demo healthcare` | Runs the healthcare demo on invented records, in a temporary database it removes afterwards (FL-094) |
 
 ## Importing FHIR records, on invented data only

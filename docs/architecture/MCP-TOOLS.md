@@ -106,6 +106,8 @@ type RecalledFact = {
   /** When the fact was archived, or null when it is not (FL-073). */
   archived_at: string | null;
   sources: { kind: string; locator: string | null; version: string | null; observed_at: string }[];
+  /** FL-116, ADR 0036: every annotation of the fact, oldest first, with its text (the marker once purged). */
+  annotations: { annotation_id: string; kind: string; text: string | null; recorded_at: string }[];
 };
 ```
 

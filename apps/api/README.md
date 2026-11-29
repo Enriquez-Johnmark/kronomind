@@ -35,7 +35,7 @@ The [MCP server's README](../mcp-server/README.md) lists the other `callers` com
 
 ## Access labels
 
-A caller holds the access labels it was created with (`callers add <name> --label ward:a`), and a source may carry one ([ADR 0031](../../docs/architecture/adr/0031-access-labels-sit-on-sources-and-facts-inherit-them.md)). A caller reads a fact when at least one of its sources has no label or one of the caller's, and sees only those sources of it ([ADR 0034](../../docs/architecture/adr/0034-what-a-caller-sees-of-a-fact-it-may-read.md)). A fact it may not read is left out of recall, of history and of the proposals, and its history answers 404 as an unknown fact does.
+A caller holds the access labels it was created with (`callers add <name> --label ward:a`), and a source may carry one ([ADR 0031](../../docs/architecture/adr/0031-access-labels-sit-on-sources-and-facts-inherit-them.md)). A caller reads a fact when at least one of its sources has no label or one of the caller's, and sees only those sources of it ([ADR 0034](../../docs/architecture/adr/0034-what-a-caller-sees-of-a-fact-it-may-read.md)). A fact it may not read is left out of recall, of history and of the proposals, and its history answers 404 as an unknown fact does. Every fact comes with its annotations and their text, whoever reads it, because a statement of disagreement must go wherever the fact goes ([ADR 0036](../../docs/architecture/adr/0036-an-annotation-is-linked-to-a-fact-and-travels-with-it.md)).
 
 ## The read log
 
@@ -56,6 +56,7 @@ Each route sits under `/n/<namespace>/`, with the namespace URL-encoded (`patien
 | `GET recall?question=…` | Recalls facts, as the `recall` tool does. Optional: `as_of`, `known_at` (dates), `limit` (1 to 100, default 10), `include_archived=true` | 200 with `{ facts }` |
 | `POST facts` | Records one fact, as the `record_fact` tool does. Body: `{ fact, source: { kind, locator?, version?, access_label? } }`, at most 1 MiB. `access_label` must be one of the caller's own labels, else 400; left out, the source is open | 201 with `{ fact }` when recorded, 200 when it restates a current fact |
 | `GET facts/<fact-id>/history` | A fact's history, as the `get_fact_history` tool does | 200 with `{ entries }` |
+| `POST facts/<fact-id>/annotations` | Links an annotation to a fact the caller may read (FL-116, ADR 0036). Body: `{ kind, text }`, the kind one of `amendment_request`, `amendment_denial`, `statement_of_disagreement` and `rebuttal`, in that order on a fact | 201 with `{ annotation_id }`; 404 for a fact the caller may not read |
 | `GET proposals` | The pending proposals | 200 with `{ proposals }` |
 
 A request with no `Authorization` header gets 401 with `WWW-Authenticate: Bearer realm="kronomind"`. A token that is malformed, unknown, revoked or for another namespace gets 401 with `error="invalid_token"` (RFC 6750 §3). Any other error is `{ error: { code, message } }`: 400 for invalid input, 404 for not found, 409 for a conflict, 500 otherwise.
