@@ -67,7 +67,7 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 | FL-113 | ADR: an entity merge waits for a person under human approval | 6 | None | Completed |
 | FL-114 | Recording a fact is a read | 6 | None | Completed |
 | FL-115 | Annotations in the store and the read path | 6 | FL-112 | Completed |
-| FL-116 | Annotations recorded by a person and by a caller | 6 | FL-115 | Pending |
+| FL-116 | Annotations recorded by a person and by a caller | 6 | FL-115 | Completed |
 | FL-117 | Merge proposals under human approval | 6 | FL-113 | Pending |
 | FL-118 | An invented patient with a disputed fact and a duplicate record | 6 | FL-114, FL-116, FL-117 | Pending |
 
@@ -300,7 +300,7 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | FL-115 |
 | Requirements | REQ-34 |
@@ -329,12 +329,22 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 - [`architecture.md`](../../../.claude/rules/architecture.md).
 
 **Acceptance criteria.**
-- [ ] Command and API tests record, list and refuse.
-- [ ] `pnpm check` passes.
+- [x] Command and API tests record, list and refuse.
+- [x] `pnpm check` passes.
 
 **Validation.** Command and API tests, and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-29 in a cloud session on Linux x64 with Node.js 22, test-first with the `tdd` skill. The owner accepted the author's recommendations in advance; the decisions taken that way are that an annotation made over the API has the trigger `agent`, as a fact recorded over it has; that the JSON of a fact gives each annotation with its text, unlike a source, whose content it leaves out, because the text must go with the fact (45 CFR 164.526(d)(5)); and that annotating writes no read record, since it answers with no fact.
+
+- **The JSON** (`2625921`): `FactOutputSchema` gains `annotations`, each with its identifier, kind, text and recording time, so recall, history and proposals carry them in both apps.
+- **The use case, the route and the command** (`d6c3360`): `annotateFact` in graph-rag refuses a text that holds a secret, then calls `recordAnnotation`; `POST facts/<id>/annotations` in the API, for the request's caller; `annotations add <fact-id> --kind <kind> --file <file>` and `annotations list <fact-id>` in the MCP server's commands.
+- **The seams:** a test of the JSON; two use-case tests, one recording and one refusing a secret; an API test, the caller of a fact annotating it and reading the annotation back in recall, another caller answered 404, an unknown kind 400; two parser tests and three command tests. Each was seen red before it was made green. By hand, the route annotating with no caller failed its test, and was restored.
+- **The documentation** (`51fbbad`): `MCP-TOOLS.md` and both apps' guides.
+- **CI:** run 281, on `51fbbad`, passed every job.
+- **Not run:** Node.js 24 and 26 locally.
+- **`pnpm check`:** 165 test files and 1,632 tests passed.
 
 ### FL-117: Merge proposals under human approval
 
