@@ -79,6 +79,7 @@ describe('toFactOutput', () => {
       invalidated_at: at('2026-02-01'),
       superseded_by_fact_id: 'f-2',
       sources: [{ kind: 'file', locator: 'package.json', version: 'abc123', observed_at: at('2026-01-09') }],
+      annotations: [],
     });
   });
 
@@ -86,5 +87,37 @@ describe('toFactOutput', () => {
     const output = toFactOutput(factWith({ kind: 'value', value: 'redis 7.2' }, null));
 
     expect(output.object).toEqual({ value: 'redis 7.2' });
+  });
+
+  it('gives each annotation of the fact with its kind, its text and when it was recorded', () => {
+    const base = factWith({ kind: 'value', value: 'redis' }, null);
+    const annotated: FactWithSources = {
+      ...base,
+      annotations: [
+        {
+          annotation: {
+            id: 'a-1',
+            namespace: 'repo:shop-api',
+            factId: 'f-1',
+            kind: 'amendment_request',
+            sourceId: 's-a-1',
+            createdAt: at('2026-02-02'),
+          },
+          source: { ...SOURCE, id: 's-a-1', kind: 'annotation', content: 'Please correct it.' },
+        },
+      ],
+    };
+
+    const output = toFactOutput(annotated);
+
+    expect(output.annotations).toEqual([
+      {
+        annotation_id: 'a-1',
+        kind: 'amendment_request',
+        text: 'Please correct it.',
+        recorded_at: at('2026-02-02'),
+      },
+    ]);
+    expect(toFactOutput(base).annotations).toEqual([]);
   });
 });
