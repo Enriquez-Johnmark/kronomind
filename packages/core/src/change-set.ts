@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { OperationSchema, ReasonCodeSchema, TriggerSchema } from './audit.ts';
 import {
   EntitySchema,
+  AnnotationSchema,
   FactIdSchema,
   FactSchema,
   NamespaceSchema,
@@ -89,6 +90,8 @@ export const ChangeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('unarchive_fact'), factId: FactIdSchema }).readonly(),
   /** Phase 2 (FL-043). Stores a pending proposal. Changes no fact. Its stored fact must exist. */
   z.strictObject({ kind: z.literal('record_proposal'), proposal: ProposedChangeSchema }).readonly(),
+  /** FL-115, ADR 0036. Links an annotation to a fact. Changes no fact. Its fact and its source must exist. */
+  z.strictObject({ kind: z.literal('record_annotation'), annotation: AnnotationSchema }).readonly(),
   /** Phase 2 (FL-043). Decides a pending proposal, once, at the change set's `occurredAt`. */
   z
     .strictObject({
@@ -123,6 +126,8 @@ function findForeignRow(namespace: string, change: Change): string | null {
       return null;
     case 'record_proposal':
       return change.proposal.namespace === namespace ? null : `proposal ${change.proposal.id}`;
+    case 'record_annotation':
+      return change.annotation.namespace === namespace ? null : `annotation ${change.annotation.id}`;
     case 'record_feedback':
       return change.feedback.namespace === namespace ? null : `feedback ${change.feedback.id}`;
     case 'record_verification':

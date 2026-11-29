@@ -44,6 +44,7 @@ export type {
   Namespace,
   Source,
   AccessLabel,
+  Annotation,
   SourceId,
   TimeFilter,
 } from './fact.ts';
@@ -58,6 +59,8 @@ export {
   SourceIdSchema,
   SourceSchema,
   AccessLabelSchema,
+  AnnotationSchema,
+  ANNOTATION_KINDS,
   PURGED_MARKER,
   TimeFilterSchema,
 } from './fact.ts';

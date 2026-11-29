@@ -26,6 +26,7 @@ const FOUND: FactWithSources = {
   objectEntity: null,
   sources: [],
   archivedAt: null,
+  annotations: [],
 };
 
 /** A repository whose file at HEAD holds `text`, and that records each path it was asked to read. */

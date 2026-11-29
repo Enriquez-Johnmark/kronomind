@@ -34,6 +34,7 @@ const ACTION_OF_CHANGE: {
   archive_fact: 'fact.archived',
   unarchive_fact: 'fact.unarchived',
   record_proposal: 'proposal.recorded',
+  record_annotation: 'fact.annotated',
 };
 
 /** What happened to the target of a change. A purge's action depends on what it purged. */
@@ -75,6 +76,8 @@ function targetOf(change: Change): {
       return { targetKind: 'fact', targetId: change.factId };
     case 'record_proposal':
       return { targetKind: 'proposal', targetId: change.proposal.id };
+    case 'record_annotation':
+      return { targetKind: 'fact', targetId: change.annotation.factId };
     case 'decide_proposal':
       return { targetKind: 'proposal', targetId: change.proposalId };
     default: {
@@ -290,6 +293,11 @@ export function createCommit(
              @reasonCode, @proposedAt, 'pending', NULL)`,
   );
   const isProposalIdUsed = db.prepare<[string], unknown>('SELECT 1 FROM proposed_change WHERE id = ?');
+  const insertAnnotation = db.prepare(
+    `INSERT INTO annotation (id, namespace, fact_id, kind, source_id, created_at)
+     VALUES (@id, @namespace, @factId, @kind, @sourceId, @createdAt)`,
+  );
+  const isAnnotationIdUsed = db.prepare<[string], unknown>('SELECT 1 FROM annotation WHERE id = ?');
   const selectProposalState = db.prepare<[string, string], { state: string; proposed_at: string }>(
     'SELECT state, proposed_at FROM proposed_change WHERE id = ? AND namespace = ?',
   );
@@ -613,6 +621,23 @@ export function createCommit(
           proposedAt: proposal.proposedAt,
         });
         return { storedFactId: proposal.storedFactId };
+      }
+      case 'record_annotation': {
+        const { annotation } = change;
+        if (isAnnotationIdUsed.get(annotation.id) !== undefined) {
+          refuse('already_exists', `The identifier ${annotation.id} is already used by an annotation.`);
+        }
+        if (selectFactState.get(annotation.factId, namespace) === undefined) {
+          refuse('not_found', `The fact ${annotation.factId} does not exist.`);
+        }
+        if (hasSource.get(annotation.sourceId, namespace) === undefined) {
+          refuse(
+            'not_found',
+            `The source ${annotation.sourceId} of annotation ${annotation.id} does not exist.`,
+          );
+        }
+        insertAnnotation.run({ ...annotation, namespace });
+        return { annotationId: annotation.id };
       }
       case 'decide_proposal': {
         const known = selectProposalState.get(change.proposalId, namespace);

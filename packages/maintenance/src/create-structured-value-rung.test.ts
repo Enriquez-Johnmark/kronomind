@@ -38,6 +38,7 @@ function factWith(predicate: string): FactWithSources {
     objectEntity: null,
     sources: [],
     archivedAt: null,
+    annotations: [],
   };
 }
 

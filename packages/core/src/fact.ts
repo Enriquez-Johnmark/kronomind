@@ -129,12 +129,43 @@ export type Source = z.infer<typeof SourceSchema>;
 export const PURGED_MARKER = '[purged]';
 
 /** A fact as a read returns it: with the entities it names and the sources it came from. */
+/**
+ * FL-115, ADR 0036. The four kinds of annotation, in the order they come on a fact: a request
+ * to amend it, its denial, a statement of disagreement, and a rebuttal (45 CFR 164.526(d)).
+ */
+export const ANNOTATION_KINDS = [
+  'amendment_request',
+  'amendment_denial',
+  'statement_of_disagreement',
+  'rebuttal',
+] as const;
+
+/**
+ * FL-115, ADR 0036. A note linked to one fact that disputes or answers it without changing it.
+ * Its text is the content of its own source. Never updated or deleted.
+ */
+export const AnnotationSchema = z
+  .strictObject({
+    id: z.string().min(1),
+    namespace: NamespaceSchema,
+    factId: FactIdSchema,
+    kind: z.enum(ANNOTATION_KINDS),
+    sourceId: SourceIdSchema,
+    createdAt: TimestampSchema,
+  })
+  .readonly();
+export type Annotation = z.infer<typeof AnnotationSchema>;
+
 export const FactWithSourcesSchema = z
   .strictObject({
     fact: FactSchema,
     subject: EntitySchema,
     objectEntity: EntitySchema.nullable(),
     sources: z.array(SourceSchema).readonly(),
+    /** FL-115, ADR 0036: every annotation of the fact, oldest first, each with the source that holds its text. */
+    annotations: z
+      .array(z.strictObject({ annotation: AnnotationSchema, source: SourceSchema }).readonly())
+      .readonly(),
     /** Since when the fact is an archived fact, or null when it is not. */
     archivedAt: TimestampSchema.nullable(),
   })

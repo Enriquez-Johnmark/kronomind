@@ -5,6 +5,8 @@ import {
   type MemoryStore,
   normaliseEntityName,
   type ReadAccess,
+  type Annotation,
+  type Source,
   ok,
   type Result,
   TimestampSchema,
@@ -15,6 +17,7 @@ import { CONFIDENCE_AT_KNOWN_AT, LATEST_CONFIDENCE } from './confidence-columns.
 import { resolveEntityIdsOfArray, sameEntityIds, sameEntityIdsOfArray } from './entity-resolution-sql.ts';
 import { type EmbeddingModel, toBlob } from './embedding-model.ts';
 import {
+  type AnnotationRow,
   type AuditRow,
   type EntityMergeRow,
   type EntityRow,
@@ -23,6 +26,7 @@ import {
   type FeedbackRow,
   type ProposedChangeRow,
   type SourceRow,
+  toAnnotation,
   toAuditEntry,
   toEntity,
   toEntityMerge,
@@ -210,6 +214,19 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
      WHERE s.namespace = ? AND fs.fact_id IN (SELECT value FROM json_each(?))
      ORDER BY s.created_at, s.rowid`,
   );
+  // The annotations of the given facts with the sources that hold their text, oldest first (FL-115).
+  const selectAnnotationsOfFacts = db.prepare<
+    [string, string],
+    AnnotationRow & Omit<SourceRow, 'kind'> & { readonly source_kind: string }
+  >(
+    `SELECT a.id AS annotation_id, a.namespace AS annotation_namespace, a.fact_id, a.kind, a.source_id,
+            a.created_at AS annotation_created_at,
+            s.id, s.namespace, s.kind AS source_kind, s.locator, s.version, s.content, s.content_hash,
+            s.observed_at, s.created_at, s.purged_at, s.access_label
+     FROM annotation a JOIN source s ON s.id = a.source_id
+     WHERE a.namespace = ? AND a.fact_id IN (SELECT value FROM json_each(?))
+     ORDER BY a.created_at, a.rowid`,
+  );
   const selectAuditEntries = db.prepare<[string, string, string], AuditRow>(
     `SELECT id, namespace, operation_id, operation, action, target_kind, target_id, trigger, reason_code,
             source_id, detail, occurred_at
@@ -320,6 +337,13 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
       sources.push(source);
       sourcesOf.set(row.fact_id, sources);
     }
+    // Every annotation of a fact goes with it, to every reader of the fact (ADR 0036).
+    const annotationsOf = new Map<string, { annotation: Annotation; source: Source }[]>();
+    for (const row of selectAnnotationsOfFacts.all(namespace, JSON.stringify(rows.map((fact) => fact.id)))) {
+      const linked = annotationsOf.get(row.fact_id) ?? [];
+      linked.push({ annotation: toAnnotation(row), source: toSource({ ...row, kind: row.source_kind }) });
+      annotationsOf.set(row.fact_id, linked);
+    }
     const archivedAt = new Map(
       selectOpenArchives
         .all(JSON.stringify(rows.map((fact) => fact.id)))
@@ -336,6 +360,7 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
           subject,
           objectEntity,
           sources: sourcesOf.get(row.id) ?? [],
+          annotations: annotationsOf.get(row.id) ?? [],
           archivedAt: archivedAt.get(row.id) ?? null,
         },
       ];

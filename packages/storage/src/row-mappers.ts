@@ -1,4 +1,6 @@
 import {
+  type Annotation,
+  AnnotationSchema,
   type AuditEntry,
   AuditEntrySchema,
   type Entity,
@@ -271,5 +273,25 @@ export function toProposedChange(row: ProposedChangeRow): ProposedChange {
     proposedAt: row.proposed_at,
     state: row.state,
     decidedAt: row.decided_at,
+  });
+}
+
+export type AnnotationRow = {
+  readonly annotation_id: string;
+  readonly annotation_namespace: string;
+  readonly fact_id: string;
+  readonly kind: string;
+  readonly source_id: string;
+  readonly annotation_created_at: string;
+};
+
+export function toAnnotation(row: AnnotationRow): Annotation {
+  return parseRow(AnnotationSchema, 'annotation', {
+    id: row.annotation_id,
+    namespace: row.annotation_namespace,
+    factId: row.fact_id,
+    kind: row.kind,
+    sourceId: row.source_id,
+    createdAt: row.annotation_created_at,
   });
 }

@@ -20,6 +20,7 @@ export const OperationSchema = z.enum([
   'verification',
   'archive',
   'proposal',
+  'annotation',
 ]);
 export type Operation = z.infer<typeof OperationSchema>;
 
@@ -45,6 +46,7 @@ export const ReasonCodeSchema = z.enum([
   'feedback_right',
   'feedback_wrong',
   'feedback_outdated',
+  'annotated',
 ]);
 export type ReasonCode = z.infer<typeof ReasonCodeSchema>;
 
@@ -67,6 +69,7 @@ export const AuditActionSchema = z.enum([
   'proposal.recorded',
   'proposal.approved',
   'proposal.rejected',
+  'fact.annotated',
 ]);
 export type AuditAction = z.infer<typeof AuditActionSchema>;
 

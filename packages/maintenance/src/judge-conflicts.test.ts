@@ -64,6 +64,7 @@ function storedFact(
     objectEntity: isEntity ? storedEntity(object.entity) : null,
     sources: [],
     archivedAt: null,
+    annotations: [],
   };
 }
 

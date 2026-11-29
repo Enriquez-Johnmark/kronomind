@@ -3,6 +3,7 @@ import type { AuditAction, AuditEntry } from './audit.ts';
 import { type Change, type ChangeSet, ChangeSetSchema } from './change-set.ts';
 import { normaliseEntityName } from './entity-name.ts';
 import {
+  type Annotation,
   type Entity,
   type Fact,
   type FactWithSources,
@@ -56,6 +57,8 @@ type State = {
   readonly archives: ArchiveRow[];
   /** Proposed changes in the order they were proposed, decided ones included. */
   readonly proposals: ProposedChange[];
+  /** Annotations in the order they were recorded (FL-115). */
+  readonly annotations: Annotation[];
   /** The size of the vectors held, once the first one is recorded. */
   dimensions: number | null;
 };
@@ -75,6 +78,7 @@ function createEmptyState(): State {
     verifications: [],
     archives: [],
     proposals: [],
+    annotations: [],
     dimensions: null,
   };
 }
@@ -95,6 +99,7 @@ function copyState(state: State): State {
     verifications: [...state.verifications],
     archives: [...state.archives],
     proposals: [...state.proposals],
+    annotations: [...state.annotations],
     dimensions: state.dimensions,
   };
 }
@@ -119,6 +124,7 @@ const ACTION_OF_CHANGE: {
   archive_fact: 'fact.archived',
   unarchive_fact: 'fact.unarchived',
   record_proposal: 'proposal.recorded',
+  record_annotation: 'fact.annotated',
 };
 
 /** What happened to the target of a change. A purge's action depends on what it purged. */
@@ -160,6 +166,8 @@ function targetOf(change: Change): {
       return { targetKind: 'fact', targetId: change.factId };
     case 'record_proposal':
       return { targetKind: 'proposal', targetId: change.proposal.id };
+    case 'record_annotation':
+      return { targetKind: 'fact', targetId: change.annotation.factId };
     case 'decide_proposal':
       return { targetKind: 'proposal', targetId: change.proposalId };
     default: {
@@ -267,6 +275,8 @@ function detailOf(change: Change, changes: readonly Change[], before: State): Au
       return { archiveId: findOpenArchive(before, change.factId)?.id ?? null };
     case 'record_proposal':
       return { storedFactId: change.proposal.storedFactId };
+    case 'record_annotation':
+      return { annotationId: change.annotation.id };
     case 'decide_proposal':
       return null;
     default: {
@@ -680,6 +690,23 @@ function applyChange(draft: State, changeSet: ChangeSet, change: Change): Failur
       draft.proposals.push(proposal);
       return null;
     }
+    case 'record_annotation': {
+      const { annotation } = change;
+      if (draft.annotations.some((known) => known.id === annotation.id)) {
+        return err('already_exists', `The identifier ${annotation.id} is already used by an annotation.`);
+      }
+      if (findFact(annotation.factId) === undefined) {
+        return err('not_found', `The fact ${annotation.factId} does not exist.`);
+      }
+      if (!hasSource(annotation.sourceId)) {
+        return err(
+          'not_found',
+          `The source ${annotation.sourceId} of annotation ${annotation.id} does not exist.`,
+        );
+      }
+      draft.annotations.push(annotation);
+      return null;
+    }
     case 'decide_proposal': {
       const index = draft.proposals.findIndex(
         (known) => known.id === change.proposalId && known.namespace === namespace,
@@ -809,8 +836,15 @@ export function createInMemoryStore(): MemoryStore {
       const source = state.sources.get(sourceId);
       return source === undefined || !canReadSource(source, access) ? [] : [source];
     });
+    // Every annotation of the fact goes with it, to every reader of the fact (ADR 0036).
+    const annotations = state.annotations.flatMap((annotation) => {
+      const annotationSource = state.sources.get(annotation.sourceId);
+      return annotation.factId !== fact.id || annotationSource === undefined
+        ? []
+        : [{ annotation, source: annotationSource }];
+    });
     const archivedAt = findOpenArchive(state, fact.id)?.archivedAt ?? null;
-    return structuredClone({ fact, subject, objectEntity, sources, archivedAt });
+    return structuredClone({ fact, subject, objectEntity, sources, annotations, archivedAt });
   };
 
   /** Whether a fact is visible to a reader: through any source it can read (ADR 0031). */

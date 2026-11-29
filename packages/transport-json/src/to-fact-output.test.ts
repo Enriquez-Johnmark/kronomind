@@ -57,6 +57,7 @@ function factWith(object: FactWithSources['fact']['object'], objectEntity: FactW
     objectEntity,
     sources: [SOURCE],
     archivedAt: null,
+    annotations: [],
   };
   return found;
 }

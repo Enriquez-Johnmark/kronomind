@@ -85,6 +85,7 @@ function toCandidate(judgeCase: JudgeCase, index: number): FactWithSources {
     objectEntity: 'value' in candidate.object ? null : entity(candidate.object.name, candidate.object.type),
     sources: [],
     archivedAt: null,
+    annotations: [],
   };
 }
 

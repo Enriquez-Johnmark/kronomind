@@ -147,6 +147,13 @@ const NOT_CONTENT_COLUMNS = [
   'read_record.kind',
   'read_record.outcome',
   'read_record.fact_ids',
+  // An annotation holds identifiers, a kind and a time; its text is in its source (ADR 0036).
+  'annotation.id',
+  'annotation.namespace',
+  'annotation.fact_id',
+  'annotation.kind',
+  'annotation.source_id',
+  'annotation.created_at',
 ];
 
 function listTables(db: Database.Database): string[] {

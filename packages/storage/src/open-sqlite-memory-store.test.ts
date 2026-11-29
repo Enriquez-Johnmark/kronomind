@@ -58,6 +58,7 @@ describe('openSqliteMemoryStore', () => {
       { number: 14, name: 'add_source_access_label' },
       { number: 15, name: 'add_read_record' },
       { number: 16, name: 'read_record_of_recording' },
+      { number: 17, name: 'add_annotation' },
     ]);
   });
 

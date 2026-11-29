@@ -13,6 +13,7 @@ import type { FactVerification } from './fact-verification.ts';
 import type { Feedback } from './feedback.ts';
 import type { ProposedChange } from './proposed-change.ts';
 import type {
+  Annotation,
   Entity,
   EntityId,
   Fact,
@@ -100,7 +101,8 @@ type RefOperation =
   | 'merge'
   | 'verification'
   | 'archive'
-  | 'proposal';
+  | 'proposal'
+  | 'annotation';
 type RefReasonCode =
   | 'stated'
   | 'restated'
@@ -121,7 +123,8 @@ type RefReasonCode =
   | 'judged_wrong'
   | 'feedback_right'
   | 'feedback_wrong'
-  | 'feedback_outdated';
+  | 'feedback_outdated'
+  | 'annotated';
 type RefAuditAction =
   | 'entity.created'
   | 'source.recorded'
@@ -139,7 +142,8 @@ type RefAuditAction =
   | 'fact.unarchived'
   | 'proposal.recorded'
   | 'proposal.approved'
-  | 'proposal.rejected';
+  | 'proposal.rejected'
+  | 'fact.annotated';
 
 type RefAuditEntry = {
   readonly id: number;
@@ -158,11 +162,22 @@ type RefAuditEntry = {
 
 type RefTimeFilter = { readonly validAt: Timestamp; readonly knownAt: Timestamp };
 
+/** FL-115, ADR 0036. A note linked to one fact, with its text in its own source. */
+type RefAnnotation = {
+  readonly id: string;
+  readonly namespace: RefNamespace;
+  readonly factId: RefFactId;
+  readonly kind: 'amendment_request' | 'amendment_denial' | 'statement_of_disagreement' | 'rebuttal';
+  readonly sourceId: RefSourceId;
+  readonly createdAt: Timestamp;
+};
+
 type RefFactWithSources = {
   readonly fact: RefFact;
   readonly subject: RefEntity;
   readonly objectEntity: RefEntity | null;
   readonly sources: readonly RefSource[];
+  readonly annotations: readonly { readonly annotation: RefAnnotation; readonly source: RefSource }[];
   readonly archivedAt: Timestamp | null;
 };
 
@@ -195,6 +210,7 @@ type RefChange =
   | { readonly kind: 'archive_fact'; readonly archiveId: string; readonly factId: RefFactId }
   | { readonly kind: 'unarchive_fact'; readonly factId: RefFactId }
   | { readonly kind: 'record_proposal'; readonly proposal: RefProposedChange }
+  | { readonly kind: 'record_annotation'; readonly annotation: RefAnnotation }
   | {
       readonly kind: 'decide_proposal';
       readonly proposalId: string;
@@ -535,6 +551,7 @@ const parity: {
   readonly Caller: Same<Caller, RefCaller>;
   readonly CallerToken: Same<CallerToken, RefCallerToken>;
   readonly ReadRecord: Same<ReadRecord, RefReadRecord>;
+  readonly Annotation: Same<Annotation, RefAnnotation>;
   readonly Change: Same<Change, RefChange>;
   readonly ChangeSet: Same<ChangeSet, RefChangeSet>;
   readonly CommitReceipt: Same<CommitReceipt, RefCommitReceipt>;
@@ -568,6 +585,7 @@ const parity: {
   Caller: true,
   CallerToken: true,
   ReadRecord: true,
+  Annotation: true,
   Change: true,
   ChangeSet: true,
   CommitReceipt: true,
@@ -582,6 +600,6 @@ describe('the types derived from the schemas', () => {
   it('have the shapes that INTERFACES.md commits to', () => {
     // The real check is the type of `parity` above, made by the compiler.
     expect(Object.values(parity).every((same) => same === true)).toBe(true);
-    expect(Object.keys(parity)).toHaveLength(32);
+    expect(Object.keys(parity)).toHaveLength(33);
   });
 });

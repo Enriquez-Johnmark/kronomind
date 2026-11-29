@@ -53,6 +53,7 @@ function factOf(verificationCase: VerificationCase): FactWithSources {
     objectEntity: null,
     sources: [],
     archivedAt: null,
+    annotations: [],
   };
 }
 

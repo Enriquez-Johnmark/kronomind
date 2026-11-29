@@ -3,6 +3,7 @@
 // The suite calls only MemoryStore methods and builds every change set by hand, except the
 // purge cases, which run purgeContent of core: what they test is what it leaves readable.
 import type {
+  Annotation,
   Caller,
   CallerToken,
   AuditEntry,
@@ -1935,6 +1936,160 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     });
 
     expect(listed.ok ? null : listed.error.code).toBe('invalid_input');
+  });
+
+  // --- Annotations (FL-115, ADR 0036) ---
+  const annotation = (id: string, factId: string, kind: Annotation['kind'], day: string): Annotation => ({
+    id,
+    namespace: NAMESPACE,
+    factId,
+    kind,
+    sourceId: `s-${id}`,
+    createdAt: at(day),
+  });
+  const annotating = (recorded: Annotation, text: string): ChangeSet =>
+    changeSet(
+      `op-${recorded.id}`,
+      recorded.createdAt.slice(0, 10),
+      [
+        { kind: 'record_source', source: source(recorded.sourceId, recorded.createdAt.slice(0, 10), text) },
+        { kind: 'record_annotation', annotation: recorded },
+      ],
+      { operation: 'annotation', reasonCode: 'annotated', explainedBySourceId: recorded.sourceId },
+    );
+  const annotationsOf = (found: FactWithSources | null | undefined) =>
+    found?.annotations.map((linked) => [linked.annotation.id, linked.annotation.kind, linked.source.content]);
+
+  test('D1: an annotation is returned with its fact and its text by every read that returns the fact', async () => {
+    const request = annotation('a-1', 'pg16', 'amendment_request', '2026-06-01');
+    const denial = annotation('a-2', 'pg16', 'amendment_denial', '2026-06-02');
+    expect((await store.commit(annotating(request, 'Please correct the version.'))).ok).toBe(true);
+    expect((await store.commit(annotating(denial, 'The record is right.'))).ok).toBe(true);
+    expect((await store.commit(proposing(proposal('p-a', '2026-06-03')))).ok).toBe(true);
+    const expected = [
+      ['a-1', 'amendment_request', 'Please correct the version.'],
+      ['a-2', 'amendment_denial', 'The record is right.'],
+    ];
+    const time = { validAt: NOW, knownAt: NOW };
+
+    const byId = await store.getFact({ namespace: NAMESPACE, factId: 'pg16', access: null });
+    const listed = await store.listFacts({
+      namespace: NAMESPACE,
+      subjectEntityId: null,
+      predicate: DATABASE,
+      touchingEntityIds: null,
+      supersededByFactId: null,
+      time,
+      limit: 10,
+      access: null,
+    });
+    const byVector = await store.searchFactsByVector({
+      namespace: NAMESPACE,
+      vector: new Float32Array([0.9, 0.1, 0, 0]),
+      time,
+      limit: 1,
+      access: null,
+    });
+    const byKeyword = await store.searchFactsByKeyword({
+      namespace: NAMESPACE,
+      text: 'PostgreSQL 16',
+      time,
+      limit: 1,
+      access: null,
+    });
+    const pending = await store.listPendingProposals({ namespace: NAMESPACE, access: null });
+    const other = await store.getFact({ namespace: NAMESPACE, factId: 'node22', access: null });
+
+    expect(annotationsOf(byId.ok ? byId.value : null)).toEqual(expected);
+    expect(annotationsOf(listed.ok ? listed.value[0] : null)).toEqual(expected);
+    expect(annotationsOf(byVector.ok ? byVector.value[0] : null)).toEqual(expected);
+    expect(annotationsOf(byKeyword.ok ? byKeyword.value[0] : null)).toEqual(expected);
+    expect(annotationsOf(pending.ok ? pending.value[0]?.storedFact : null)).toEqual(expected);
+    expect(annotationsOf(other.ok ? other.value : null)).toEqual([]);
+  });
+
+  test('D2: an annotation of an unknown fact, with an unrecorded source, or with a taken identifier is refused', async () => {
+    expect(
+      (await store.commit(annotating(annotation('a-1', 'pg16', 'amendment_request', '2026-06-01'), 'A'))).ok,
+    ).toBe(true);
+    const unknownFact = annotating(annotation('a-2', 'f-unknown', 'amendment_request', '2026-06-01'), 'B');
+    const noSource = changeSet('op-a-3', '2026-06-01', [
+      { kind: 'record_annotation', annotation: annotation('a-3', 'pg16', 'amendment_request', '2026-06-01') },
+    ]);
+    const taken = annotating(
+      { ...annotation('a-1', 'pg16', 'amendment_request', '2026-06-01'), sourceId: 's-a-1b' },
+      'C',
+    );
+
+    expect([
+      await commitCode(store, unknownFact),
+      await commitCode(store, noSource),
+      await commitCode(store, taken),
+    ]).toEqual(['not_found', 'not_found', 'already_exists']);
+  });
+
+  test("D3: a purge of an annotation's source replaces its text and keeps the annotation", async () => {
+    expect(
+      (
+        await store.commit(
+          annotating(annotation('a-1', 'pg16', 'amendment_request', '2026-06-01'), 'Call me on 555-0100.'),
+        )
+      ).ok,
+    ).toBe(true);
+    let count = 0;
+    const newId = (): string => {
+      count += 1;
+      return `purge-${count}`;
+    };
+    const purged = await purgeContent(
+      { store, now: () => at('2026-06-02'), newId },
+      { namespace: NAMESPACE, trigger: 'person', reasonCode: 'erasure_requested', sourceId: 's-a-1' },
+    );
+
+    const found = await store.getFact({ namespace: NAMESPACE, factId: 'pg16', access: null });
+
+    expect(purged.ok).toBe(true);
+    expect(annotationsOf(found.ok ? found.value : null)).toEqual([['a-1', 'amendment_request', '[purged]']]);
+  });
+
+  test('D4: a caller who reads a fact reads its annotations, and an annotation never makes a hidden fact visible', async () => {
+    await recordWardFacts();
+    expect(
+      (
+        await store.commit(
+          annotating(annotation('a-1', 'only-a', 'amendment_request', '2026-06-02'), 'Open text.'),
+        )
+      ).ok,
+    ).toBe(true);
+
+    const withoutLabel = await store.getFact({ namespace: NAMESPACE, factId: 'only-a', access: [] });
+    const withLabel = await store.getFact({ namespace: NAMESPACE, factId: 'only-a', access: ['ward:a'] });
+
+    expect(withoutLabel.ok && withoutLabel.value).toBe(null);
+    expect(annotationsOf(withLabel.ok ? withLabel.value : null)).toEqual([
+      ['a-1', 'amendment_request', 'Open text.'],
+    ]);
+  });
+
+  test('D5: recording an annotation writes one audit entry on its fact, explained by its source', async () => {
+    expect(
+      (await store.commit(annotating(annotation('a-1', 'pg16', 'amendment_request', '2026-06-01'), 'A'))).ok,
+    ).toBe(true);
+
+    const entries = await auditEntries(store, 'fact', 'pg16');
+
+    expect(
+      entries
+        .filter((entry) => entry.action === 'fact.annotated')
+        .map(({ operation, reasonCode, sourceId, detail }) => ({ operation, reasonCode, sourceId, detail })),
+    ).toEqual([
+      {
+        operation: 'annotation',
+        reasonCode: 'annotated',
+        sourceId: 's-a-1',
+        detail: { annotationId: 'a-1' },
+      },
+    ]);
   });
 
   // --- A unit beside a value (FL-099, ADR 0028) ---
