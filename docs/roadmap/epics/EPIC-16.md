@@ -65,7 +65,7 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 | FL-111 | The right to amend and FHIR R4 read in primary sources | 6 | None | Completed |
 | FL-112 | ADR: annotations linked to a fact | 6 | FL-111 | Completed |
 | FL-113 | ADR: an entity merge waits for a person under human approval | 6 | None | Completed |
-| FL-114 | Recording a fact is a read | 6 | None | Pending |
+| FL-114 | Recording a fact is a read | 6 | None | Completed |
 | FL-115 | Annotations in the store and the read path | 6 | FL-112 | Pending |
 | FL-116 | Annotations recorded by a person and by a caller | 6 | FL-115 | Pending |
 | FL-117 | Merge proposals under human approval | 6 | FL-113 | Pending |
@@ -195,7 +195,7 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | None |
 | Requirements | REQ-34 |
@@ -224,13 +224,22 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 - [`data.md`](../../../.claude/rules/data.md).
 
 **Acceptance criteria.**
-- [ ] A test shows the record of a recording by a caller, and none for no caller.
-- [ ] A migration test shows every row kept.
-- [ ] `pnpm check` passes.
+- [x] A test shows the record of a recording by a caller, and none for no caller.
+- [x] A migration test shows every row kept.
+- [x] `pnpm check` passes.
 
 **Validation.** Contract, migration and use-case tests, and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-29 in a cloud session on Linux x64 with Node.js 22, test-first with the `tdd` skill, as the owner decided for Q-89.
+
+- **The change** (`d437491`): migration `0016_read_record_of_recording.sql` rebuilds `read_record` with the kind `record_fact`, copying every row, and makes its indexes and triggers again; `READ_KINDS` gains it; `recordStructuredFacts` records the facts it answers a caller with through `recordReadOfCaller`, as recall does. A recording that fails is recorded with its error code, as every read of ADR 0035 is.
+- **The seams:** `read-record-kinds-migration.test.ts`, the new kind accepted, an unknown one refused, the triggers kept, and two records of an earlier database read the same after the upgrade; a use-case test, one record for a caller and none for no caller; the API's read-log test now starts with the recording. Each was seen red first, but the upgrade test, which passed before the migration existed; by hand, the migration without its copy of rows failed it, and the use case without its record failed its test. Both were restored.
+- **The documentation** (`8092168`): `INTERFACES.md` and `SCHEMA.md`.
+- **CI:** run 275, on `8092168`, passed every job.
+- **Not run:** Node.js 24 and 26 locally.
+- **`pnpm check`:** 161 test files and 1,607 tests passed.
 
 ### FL-115: Annotations in the store and the read path
 
