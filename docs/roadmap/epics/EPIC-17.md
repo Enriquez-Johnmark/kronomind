@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 4 |
 | Packages | `@kronomind/core`, `@kronomind/storage`, `@kronomind/graph-rag`, `@kronomind/transport-json`, `apps/api` |
 | Requirements | REQ-34 |
@@ -61,7 +61,7 @@ None. The owner decided the design on 2026-11-29 (FL-119).
 |---|---|---|---|---|
 | FL-119 | ADR: a change names the caller it was made for | 4 | None | Completed |
 | FL-120 | The caller of a change set in both stores | 4 | FL-119 | Completed |
-| FL-121 | Every operation names its caller, and fact history shows it | 4 | FL-120 | Pending |
+| FL-121 | Every operation names its caller, and fact history shows it | 4 | FL-120 | Completed |
 
 ### FL-119: ADR: a change names the caller it was made for
 
@@ -154,7 +154,7 @@ None. The owner decided the design on 2026-11-29 (FL-119).
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-120 |
 | Requirements | REQ-34 |
@@ -185,9 +185,11 @@ None. The owner decided the design on 2026-11-29 (FL-119).
 - [ADR 0026](../../architecture/adr/0026-healthcare-proof-before-phase-4.md).
 
 **Acceptance criteria.**
-- [ ] The API test passes on both stores.
-- [ ] `pnpm check` passes.
+- [x] The API test passes on both stores.
+- [x] `pnpm check` passes.
 
 **Validation.** The API test and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-29 in a cloud session on Linux x64 with Node.js 22, test-first with the `tdd` skill, in `ac7c70d` and `5e0bfb7`. The seam, chosen in advance: the HTTP API. A third test in `apps/api/src/disputed-fact.test.ts`, on both stores, failed first because no change in a history had `caller_id`. It passes now: a request to amend, made over the API by one invented caller, and a fact recorded by another, each name their caller, and the import a person ran names none. Two rules were broken by hand, one at a time, and each made the test fail: the caller of an annotation, and the caller of a recording. What differs from the work item as written: the three pure change-set builders take `callerId` with their other parts; the purge command, the archiving job and the duplicate job pass `caller: null` in their dependencies, with a comment, because they have no caller and their dependency types never held one; the API's README gains a section on who changed a fact. Not run: CI, which has not started since run 287. `pnpm check`: format and lint clean, with the existing info; types clean; `Test Files  173 passed (173)`, `Tests  1671 passed (1671)`.
