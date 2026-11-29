@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 6 |
 | Packages | `@kronomind/core`, `@kronomind/storage`, `@kronomind/graph-rag`, `@kronomind/maintenance`, `apps/api`, `apps/mcp-server` |
 | Requirements | REQ-34, REQ-35 |
@@ -69,7 +69,7 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 | FL-115 | Annotations in the store and the read path | 6 | FL-112 | Completed |
 | FL-116 | Annotations recorded by a person and by a caller | 6 | FL-115 | Completed |
 | FL-117 | Merge proposals under human approval | 6 | FL-113 | Completed |
-| FL-118 | An invented patient with a disputed fact and a duplicate record | 6 | FL-114, FL-116, FL-117 | Pending |
+| FL-118 | An invented patient with a disputed fact and a duplicate record | 6 | FL-114, FL-116, FL-117 | Completed |
 
 ### FL-111: The right to amend and FHIR R4 read in primary sources
 
@@ -403,7 +403,7 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | FL-114, FL-116, FL-117 |
 | Requirements | REQ-34 |
@@ -432,9 +432,17 @@ None. The owner decided the design on 2026-11-28 and 2026-11-29 (FL-112, FL-113,
 - [ADR 0026](../../architecture/adr/0026-healthcare-proof-before-phase-4.md).
 
 **Acceptance criteria.**
-- [ ] The test passes on both stores.
-- [ ] `pnpm check` passes.
+- [x] The test passes on both stores.
+- [x] `pnpm check` passes.
 
 **Validation.** The test and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** Done on 2026-11-29 in a cloud session on Linux x64 with Node.js 22.
+
+- **The API test** (`ca6b3bf`): `disputed-fact.test.ts`, on the in-memory store and on SQLite, imports two invented records of one invented patient, written in two forms of one reference, `Patient/invented-a` and `Patient/Invented_A`. A records caller adds the request, the denial, the statement of disagreement and the rebuttal to the allergy over the API; a clinician's recall returns the allergy with all four, in order, and the read log holds the recall. A merge proposal keeps the two records apart until a person approves it, after which recall reads both facts under one patient. The API may not import `@kronomind/maintenance` (SYSTEM-BOUNDARIES), so the test proposes the merge with `proposeEntityMerge`, as the job does; the job's own tests are FL-117's. The test passed on its first run, since it joins finished slices; by hand, the SQLite read without annotations failed it, and was restored.
+- **The demo** (`4d8bcbc`, `ed0edbd`): section 7 of `demo healthcare` runs the same on a third invented patient, with the real duplicate job, and shows the patient's records before and after a person's approval.
+- **CI:** run 286, on `ed0edbd`, passed every job.
+- **Not run:** Node.js 24 and 26 locally; the demo over HTTP.
+- **`pnpm check`:** 169 test files and 1,654 tests passed.
