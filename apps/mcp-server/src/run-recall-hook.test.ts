@@ -1,4 +1,4 @@
-import { createTestDeps, recordFacts, recordVerification } from '@kronomind/core';
+import { createTestDeps, recordAnnotation, recordFacts, recordVerification } from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { NOTHING_MATCHES_LINE, RECALL_HOOK_LIMIT, runRecallHook } from './run-recall-hook.ts';
@@ -73,6 +73,24 @@ describe('the recall hook', () => {
       `- invoice-service reads its database connection string from INVOICE_DB_URL, never DATABASE_URL. (fact ${factId})`,
     );
     expect(context).toMatch(/^Kronomind/);
+  });
+
+  it('adds each annotation of a fact under it, so that a disputed fact is never shown without its dispute', async () => {
+    const { deps, factId } = await depsWithOneFact();
+    const annotated = await recordAnnotation(deps, {
+      namespace: NAMESPACE,
+      trigger: 'person',
+      factId,
+      kind: 'amendment_request',
+      text: 'The team asks to correct the variable name.',
+    });
+
+    const { context } = await runHook(deps, PROMPT_INPUT);
+
+    expect(annotated.ok).toBe(true);
+    expect(context).toContain(
+      `(fact ${factId})\n  amendment_request: The team asks to correct the variable name.`,
+    );
   });
 
   it('says in one line that memory holds nothing for the prompt when it holds no fact, so the agent need not call recall', async () => {

@@ -126,7 +126,13 @@ export async function runRecallHook(
     recalledAt: deps.now(),
   });
   if (!usage.ok) deps.log(`The usage of recalled facts was not recorded: ${usage.error.code}`);
-  const lines = facts.value.map((found) => `- ${found.fact.statement} (fact ${found.fact.id})`);
+  // A fact's annotations go wherever it goes (ADR 0036), so each is printed under its fact.
+  const lines = facts.value.map((found) =>
+    [
+      `- ${found.fact.statement} (fact ${found.fact.id})`,
+      ...found.annotations.map(({ annotation, source }) => `  ${annotation.kind}: ${source.content ?? ''}`),
+    ].join('\n'),
+  );
   writeContext(io, [HEADING, ...lines].join('\n'));
   return 0;
 }
