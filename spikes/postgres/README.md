@@ -15,10 +15,10 @@ npm ci
 ```
 
 ```sh
-KRONOMIND_TEST_POSTGRES_URL=postgres://user:password@127.0.0.1:5433/db node spike.mjs
+PGUSER=kronomind PGPASSWORD=... KRONOMIND_TEST_POSTGRES_URL=postgres://127.0.0.1:5433/db node spike.mjs
 ```
 
-The role must be allowed to run `CREATE EXTENSION vector` and `CREATE EXTENSION btree_gist`, or both must exist already.
+The user and the password are read from libpq's variables `PGUSER` and `PGPASSWORD`, as node-postgres does (https://node-postgres.com/features/connecting, read 2026-11-29), so the address holds none. The role must be allowed to run `CREATE EXTENSION vector` and `CREATE EXTENSION btree_gist`, or both must exist already.
 
 ## Results
 

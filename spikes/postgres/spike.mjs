@@ -1,6 +1,7 @@
 // Throwaway checks for EPIC-10: the Postgres facts its design relies on. Not the implementation.
 // Run from this folder, after `npm ci`, with the address of a database it may write to:
-//   KRONOMIND_TEST_POSTGRES_URL=postgres://user:password@127.0.0.1:5433/db node spike.mjs
+//   PGUSER=... PGPASSWORD=... KRONOMIND_TEST_POSTGRES_URL=postgres://127.0.0.1:5433/db node spike.mjs
+// The user and the password come from libpq's variables, so the address holds none.
 // Every table it makes is temporary and goes with its connection.
 import pg from 'pg';
 
