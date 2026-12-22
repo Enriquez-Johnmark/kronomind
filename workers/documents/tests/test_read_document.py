@@ -1,0 +1,49 @@
+import hashlib
+import pathlib
+import tempfile
+import unittest
+
+from kronomind_documents.ocr_data import OcrDataError, default_ocr_data_directory, ensure_ocr_data
+from kronomind_documents.read_document import read_document
+from tests.fixtures import LINES, write_fixtures
+
+
+class ReadDocumentTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.directory = tempfile.TemporaryDirectory()
+        cls.paths = write_fixtures(pathlib.Path(cls.directory.name))
+        cls.ocr_data = ensure_ocr_data(default_ocr_data_directory(pathlib.Path.home()))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.directory.cleanup()
+
+    def test_reads_a_text_pdf_exactly_as_a_document(self) -> None:
+        read = read_document(self.paths["letter.pdf"], self.ocr_data)
+
+        self.assertEqual((read.kind, read.text), ("document", "\n".join(LINES)))
+
+    def test_reads_a_scan_by_ocr_as_a_scanned_document(self) -> None:
+        read = read_document(self.paths["scan.png"], self.ocr_data)
+
+        self.assertEqual(read.kind, "scanned_document")
+        # The spike read three of four lines exactly; OCR is not exact.
+        self.assertGreaterEqual(sum(line in read.text for line in LINES), len(LINES) - 1)
+
+    def test_reads_an_image_only_pdf_by_ocr_as_a_scanned_document(self) -> None:
+        read = read_document(self.paths["scan.pdf"], self.ocr_data)
+
+        self.assertEqual(read.kind, "scanned_document")
+        self.assertGreaterEqual(sum(line in read.text for line in LINES), len(LINES) - 1)
+
+
+class OcrDataTest(unittest.TestCase):
+    def test_refuses_ocr_data_whose_hash_is_not_the_pinned_one(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            (pathlib.Path(directory) / "eng.traineddata").write_bytes(b"not the English data")
+
+            with self.assertRaises(OcrDataError) as raised:
+                ensure_ocr_data(pathlib.Path(directory))
+
+        self.assertIn(hashlib.sha256(b"not the English data").hexdigest(), str(raised.exception))

@@ -1,0 +1,29 @@
+[project]
+name = "kronomind-documents"
+version = "0.0.0"
+description = "Reads a PDF file or a scan and posts its text to Kronomind's HTTP API (ADR 0044). Invented data only."
+requires-python = "==3.14.*"
+# pypdf reads a text layer; tesserocr, with Tesseract inside its wheel, reads images; pillow opens them.
+dependencies = ["pypdf==7.4.2", "tesserocr==2.13.0", "pillow==13.0.0"]
+
+[project.scripts]
+kronomind-documents = "kronomind_documents.cli:main"
+
+[dependency-groups]
+# The one development tool: format and lint.
+dev = ["ruff==0.17.6"]
+
+[build-system]
+# The upper bound is the one uv's documentation gives, so a later uv_build cannot change the build.
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert with unittest and bind a local test server.
+"tests/*" = ["S101", "S104"]
