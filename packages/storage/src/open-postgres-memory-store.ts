@@ -60,6 +60,7 @@ export async function openPostgresMemoryStore(
     listEntityMerges: (query) => read(() => reads.listEntityMerges(query)),
     listEntityMergeProposals: (query) => read(() => reads.listEntityMergeProposals(query)),
     listPendingProposals: (query) => read(() => reads.listPendingProposals(query)),
+    listProposalsOfFact: (query) => read(() => reads.listProposalsOfFact(query)),
     recordFactUsage: (usage) => write(() => bookkeeping.recordFactUsage(usage)),
     createCaller: (input) => write(() => bookkeeping.createCaller(input)),
     addCallerToken: (token) => write(() => bookkeeping.addCallerToken(token)),

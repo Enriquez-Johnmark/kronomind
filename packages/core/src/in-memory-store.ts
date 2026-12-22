@@ -1297,6 +1297,15 @@ export function createInMemoryStore(): MemoryStore {
       return Promise.resolve(ok(structuredClone(pending)));
     },
 
+    listProposalsOfFact(query) {
+      const listed = state.proposals
+        .filter(
+          (proposal) => proposal.namespace === query.namespace && proposal.storedFactId === query.factId,
+        )
+        .sort((a, b) => a.proposedAt.localeCompare(b.proposedAt));
+      return Promise.resolve(ok(structuredClone(listed)));
+    },
+
     listEntityMergeProposals(query) {
       const listed = state.mergeProposals
         .filter((proposal) => proposal.namespace === query.namespace)

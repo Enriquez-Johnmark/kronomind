@@ -1477,6 +1477,24 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     const listed = await store.listPendingProposals({ namespace: NAMESPACE, access: null });
     expect(listed.ok && listed.value.map((pending) => pending.proposal)).toEqual([retraction]);
   });
+  test('P10: listProposalsOfFact returns every proposal of one fact, decided ones too, oldest first, and none of another fact or namespace', async () => {
+    const pending = proposal('p-2', '2026-06-02');
+    const rejected = proposal('p-1', '2026-06-01');
+    const ofAnotherFact = proposal('p-3', '2026-06-01', { storedFactId: 'pg14' });
+    await store.commit(proposing(pending));
+    await store.commit(proposing(rejected));
+    await store.commit(proposing(ofAnotherFact));
+    await store.commit(deciding('op-d1', '2026-06-03', 'p-1', 'rejected'));
+
+    const listed = await store.listProposalsOfFact({ namespace: NAMESPACE, factId: 'pg16' });
+    const elsewhere = await store.listProposalsOfFact({ namespace: 'repo:nowhere', factId: 'pg16' });
+
+    expect(listed.ok && listed.value.map((found) => [found.id, found.state])).toEqual([
+      ['p-1', 'rejected'],
+      ['p-2', 'pending'],
+    ]);
+    expect(elsewhere.ok && elsewhere.value).toEqual([]);
+  });
   // --- Callers (FL-106, ADR 0030) ---
   const DIGEST_A = 'a'.repeat(64);
   const DIGEST_B = 'b'.repeat(64);

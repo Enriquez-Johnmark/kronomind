@@ -94,6 +94,7 @@ export function openSqliteMemoryStore(options: SqliteMemoryStoreOptions): Result
       listEntityMerges: (query) => read(() => ok(reads.listEntityMerges(query))),
       listEntityMergeProposals: (query) => read(() => ok(reads.listEntityMergeProposals(query))),
       listPendingProposals: (query) => read(() => ok(reads.listPendingProposals(query))),
+      listProposalsOfFact: (query) => read(() => ok(reads.listProposalsOfFact(query))),
       recordFactUsage: (usage) => {
         try {
           usageMethods.recordFactUsage(usage);

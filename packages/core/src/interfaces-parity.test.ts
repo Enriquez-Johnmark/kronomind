@@ -537,6 +537,10 @@ interface RefMemoryStore {
   }): Promise<
     Result<readonly { readonly proposal: RefProposedChange; readonly storedFact: RefFactWithSources }[]>
   >;
+  listProposalsOfFact(query: {
+    readonly namespace: RefNamespace;
+    readonly factId: RefFactId;
+  }): Promise<Result<readonly RefProposedChange[]>>;
   close(): Promise<void>;
 }
 

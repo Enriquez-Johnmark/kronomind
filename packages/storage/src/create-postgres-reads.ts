@@ -210,6 +210,13 @@ const STATEMENTS = {
             proposed_at, state, decided_at
      FROM proposed_change WHERE namespace = @namespace AND state = 'pending' ORDER BY proposed_at, seq`,
   ),
+  proposalsOfFact: postgresStatement(
+    'proposals_of_fact',
+    `SELECT id, namespace, stored_fact_id, kind, changed_at, new_fact, source_id, reason_code,
+            proposed_at, state, decided_at
+     FROM proposed_change WHERE namespace = @namespace AND stored_fact_id = @factId
+     ORDER BY proposed_at, seq`,
+  ),
   mergeProposals: postgresStatement(
     'merge_proposals',
     `SELECT id, namespace, from_entity_id, into_entity_id, reason_code, proposed_at, state, decided_at
@@ -500,6 +507,11 @@ export function createPostgresReads(db: PostgresQueryable, embeddingModel: Embed
         if (storedFact !== null) listed.push({ proposal, storedFact });
       }
       return ok(listed);
+    },
+
+    async listProposalsOfFact(query: Parameters<MemoryStore['listProposalsOfFact']>[0]) {
+      const rows = await queryRows<ProposedChangeRow>(db, STATEMENTS.proposalsOfFact, { ...query });
+      return ok(rows.map(toProposedChange));
     },
 
     async listEntityMerges(query: Parameters<MemoryStore['listEntityMerges']>[0]) {

@@ -156,6 +156,9 @@ export type SqliteReads = {
   readonly listPendingProposals: (
     query: Parameters<MemoryStore['listPendingProposals']>[0],
   ) => { readonly proposal: ReturnType<typeof toProposedChange>; readonly storedFact: FactWithSources }[];
+  readonly listProposalsOfFact: (
+    query: Parameters<MemoryStore['listProposalsOfFact']>[0],
+  ) => ReturnType<typeof toProposedChange>[];
 };
 
 /**
@@ -272,6 +275,11 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
     `SELECT id, namespace, stored_fact_id, kind, changed_at, new_fact, source_id, reason_code,
             proposed_at, state, decided_at
      FROM proposed_change WHERE namespace = ? AND state = 'pending' ORDER BY proposed_at, rowid`,
+  );
+  const selectProposalsOfFact = db.prepare<[string, string], ProposedChangeRow>(
+    `SELECT id, namespace, stored_fact_id, kind, changed_at, new_fact, source_id, reason_code,
+            proposed_at, state, decided_at
+     FROM proposed_change WHERE namespace = ? AND stored_fact_id = ? ORDER BY proposed_at, rowid`,
   );
   const selectMergeProposals = db.prepare<[string], EntityMergeProposalRow>(
     `SELECT id, namespace, from_entity_id, into_entity_id, reason_code, proposed_at, state, decided_at
@@ -501,6 +509,10 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
           stored === undefined ? undefined : withSources([stored], query.namespace, query.access)[0];
         return storedFact === undefined ? [] : [{ proposal, storedFact }];
       });
+    },
+
+    listProposalsOfFact(query) {
+      return selectProposalsOfFact.all(query.namespace, query.factId).map(toProposedChange);
     },
 
     listEntityMerges(query) {

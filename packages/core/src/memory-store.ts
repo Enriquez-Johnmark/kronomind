@@ -265,6 +265,17 @@ export interface MemoryStore {
   }): Promise<Result<readonly FactWithSources[]>>;
 
   /**
+   * FL-140. Every proposal of one stored fact, in any state, oldest first. Fact history reads
+   * their audit entries, so that it names the caller each proposal was made for and the one
+   * who decided it. It holds no access check: the history shows only those entries, and reads
+   * each one's explanation with the caller's access.
+   */
+  listProposalsOfFact(query: {
+    readonly namespace: Namespace;
+    readonly factId: FactId;
+  }): Promise<Result<readonly ProposedChange[]>>;
+
+  /**
    * Phase 2 (FL-043). The pending proposals of a namespace, oldest first, each with the stored
    * fact it would change. For a caller, only those whose stored fact is visible and whose own
    * source, which holds the new statement, can be read (FL-108).
