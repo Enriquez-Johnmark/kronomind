@@ -19,6 +19,7 @@ import { type CheckedField, checkForSecrets } from './check-for-secrets.ts';
 import { conflictsWithEachOther, isSameFact } from './compare-with-candidates.ts';
 import { compareWithMemory } from './compare-with-memory.ts';
 import { extractFacts } from './extract-facts.ts';
+import { recordReadOfCaller } from './record-read-of-caller.ts';
 import { type PlannedFact, planFacts } from './plan-facts.ts';
 import { type RememberedFact, readRememberedFacts } from './read-remembered-facts.ts';
 import { type ConflictResolution, resolveConflict } from './resolve-conflict.ts';
@@ -261,9 +262,23 @@ async function proposeSupersession(
  * recorded and is returned in `skipped`, unless a judge decides a stored fact gives way: then
  * the stored fact is ended or invalidated, in a commit of its own, with the new fact in its
  * place (FL-042, ADR 0022). Refuses text that contains a secret before the LLM call. Makes no
- * commit when nothing is recorded, restated or superseded.
+ * commit when nothing is recorded, restated or superseded. For a caller, it records the read of
+ * the facts it answers with, as a recording does (FL-114), when it succeeds.
  */
 export async function remember(deps: RememberDeps, input: RememberInput): Promise<Result<RememberResult>> {
+  const remembered = await rememberText(deps, input);
+  // A refused text answers with no fact, so it read nothing (Q-89).
+  if (!remembered.ok) return remembered;
+  return recordReadOfCaller(deps, {
+    namespace: input.namespace,
+    kind: 'record_fact',
+    result: remembered,
+    factIdsOf: (value) => value.facts.map((found) => found.fact.id),
+  });
+}
+
+/** The remembering itself; `remember` records the caller's read. */
+async function rememberText(deps: RememberDeps, input: RememberInput): Promise<Result<RememberResult>> {
   if (input.text.trim() === '') return err('invalid_input', 'The text is empty. Give the text to remember.');
   if (input.source.kind.trim() === '') return err('invalid_input', 'The source kind is empty.');
   const secrets = checkForSecrets(listCheckedFields(input));

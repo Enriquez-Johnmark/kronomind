@@ -1,5 +1,6 @@
 import {
   type ConflictJudge,
+  createTestCaller,
   createTestDeps,
   type Domain,
   err,
@@ -723,5 +724,47 @@ describe('remember with a conflict judge', () => {
     expect(result.value.facts.map((fact) => fact.fact.predicate)).toEqual(['depends_on']);
     expect(result.value.skipped).toMatchObject([{ conflictingFactIds: [storedFact.fact.id] }]);
     expect((await readFact(store, storedFact.fact.id)).fact.invalidatedAt).toBeNull();
+  });
+});
+
+describe('remember for a caller', () => {
+  it("records the caller's remembering in the read log with the facts it answered with, and nothing for no caller", async () => {
+    const deps = createTestDeps({
+      now: '2026-06-01',
+      llmResponses: [{ facts: [dependsOn('zod')] }, { facts: [dependsOn('vitest')] }],
+    });
+    const caller = await createTestCaller(deps.store, { namespace: NAMESPACE, accessLabels: [] });
+
+    const byCaller = await remember(
+      { ...deps, caller },
+      { namespace: NAMESPACE, text: 'shop-api depends on zod.', source: SOURCE, trigger: 'agent' },
+    );
+    await remember(deps, {
+      namespace: NAMESPACE,
+      text: 'shop-api depends on vitest.',
+      source: SOURCE,
+      trigger: 'agent',
+    });
+    const records = await deps.store.listReadRecords({
+      namespace: NAMESPACE,
+      callerId: null,
+      factId: null,
+      readFrom: null,
+      readUntil: null,
+      limit: 10,
+    });
+
+    expect(byCaller.ok).toBe(true);
+    if (!byCaller.ok || !records.ok) return;
+    expect(
+      records.value.map(({ callerId, kind, outcome, factIds }) => ({ callerId, kind, outcome, factIds })),
+    ).toEqual([
+      {
+        callerId: caller.id,
+        kind: 'record_fact',
+        outcome: 'ok',
+        factIds: byCaller.value.facts.map((found) => found.fact.id),
+      },
+    ]);
   });
 });
