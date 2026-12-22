@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { err, ok, type Result, toTimestamp } from '@kronomind/core';
 import pg from 'pg';
 import { describeEmbeddingModelMismatch, type EmbeddingModel } from './embedding-model.ts';
+import { createPostgresTypes, sessionOptions } from './postgres-types.ts';
 import { runPostgresMigrations } from './run-postgres-migrations.ts';
 
 const MIGRATIONS_DIRECTORY = join(import.meta.dirname, '..', 'migrations-postgres');
@@ -44,10 +45,10 @@ export async function openPostgresDatabase(
       'The schema name must be lower-case letters, digits and underscores, starting with a letter or underscore.',
     );
   }
-  // Every connection looks in the schema first, and in public for the vector extension.
   const pool = new pg.Pool({
     connectionString: options.connectionString,
-    options: `-c search_path=${schema},public`,
+    options: sessionOptions(schema),
+    types: createPostgresTypes(),
   });
   // node-postgres reports an error on an idle connection through this event; without a listener
   // it would end the process (https://node-postgres.com/features/pooling).
