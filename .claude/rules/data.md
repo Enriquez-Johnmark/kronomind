@@ -60,8 +60,8 @@ WHERE id = :id AND namespace = :namespace AND invalidated_at IS NULL;
 - Always bind parameters. Never build SQL by joining strings with values.
 - Prepare each statement once and reuse it.
 - Keep SQL in `packages/storage`. No other package contains a statement or sees a row.
-- A `commit` is one transaction, started with `BEGIN IMMEDIATE`: every change in the change set applies, or none does.
-- Set `foreign_keys = ON`, `journal_mode = WAL` and `busy_timeout` on every connection. Without the first, no `REFERENCES` clause is enforced.
+- A `commit` is one transaction: every change in the change set applies, or none does. In SQLite it starts with `BEGIN IMMEDIATE`; in Postgres it takes the namespace's advisory lock right after `BEGIN`, before any read (ADR 0040).
+- In SQLite, set `foreign_keys = ON`, `journal_mode = WAL` and `busy_timeout` on every connection. Without the first, no `REFERENCES` clause is enforced. In Postgres, every connection starts with its schema and `public` in `search_path`, `TimeZone=UTC` and `DateStyle=ISO` (ADR 0039).
 
 ```ts
 const insertFact = db.prepare(`INSERT INTO fact (id, namespace, ...) VALUES (@id, @namespace, ...)`);
@@ -69,12 +69,12 @@ const insertFact = db.prepare(`INSERT INTO fact (id, namespace, ...) VALUES (@id
 
 ## Migrations
 
-- A schema change is a new numbered file in `packages/storage/migrations/`: `0002_add_feedback.sql`.
+- A schema change is a new numbered file in `packages/storage/migrations/`: `0002_add_feedback.sql`, and a file with the same number and name in `packages/storage/migrations-postgres/`, whose history starts at `0019_baseline.sql` (ADR 0039).
 - Never edit a migration that has been released. Fix a mistake with a new migration.
 - Migrations only move forward. Do not write down migrations.
 - Note in the migration, in a comment, what the Postgres version will do differently.
 
 ## Vectors
 
-- Store embeddings in `fact_embedding` with their model and dimensions. Search with `vec_distance_cosine()` and the time predicate in the same query.
+- Store embeddings in `fact_embedding` with their model and dimensions. Search with `vec_distance_cosine()` in SQLite and `<=>` in Postgres, with the time predicate in the same query.
 - Refuse a vector whose model or size differs from the database's.

@@ -58,7 +58,7 @@ The suite covers, as a minimum:
 
 The SQLite adapter has a few tests of its own for what the interface does not describe: migrations apply in order, an edited migration is refused, the triggers reject a direct `UPDATE` or `DELETE`, and the connection settings in [`SCHEMA.md`](SCHEMA.md) are in force. The Postgres adapter has the same kind, and one more: ten pairs of conflicting commits sent at once, each pair on its own namespace, of which exactly one per pair succeeds ([ADR 0040](adr/0040-a-postgres-commit-holds-a-lock-on-its-namespace.md)). The contract case for two stores commits one after the other, so it cannot show the lock.
 
-On Postgres, the timeline scenarios run from their recordings and must give the same result as on SQLite, the retrieval eval runs with `pnpm eval:retrieval -- --postgres`, and the benchmark with `pnpm bench -- --postgres` (FL-130).
+On Postgres, the timeline scenarios run from their recordings and must give the same result as on SQLite, the retrieval eval runs with `pnpm eval:retrieval -- --postgres`, and the benchmark with `pnpm bench -- --postgres` (FL-130). Their figures on Postgres are in [`postgres.md`](../research/technical/postgres.md), 4, beside SQLite's from the same runs.
 
 ## Smoke test
 

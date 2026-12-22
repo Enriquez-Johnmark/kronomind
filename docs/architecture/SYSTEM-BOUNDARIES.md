@@ -76,7 +76,6 @@ The test helpers are ordinary exports of the one `index.ts`. They import no test
 | Group | Exports |
 |---|---|
 | Use cases | `remember`, `recordStructuredFacts`, `changeFact`, `recall`, `getFactHistory`, and from phase 2 `giveFeedback`, with their input and output types; from phase 4 `listPendingProposals`, with `PendingProposal`, which records a caller's read as `recall` and `getFactHistory` do (FL-109) |
-| Verification checks, phase 3 | `readDependencyVersion` and `describeDependencyVersion`, which the verification job uses (FL-062). No domain is defined here: the software development domain is in `@kronomind/adapters` from FL-124 |
 | Secret check, phase 3 | `checkForSecrets`, with `CheckedField`: the check of FL-022, passed by the composition root to the LLM verification rung of `@kronomind/maintenance`, which may not import this package, so that no file it matches is sent to the LLM (FL-051) |
 | Retrieval eval | `recallWithSettings`, with `RecallSettings` and `DEFAULT_RECALL_SETTINGS`: recall with explicit lane weights, lane list length and fusion constant, for the eval in `apps/mcp-server/evals/` (FL-033) |
 
@@ -86,7 +85,7 @@ Rank fusion and entity resolution are internal.
 
 | Group | Exports |
 |---|---|
-| Domains | `softwareDevelopmentDomain`, with `EXACT_NAME_ENTITY_TYPES`, `PATH_VALUED_PREDICATES` and `findSymbolNames` (FL-071), moved from `graph-rag` in FL-124; `healthcareDomain`, for a proof on invented data only (FL-091) |
+| Domains | `softwareDevelopmentDomain`, with `EXACT_NAME_ENTITY_TYPES`, `PATH_VALUED_PREDICATES` and `findSymbolNames` (FL-071), and the verification job's `readDependencyVersion` and `describeDependencyVersion` (FL-062), moved from `graph-rag` in FL-124 and its review; `healthcareDomain`, for a proof on invented data only (FL-091) |
 | Code base map | `recordCodebaseMap`, with `CodebaseReader`, `CodebaseMapCounts` and `MAP_FILE_SIZE_LIMIT`, and `readDeclarations`, `isMappedSourcePath` and `Declaration` (FL-084), moved from `graph-rag` in FL-124 because they record the software development domain's `defined_in` facts |
 | FHIR import | `importFhirResources`, with `ImportFhirResourcesInput`, `FhirImportEntry` and `FhirImportOutcome` (FL-092) |
 
