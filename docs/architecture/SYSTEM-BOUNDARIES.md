@@ -126,7 +126,7 @@ Its prompt and the schema of the model's answer are internal. It builds no `Chan
 | Group | Exports |
 |---|---|
 | Input | `buildFactInputShape`, `readFactInput` and `FactInput`, a fact's input checked against the domain; `readOptionalDate` |
-| Output | `FactOutputSchema`, `toFactOutput` and `FactOutput`; `RecordedFactOutputSchema`, `toRecordedFactOutput`; `RecallOutputSchema`, `toRecallOutput`; `FactHistoryOutputSchema`, `toFactHistoryOutput` |
+| Output | `FactOutputSchema`, `toFactOutput` and `FactOutput`; `RecordedFactOutputSchema`, `toRecordedFactOutput`; `RecallOutputSchema`, `toRecallOutput`; `FactHistoryOutputSchema`, `toFactHistoryOutput`; `RememberOutputSchema`, `toRememberOutput` and `REMEMBER_TEXT_LIMIT`, what remembering a text answers in the MCP tool and the documents route (FL-142) |
 
 ### `apps/mcp-server`
 

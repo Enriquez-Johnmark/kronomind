@@ -31,7 +31,9 @@ import {
   toFactHistoryOutput,
   toFactOutput,
   toRecallOutput,
+  REMEMBER_TEXT_LIMIT,
   toRecordedFactOutput,
+  toRememberOutput,
 } from '@kronomind/transport-json';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -120,12 +122,9 @@ function recordUsage(deps: ApiDeps, namespace: Namespace, factIds: readonly stri
   );
 }
 
-/** The longest text `remember` takes, as the MCP tool's limit (ADR 0043, 3; Q-97). */
-const DOCUMENT_TEXT_LIMIT = 20_000;
-
 /** ADR 0043: the text of one version of a patient document, and how it was read. */
 const RememberDocumentBodySchema = z.object({
-  text: z.string().min(1).max(DOCUMENT_TEXT_LIMIT),
+  text: z.string().min(1).max(REMEMBER_TEXT_LIMIT),
   locator: z.string().min(1),
   version: z.string().min(1),
   kind: z.enum(['document', 'scanned_document']),
@@ -274,19 +273,8 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
       },
     );
     if (!remembered.ok) return answerError(c, remembered.error);
-    const { facts, skipped } = remembered.value;
-    return c.json(
-      {
-        facts: facts.map(toRecordedFactOutput),
-        skipped: skipped.map((entry) => ({
-          statement: entry.statement,
-          reason: entry.reason,
-          conflicting_fact_ids: entry.conflictingFactIds,
-          proposal_id: entry.proposalId,
-        })),
-      },
-      facts.some((fact) => fact.outcome === 'recorded') ? 201 : 200,
-    );
+    const isRecorded = remembered.value.facts.some((fact) => fact.outcome === 'recorded');
+    return c.json(toRememberOutput(remembered.value), isRecorded ? 201 : 200);
   });
 
   app.get('/n/:namespace/facts/:factId/history', async (c) => {

@@ -4,28 +4,15 @@ import type { RegisterTool } from './create-kronomind-server.ts';
 import { readAnchoredSourceInput, SourceInputSchema } from './source-input-schema.ts';
 import { toToolError } from './to-tool-error.ts';
 import { toToolSuccess } from './to-tool-success.ts';
-import { RecordedFactOutputSchema, toRecordedFactOutput } from '@kronomind/transport-json';
+import { REMEMBER_TEXT_LIMIT, RememberOutputSchema, toRememberOutput } from '@kronomind/transport-json';
 
 const RememberInputSchema = z.object({
   text: z
     .string()
     .min(1)
-    .max(20_000)
+    .max(REMEMBER_TEXT_LIMIT)
     .describe('What to remember, in natural language, up to 20,000 characters.'),
   source: SourceInputSchema,
-});
-
-const RememberOutputSchema = z.object({
-  facts: z.array(RecordedFactOutputSchema),
-  skipped: z.array(
-    z.object({
-      statement: z.string(),
-      reason: z.enum(['conflicts_with_stored_fact', 'conflicts_within_text', 'proposal_stored']),
-      conflicting_fact_ids: z.array(z.string()),
-      /** The proposal stored in its place under human_approval (FL-070), or null. */
-      proposal_id: z.string().nullable(),
-    }),
-  ),
 });
 
 /** Said with every `llm_failed`, so that the agent knows how to save the fact anyway. */
@@ -64,15 +51,7 @@ export const registerRememberTool: RegisterTool = (server, deps) => {
           error.code === 'llm_failed' ? { ...error, message: `${error.message} ${RECORD_FACT_HINT}` } : error,
         );
       }
-      return toToolSuccess({
-        facts: remembered.value.facts.map(toRecordedFactOutput),
-        skipped: remembered.value.skipped.map((skipped) => ({
-          statement: skipped.statement,
-          reason: skipped.reason,
-          conflicting_fact_ids: [...skipped.conflictingFactIds],
-          proposal_id: skipped.proposalId,
-        })),
-      });
+      return toToolSuccess(toRememberOutput(remembered.value));
     },
   );
 };
