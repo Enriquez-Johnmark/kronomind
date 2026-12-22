@@ -51,6 +51,7 @@
                   {
                     "group": [
                       "better-sqlite3",
+                      "pg",
                       "sqlite-vec",
                       "@modelcontextprotocol/*",
                       "@anthropic-ai/*",
@@ -89,6 +90,7 @@
                   {
                     "group": [
                       "better-sqlite3",
+                      "pg",
                       "sqlite-vec",
                       "@modelcontextprotocol/*",
                       "@anthropic-ai/*",
@@ -127,6 +129,7 @@
                   {
                     "group": [
                       "better-sqlite3",
+                      "pg",
                       "sqlite-vec",
                       "@modelcontextprotocol/*",
                       "@anthropic-ai/*",
@@ -157,6 +160,7 @@
                   {
                     "group": [
                       "better-sqlite3",
+                      "pg",
                       "sqlite-vec",
                       "@modelcontextprotocol/*",
                       "@anthropic-ai/*",
@@ -195,6 +199,7 @@
                   {
                     "group": [
                       "better-sqlite3",
+                      "pg",
                       "sqlite-vec",
                       "@modelcontextprotocol/*",
                       "@anthropic-ai/*",
@@ -233,6 +238,7 @@
                   {
                     "group": [
                       "better-sqlite3",
+                      "pg",
                       "sqlite-vec",
                       "@modelcontextprotocol/*",
                       "@anthropic-ai/*",
