@@ -4,9 +4,8 @@
 // Run only when KRONOMIND_TEST_POSTGRES_URL names a database. Every fact below is invented.
 import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import { createFakeEmbedder, createTestDeps, digestToken, type MemoryStore } from '@kronomind/core';
-import { openPostgresMemoryStore } from '@kronomind/storage';
+import { dropPostgresSchema, openPostgresMemoryStore } from '@kronomind/storage';
 import { RecallOutputSchema } from '@kronomind/transport-json';
-import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createApi } from './create-api.ts';
 
@@ -18,10 +17,7 @@ const embedder = createFakeEmbedder();
 
 afterAll(async () => {
   if (POSTGRES_TEST_URL === null) return;
-  const client = new pg.Client({ connectionString: POSTGRES_TEST_URL });
-  await client.connect();
-  await client.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-  await client.end();
+  await dropPostgresSchema({ connectionString: POSTGRES_TEST_URL, schema: SCHEMA });
 });
 
 async function openStore(): Promise<MemoryStore> {

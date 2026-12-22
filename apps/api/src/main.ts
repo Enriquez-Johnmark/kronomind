@@ -38,16 +38,16 @@ const embedder = createLocalEmbedder({ cacheDirectory: modelCacheDirectory, allo
 
 /** Opens the memory the configuration names: a SQLite file, or a schema of a Postgres database (FL-129). */
 async function openStore(where: ApiDatabase): Promise<Result<MemoryStore>> {
-  const embeddingModel = { embeddingModel: embedder.model, embeddingDimensions: embedder.dimensions };
+  const modelOptions = { embeddingModel: embedder.model, embeddingDimensions: embedder.dimensions };
   if (where.kind === 'postgres') {
     return openPostgresMemoryStore({
       connectionString: where.connectionString,
       schema: where.schema,
-      ...embeddingModel,
+      ...modelOptions,
     });
   }
   mkdirSync(dirname(where.path), { recursive: true });
-  return openSqliteMemoryStore({ path: where.path, ...embeddingModel });
+  return openSqliteMemoryStore({ path: where.path, ...modelOptions });
 }
 
 const opened = await openStore(database);

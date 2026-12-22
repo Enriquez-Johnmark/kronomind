@@ -2,8 +2,7 @@
 // the way to drop the schema afterwards. The database is the one KRONOMIND_TEST_POSTGRES_URL names:
 // one the tests and measurements may write to (ADR 0039, 6).
 import type { MemoryStore } from '@kronomind/core';
-import { openPostgresMemoryStore } from '@kronomind/storage';
-import pg from 'pg';
+import { analyzePostgresSchema, dropPostgresSchema, openPostgresMemoryStore } from '@kronomind/storage';
 
 /** The database to measure and test on, or null when none is given. */
 export const POSTGRES_TEST_URL: string | null = process.env.KRONOMIND_TEST_POSTGRES_URL || null;
@@ -29,26 +28,8 @@ export async function openThrowawayPostgresStore(
   const opened = await openPostgresMemoryStore({ connectionString, schema, ...model });
   if (!opened.ok) throw new Error(opened.error.message);
   const store = opened.value;
-  const run = async (work: (client: pg.Client) => Promise<void>) => {
-    const client = new pg.Client({ connectionString });
-    await client.connect();
-    try {
-      await work(client);
-    } finally {
-      await client.end();
-    }
-  };
-  // Gathers the planner's statistics on every table of the schema, as autovacuum does for a
-  // database in use; a measurement right after a bulk load would otherwise plan with none (FL-130).
-  const analyzeSchema = () =>
-    run(async (client) => {
-      const tables = await client.query<{ tablename: string }>(
-        'SELECT tablename FROM pg_tables WHERE schemaname = $1',
-        [schema],
-      );
-      for (const { tablename } of tables.rows) await client.query(`ANALYZE "${schema}"."${tablename}"`);
-    });
-  const dropSchema = () =>
-    run(async (client) => void (await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`)));
+  const address = { connectionString, schema };
+  const analyzeSchema = () => analyzePostgresSchema(address);
+  const dropSchema = () => dropPostgresSchema(address);
   return { store, analyzeSchema, dropSchema };
 }

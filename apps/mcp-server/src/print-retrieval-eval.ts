@@ -5,11 +5,11 @@
 // .cache/models at the repository root, as for `pnpm eval`; the first run downloads it. It is in
 // src, beside the live check of the LLM client, because only src may build the real embedder.
 import { join } from 'node:path';
+import type { OpenStore } from '../evals/open-sqlite-in-memory.ts';
 import { openThrowawayPostgresStore } from '../evals/open-throwaway-postgres-store.ts';
 import {
   formatRetrievalTable,
   measureRetrieval,
-  type OpenEvalStore,
   RETRIEVAL_EVAL_SETTINGS,
 } from '../evals/retrieval/measure-retrieval.ts';
 import { readRetrievalCases } from '../evals/retrieval/retrieval-cases.ts';
@@ -19,7 +19,7 @@ const cacheDirectory = join(import.meta.dirname, '..', '..', '..', '.cache', 'mo
 const embedder = createLocalEmbedder({ cacheDirectory, allowDownload: true });
 
 const dropSchemas: (() => Promise<void>)[] = [];
-const openStore: OpenEvalStore | undefined = process.argv.includes('--postgres')
+const openStore: OpenStore | undefined = process.argv.includes('--postgres')
   ? async (model) => {
       const opened = await openThrowawayPostgresStore('retrieval_eval', model);
       dropSchemas.push(opened.dropSchema);

@@ -12,7 +12,7 @@ import {
   recordFacts,
 } from '@kronomind/core';
 import { DEFAULT_RECALL_SETTINGS, type RecallSettings, recallWithSettings } from '@kronomind/graph-rag';
-import { openSqliteMemoryStore } from '@kronomind/storage';
+import { type OpenStore, openSqliteInMemory } from '../open-sqlite-in-memory.ts';
 import { QUESTION_GROUPS, type RetrievalCases } from './retrieval-cases.ts';
 import { averageScores, type RetrievalScores, scoreQuestion } from './retrieval-metrics.ts';
 
@@ -68,24 +68,11 @@ function entityOf(named: { readonly type: string; readonly name: string }): NewE
   return { id: `e-${named.type}-${named.name.replaceAll(/[^a-z0-9]+/g, '-')}`, ...named };
 }
 
-/** Opens a new, empty store for one measurement: a SQLite database in memory unless another is given. */
-export type OpenEvalStore = (model: {
-  embeddingModel: string;
-  embeddingDimensions: number;
-}) => Promise<MemoryStore>;
-
-/** A new SQLite database in memory, the store the eval measures unless it is given another. */
-async function openSqliteInMemory(model: { embeddingModel: string; embeddingDimensions: number }) {
-  const opened = openSqliteMemoryStore({ path: ':memory:', ...model });
-  if (!opened.ok) throw new Error(opened.error.message);
-  return opened.value;
-}
-
 /** A memory loaded with every statement of the cases. Returns it with the fact of each statement. */
 export async function loadStatements(
   embedder: Embedder,
   cases: RetrievalCases,
-  openStore: OpenEvalStore = openSqliteInMemory,
+  openStore: OpenStore = openSqliteInMemory,
 ): Promise<{ readonly deps: OperationDeps; readonly statementOfFact: ReadonlyMap<string, string> }> {
   const store: MemoryStore = await openStore({
     embeddingModel: embedder.model,
@@ -159,7 +146,7 @@ export async function measureRetrieval(
   embedder: Embedder,
   cases: RetrievalCases,
   entries: readonly NamedSettings[],
-  openStore?: OpenEvalStore,
+  openStore?: OpenStore,
 ): Promise<readonly RetrievalRow[]> {
   const rows: RetrievalRow[] = [];
   for (const entry of entries) {

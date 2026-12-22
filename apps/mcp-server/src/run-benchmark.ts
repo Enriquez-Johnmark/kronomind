@@ -282,12 +282,20 @@ const directory = mkdtempSync(join(tmpdir(), 'kronomind-bench-'));
  * Builds the synthetic namespace of one size in a store and measures what the store answers:
  * recall, for no caller and for a caller, and record_fact. The same for SQLite and Postgres (FL-130).
  */
-async function measureStore(
-  store: MemoryStore,
-  size: number,
-  storeLabel: string,
-  afterBuild: () => Promise<void> = async () => {},
-): Promise<BenchmarkRow[]> {
+async function measureStore({
+  store,
+  size,
+  onPostgres,
+  afterBuild = async () => {},
+}: {
+  readonly store: MemoryStore;
+  readonly size: number;
+  /** Whether the store is the Postgres one, which each label then says. */
+  readonly onPostgres: boolean;
+  /** Runs once the facts are in, before anything is measured. */
+  readonly afterBuild?: () => Promise<void>;
+}): Promise<BenchmarkRow[]> {
+  const storeLabel = onPostgres ? ', on Postgres' : '';
   const rows: BenchmarkRow[] = [];
   const buildStart = clock();
   const built = await buildSyntheticNamespace(store, {
@@ -347,7 +355,7 @@ try {
     });
     if (!opened.ok) throw new Error(opened.error.message);
     const store = opened.value;
-    rows.push(...(await measureStore(store, size, '')));
+    rows.push(...(await measureStore({ store, size, onPostgres: false })));
     if (size === 10_000) rows.push(await measureRemember(store, embedder, clock));
     await store.close();
     if (size === 10_000) {
@@ -369,7 +377,7 @@ try {
         embeddingDimensions: embedder.dimensions,
       });
       try {
-        rows.push(...(await measureStore(store, size, ', on Postgres', analyzeSchema)));
+        rows.push(...(await measureStore({ store, size, onPostgres: true, afterBuild: analyzeSchema })));
       } finally {
         await store.close();
         await dropSchema();

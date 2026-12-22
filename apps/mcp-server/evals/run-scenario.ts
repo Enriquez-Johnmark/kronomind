@@ -24,8 +24,8 @@ import {
 } from '@kronomind/core';
 import { importFhirResources } from '@kronomind/adapters';
 import { changeFact, type FactHistoryEntry, getFactHistory, remember } from '@kronomind/graph-rag';
-import { openSqliteMemoryStore } from '@kronomind/storage';
 import type { Scenario } from './scenario.ts';
+import { type OpenStore, openSqliteInMemory } from './open-sqlite-in-memory.ts';
 
 const NAMESPACE = 'eval:scenario';
 
@@ -106,18 +106,8 @@ export type ScenarioRunOptions = {
    * Opens a new, empty store for the scenario, for the fake embedder's model (FL-130). A new SQLite
    * database in memory when left out.
    */
-  readonly openStore?: (model: {
-    embeddingModel: string;
-    embeddingDimensions: number;
-  }) => Promise<MemoryStore>;
+  readonly openStore?: OpenStore;
 };
-
-/** A new SQLite database in memory, the store a scenario runs on unless it is given another. */
-async function openSqliteInMemory(model: { embeddingModel: string; embeddingDimensions: number }) {
-  const opened = openSqliteMemoryStore({ path: ':memory:', ...model });
-  if (!opened.ok) throw new Error(opened.error.message);
-  return opened.value;
-}
 
 type Deps = {
   readonly store: MemoryStore;
