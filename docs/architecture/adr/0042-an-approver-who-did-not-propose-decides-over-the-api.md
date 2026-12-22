@@ -9,6 +9,7 @@ Status: accepted, by the owner on 2026-12-22, in advance: the owner accepted the
 5. **An organisation is one namespace.** A caller belongs to one namespace and its token works only there ([ADR 0033](0033-a-token-is-looked-up-within-its-namespace.md)), so two organisations are kept apart by what exists. No organisation is modelled.
 6. **No row-level security in Postgres now.** Every query filters on the namespace, and the contract suite checks it. It is revisited with private deployment.
 7. **Listing merge proposals is a read.** It names patients' entities, so a caller's list of merge proposals is recorded in the read log with the kind `list_proposals` and no fact identifiers. *Taken in advance.*
+8. **A caller decides only over facts it may read.** ADR 0037 kept merges to the command because a caller deciding one would decide over facts it may not read. So a caller decides a proposed change only if it may see it in the list of pending proposals, that is, read its stored fact and its own source; otherwise the answer is `not_found`, as for a proposal that does not exist. A caller decides a merge proposal only if it may read every fact of the two entities, invalidated ones included; otherwise `forbidden`, since every caller of the namespace sees the merge proposal in the list. *Taken in advance*, found while writing the routes.
 
 ## Why
 
@@ -21,6 +22,7 @@ Status: accepted, by the owner on 2026-12-22, in advance: the owner accepted the
 
 - **Every caller may approve.** A caller that records facts could then approve its own and others' changes unseen.
 - **Roles beyond approver.** No route needs another.
+- **Letting an approver decide over facts it may not read.** It would change, or join, a patient's facts from a ward it is not allowed to see.
 - **Answering `not_found` to a caller that may not decide.** The proposal is visible to it; hiding it would answer a list and a decision differently.
 - **The rule on human decisions for facts too, now.** It needs a test of when an agent's statement undoes a person's correction, which no scenario defines yet (Q-94).
 - **Row-level security now.** A second enforcement of the partition, for a deployment that does not exist yet.
