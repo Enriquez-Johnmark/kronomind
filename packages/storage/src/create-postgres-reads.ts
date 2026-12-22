@@ -178,7 +178,8 @@ const STATEMENTS = {
      FROM chosen JOIN fact f ON f.id = chosen.id
      ORDER BY chosen.rank DESC, chosen.seq DESC`,
   ),
-  // The vector lane: an exact scan, nearest first, with the filters in the same query.
+  // The vector lane: an exact scan, nearest first, with the filters in the same query. It chooses
+  // its facts before reading their columns (ADR 0041), which keeps the same facts in the same order.
   byVector: postgresStatement(
     'facts_by_vector',
     `WITH chosen AS MATERIALIZED (
