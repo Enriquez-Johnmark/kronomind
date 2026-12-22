@@ -1,15 +1,13 @@
 import {
   approveEntityMergeProposal,
   approveProposedChange,
-  type EntityMergeProposal,
   type Namespace,
   type OperationDeps,
-  ok,
   type ProposedChange,
   rejectEntityMergeProposal,
   rejectProposedChange,
-  type Result,
 } from '@kronomind/core';
+import { listPendingMergeProposals, type PendingMergeProposal } from '@kronomind/graph-rag';
 import type { Command } from './read-command.ts';
 
 export type ProposalsCommandDeps = OperationDeps & {
@@ -36,35 +34,17 @@ function describeProposal(proposal: ProposedChange, storedStatement: string): st
 }
 
 /** One line per pending merge proposal (FL-117): identifier, `merge`, proposal time, and both entities by identifier and name. */
-function describeMergeProposal(proposal: EntityMergeProposal, nameOf: (entityId: string) => string): string {
+function describeMergeProposal({ proposal, fromEntity, intoEntity }: PendingMergeProposal): string {
   return [
     proposal.id,
     'merge',
     proposal.proposedAt,
-    proposal.fromEntityId,
-    nameOf(proposal.fromEntityId),
+    fromEntity.id,
+    fromEntity.name,
     'into',
-    proposal.intoEntityId,
-    nameOf(proposal.intoEntityId),
+    intoEntity.id,
+    intoEntity.name,
   ].join('\t');
-}
-
-/** The names of every entity of the namespace, read page by page, so that a person sees whom a merge joins. */
-async function readEntityNames(deps: ProposalsCommandDeps): Promise<Result<Map<string, string>>> {
-  const names = new Map<string, string>();
-  let after: string | null = null;
-  for (;;) {
-    const page = await deps.store.listEntities({
-      namespace: deps.namespace,
-      afterEntityId: after,
-      limit: 500,
-    });
-    if (!page.ok) return page;
-    for (const entity of page.value) names.set(entity.id, entity.name);
-    const last = page.value.at(-1);
-    if (last === undefined) return ok(names);
-    after = last.id;
-  }
 }
 
 /**
@@ -88,22 +68,14 @@ export async function runProposalsCommand(
     }
     for (const { proposal, storedFact } of pending.value)
       deps.write(describeProposal(proposal, storedFact.fact.statement));
-    const merges = await deps.store.listEntityMergeProposals({ namespace: deps.namespace });
+    const merges = await listPendingMergeProposals(deps, { namespace: deps.namespace });
     if (!merges.ok) {
       deps.write(`${merges.error.code}: ${merges.error.message}`);
       return 1;
     }
-    const pendingMerges = merges.value.filter((proposal) => proposal.state === 'pending');
-    if (pendingMerges.length > 0) {
-      const names = await readEntityNames(deps);
-      if (!names.ok) {
-        deps.write(`${names.error.code}: ${names.error.message}`);
-        return 1;
-      }
-      for (const proposal of pendingMerges)
-        deps.write(describeMergeProposal(proposal, (entityId) => names.value.get(entityId) ?? entityId));
-    }
-    if (pending.value.length === 0 && pendingMerges.length === 0) deps.write('No pending proposals.');
+    for (const pendingMerge of merges.value.proposals) deps.write(describeMergeProposal(pendingMerge));
+    if (pending.value.length === 0 && merges.value.proposals.length === 0)
+      deps.write('No pending proposals.');
     return 0;
   }
   // A proposal identifier names either a proposal of a stored fact or a merge proposal.
