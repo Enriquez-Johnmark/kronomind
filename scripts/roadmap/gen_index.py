@@ -22,7 +22,7 @@ PH={'0':('Foundations and design proof','The workspace checks itself, the core m
  'On the timeline scenarios in replay, the staleness rate and the false invalidation rate are 0 (FL-042). After a purge, the content cannot be read through any read method or query of the database (FL-061). Under the human-approval policy a change waits as a proposal until a person approves it with a command (FL-070).'),
  '3':('Self-healing','A maintenance run verifies code facts against the repository without an LLM, merges duplicate entities, repairs anchors and archives unused facts.',
  'On fixture repositories, with an LLM client that fails if called, a changed manifest version supersedes the stored fact (FL-062), and a deleted file or a missing function name flags it (FL-050, FL-071). A merge can be undone (FL-063). An archived fact is left out of recall and can be restored (FL-065, FL-073).')}
-LATER={'4':('Generic core, Postgres and HTTP API','EPIC-10'),'5':('Document management','EPIC-11'),'6':('Domain adapters','EPIC-12')}
+LATER={'4':('Generic core, Postgres and HTTP API','EPIC-10'),'5':('Approvals, organisations and documents','EPIC-11'),'6':('Domain adapters','EPIC-12')}
 o=[]; w=o.append
 w("# Roadmap\n")
 w("The index of Kronomind's delivery plan: its phases, epics and work items, their dependencies and their status. Details of each work item are in its epic file. How to read and maintain this index is in [`README.md`](README.md); the requirements it traces to are in [`docs/product/REQUIREMENTS.md`](../product/REQUIREMENTS.md).\n")
