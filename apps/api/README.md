@@ -31,7 +31,11 @@ With `KRONOMIND_POSTGRES_URL` set, the API keeps its memory in PostgreSQL 18 wit
 psql -c "CREATE EXTENSION IF NOT EXISTS vector"
 ```
 
-The first start brings the schema up to date. The MCP server still runs on SQLite only.
+The first start brings the schema up to date. The MCP server still runs on SQLite only, but its commands for the API, `callers`, `reads`, `proposals` and `annotations`, open the same Postgres database when the same two variables are set, so that a person can create the API's callers there:
+
+```sh
+KRONOMIND_POSTGRES_URL=postgres://db.example/kronomind KRONOMIND_NAMESPACE=patients:invented node apps/mcp-server/src/main.ts callers add "Invented clinician A"
+```
 
 The API serves plain HTTP. TLS is the deployment's ([ADR 0030](../../docs/architecture/adr/0030-a-caller-proves-who-they-are-with-a-hashed-bearer-token.md), Consequences).
 

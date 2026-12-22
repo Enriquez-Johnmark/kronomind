@@ -20,6 +20,7 @@ Claude Code and Codex each start the server as a local process over stdio. The s
 |---|---|---|
 | `KRONOMIND_NAMESPACE` | The memory every tool call reads and writes. Use one name per repository, such as `repo:shop-api` | None. Required: the server does not start without it |
 | `KRONOMIND_DB` | Path of the SQLite file | `~/.kronomind/kronomind.db` |
+| `KRONOMIND_POSTGRES_URL`, `KRONOMIND_POSTGRES_SCHEMA` | The Postgres database of the HTTP API, and its schema (`public` by default). Only the `callers`, `reads`, `proposals` and `annotations` commands use it; every other mode refuses it, because the MCP server runs on SQLite (FL-129) | None |
 | `ANTHROPIC_API_KEY` | Key for `remember`, the one tool that calls an LLM | None. The other five tools work without it |
 
 The first tool call that embeds a text, `record_fact`, `remember` or `recall`, downloads the embedding model from huggingface.co into `~/.kronomind/models`, so it needs network access and takes longer than later calls. Never write a real key into a command or a file you commit: the examples show the variable's name only.
