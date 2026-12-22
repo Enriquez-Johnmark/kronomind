@@ -44,6 +44,7 @@ The index of architecture decision records. Each record is short: what was decid
 | [0038](adr/0038-a-change-names-the-caller-it-was-made-for.md) | A change names the caller it was made for, once per change set | Accepted |
 | [0039](adr/0039-the-postgres-store-lives-in-packages-storage.md) | The Postgres store lives in packages/storage, on node-postgres, and is tested when a database is given | Accepted |
 | [0040](adr/0040-a-postgres-commit-holds-a-lock-on-its-namespace.md) | A Postgres commit holds a lock on its namespace while it checks the single-value rule | Accepted |
+| [0041](adr/0041-postgres-lanes-choose-their-facts-before-reading-them.md) | The Postgres lanes choose their facts before reading them, the keyword lane ranks with ts_rank, and the vector scan stays exact | Accepted |
 
 ## How the research questions were settled
 
