@@ -54,21 +54,39 @@ A person who knows the records decides proposals without the server's command li
 |---|---|
 | Which person runs a command | A decision or a purge through the API names its caller ([ADR 0038](../../architecture/adr/0038-a-change-names-the-caller-it-was-made-for.md)); one run with a command on the server has the trigger `person` and no caller, so its audit entries say `person` and not which person |
 
+## Review
+
+On 2026-12-22, after FL-139, the `code-review` skill reviewed everything since `c662dd3` on two axes, standards and spec, each by an agent with a fresh context. The spec review found no path by which a caller skips a check: the checks run in core before any read or commit, merge proposals are made only with no caller, and the API's token check covers every route under `/n/:namespace/`.
+
+- **Fixed:**
+  - a decided proposal whose stored fact the caller may not read was answered `already_exists`, which tells that it exists, where ADR 0042, 8 says `not_found`. A test showed it, and the stored fact is now read from the proposal's `proposal.recorded` audit entry and checked for the caller (`fd407fc`);
+  - the four decision operations each repeated two checks; `requireDecider` now makes both. The check that a caller may read every fact of a merge moved out of `readPendingMergeProposal` into `requireReadableMergeEntities`, so a function named as a read holds no rule (`f186e8e`);
+  - several route tests checked two behaviours at once, and some routes had no 403, 404 or 409 test; each decision route now has one test for each (`174b541`);
+  - the `callers list` test passed for a caller that is not an approver too, since `not an approver` contains `approver`; it now reads the field exactly;
+  - the entity output of the merge list is typed from `Entity`, and the test's comment no longer says the duplicate job made the merge proposal;
+  - ADR 0042 now records four limits (`eda589a`): a decided proposal is `not_found` to a caller that may not read its fact; two entities with more than 10,000 facts are refused, not checked in part; the readability check of a merge runs before the commit, so a fact recorded between the two is merged unchecked; and under `automatic` the job may merge a pair whose proposal is still pending, which a person then can only reject.
+- **Not pursued, with the reason:**
+  - the fact history does not name the proposer (FL-139, functional requirement 2), since a proposal's audit entries are not part of a fact's history. Showing them there is new scope; the proposal's own entries name both callers, and a test reads them. It waits for the owner;
+  - the merge check filters facts with `canReadFact` in core rather than asking the store, since the store's access filter answers which facts may be read, not whether any may not; the cap of 10,000 has no test, since a test would record 10,001 facts;
+  - listing merge proposals has the read kind `list_proposals`, as ADR 0042, 7 decides;
+  - contract case I8 sits before I7, which changes nothing.
+- **CI:** recorded after the runs finish.
+
 ## Work items
 
 | ID | Title | Phase | Depends on | Status |
 |---|---|---|---|---|
-| FL-135 | An approver caller in both stores | 5 | None | Pending |
-| FL-136 | Only an approver decides, and never its own proposal | 5 | FL-135 | Pending |
-| FL-137 | Routes that list merge proposals and decide proposals | 5 | FL-136 | Pending |
-| FL-138 | A rejected merge is never merged by the duplicate job | 5 | None | Pending |
+| FL-135 | An approver caller in both stores | 5 | None | Completed |
+| FL-136 | Only an approver decides, and never its own proposal | 5 | FL-135 | Completed |
+| FL-137 | Routes that list merge proposals and decide proposals | 5 | FL-136 | Completed |
+| FL-138 | A rejected merge is never merged by the duplicate job | 5 | None | Completed |
 | FL-139 | Two invented organisations and a second clinician's approval through the API | 5 | FL-137, FL-138 | Pending |
 
 ### FL-135: An approver caller in both stores
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 5 |
 | Depends on | None |
 | Requirements | REQ-34 |
@@ -99,19 +117,21 @@ A person who knows the records decides proposals without the server's command li
 - Migrations are never edited after release ([`data.md`](../../../.claude/rules/data.md)).
 
 **Acceptance criteria.**
-- [ ] The contract suite passes on all stores with the new case.
-- [ ] A storage test of each store sees the update refused.
-- [ ] `callers add <name> --approver` creates an approver.
+- [x] The contract suite passes on all stores with the new case.
+- [x] A storage test of each store sees the update refused.
+- [x] `callers add <name> --approver` creates an approver.
 
 **Validation.** `pnpm check`, with and without a database.
 
 **Completion evidence.** The commits and the `pnpm check` output.
 
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `417869c`, `3eb5d22` and `065fa2f`. Migration 0020 of each store adds `caller.can_approve`, false by default, and rebuilds the trigger that lets a caller row change only by revocation so that the mark cannot change either. Contract case I8 reads the mark back on all three stores. `caller-approver-migration.test.ts` sees SQLite refuse the update, and the Postgres trigger test refuses `UPDATE caller SET can_approve = true`. `callers add <name> --approver` creates an approver, and `callers list` prints `approver` or `not an approver`; the review found that the listing test passed for either, so it now reads the field exactly, and it fails when the mark is printed wrong. `pnpm check` with a database: `Tests  1928 passed (1928)`; without one: `Tests  1686 passed | 57 skipped`.
+
 ### FL-136: Only an approver decides, and never its own proposal
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 5 |
 | Depends on | FL-135 |
 | Requirements | REQ-33, REQ-34 |
@@ -143,18 +163,20 @@ A person who knows the records decides proposals without the server's command li
 - `forbidden` is added only because a caller acts on it differently ([`result.ts`](../../../packages/core/src/result.ts)).
 
 **Acceptance criteria.**
-- [ ] Tests of each operation for the three callers.
-- [ ] Removing the check makes a test fail.
+- [x] Tests of each operation for the three callers.
+- [x] Removing the check makes a test fail.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
 
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `74f7576`, `4addcff`, `5735990` and `48a50d3`, and after the review in `fd407fc` and `f186e8e`. `requireDecider` in `decide-proposal-inputs.ts` runs first in all four decision operations: a trigger other than `person` is `invalid_input`; for a caller, one that is not an approver, or one named on the proposal's `proposal.recorded` audit entry, is `forbidden`; with no caller, as from the command, nothing more is checked. `decide-proposal-caller.test.ts` runs each of the four operations for a caller that is not an approver, the proposer, another approver and no caller. Each check was broken by hand once and its tests failed. What differs from the work item as written: ADR 0042 gained point 8, found while writing the routes, so that a caller decides only over facts it may read. A proposed change it cannot see is `not_found`, pending or, after the review, decided; a merge whose facts it may not all read is `forbidden`. `forbidden` is a new error code, answered 403. `pnpm check` without a database: `Tests  1702 passed`.
+
 ### FL-137: Routes that list merge proposals and decide proposals
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 5 |
 | Depends on | FL-136 |
 | Requirements | REQ-33 |
@@ -186,17 +208,19 @@ A person who knows the records decides proposals without the server's command li
 - No SQL in `apps/` ([architecture rules](../../../.claude/rules/architecture.md)).
 
 **Acceptance criteria.**
-- [ ] Each route has a test for success, 403, 404 and 409.
+- [x] Each route has a test for success, 403, 404 and 409.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
 
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `739d049`, `fecdc9b`, `14f838a` and `7525ed1`, and after the review in `174b541`. The five routes answer as the work item says, and `apps/api/README.md` lists them. `listPendingMergeProposals` in `graph-rag` gives each pending merge proposal with its two entities and records a read of the kind `list_proposals`. What differs from the work item as written: the four decision routes call the core operations directly, as the epic's boundary says and as the command does, since a use case in `graph-rag` would only pass them on; only the list needed one. The `proposals` command now uses the same list. The tests are in `decide-proposals.test.ts`, not `create-api.test.ts`, beside the other route tests of one feature. The review found 403, 404 and 409 missing on some routes; each of the four decision routes now has one test for each. `pnpm check` without a database: `Tests  1718 passed | 57 skipped`.
+
 ### FL-138: A rejected merge is never merged by the duplicate job
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 5 |
 | Depends on | None |
 | Requirements | REQ-33 |
@@ -225,11 +249,13 @@ A person who knows the records decides proposals without the server's command li
 - None beyond the epic's.
 
 **Acceptance criteria.**
-- [ ] The test fails without the change.
+- [x] The test fails without the change.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `fe54799`. The job already never merged an undone pair, and under `human_approval` never proposed a pair twice; the gap was a rejected pair under `automatic`. `listCandidatePairs` now leaves out undone merges and rejected merge proposals under any policy. Of the two new tests in `find-duplicate-entities.test.ts`, the rejected pair's failed before the change; a pending pair is still merged under `automatic`. `pnpm check` passed.
 
 ### FL-139: Two invented organisations and a second clinician's approval through the API
 
@@ -270,3 +296,5 @@ A person who knows the records decides proposals without the server's command li
 **Validation.** `pnpm check`, with and without a database, and CI.
 
 **Completion evidence.** The commits, the `pnpm check` output and the CI run.
+
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `6aeb6ec`, and after the review in `174b541`. `two-organisations.test.ts` runs on SQLite and, with a database, on Postgres. Two invented clinics share one store and one app, one namespace each. Every route of clinic A answers 401 to an approver of clinic B: recall, recording facts, fact history, annotations, the two lists and the four decisions. In clinic A, the first clinician's import marks an invented allergy entered in error, which under `human_approval` waits as a proposal; the clerk, who is not an approver, and the first clinician are each answered 403, and the second clinician approves. A merge of the invented patient's two references is listed to the clerk and approved by the second clinician. Making the approve route drop its caller made two tests fail. What differs from the work item as written: no route makes a proposal, so the test makes it by an import run for the first clinician, and the merge proposal with `proposeEntityMerge`, as the duplicate job does. Functional requirement 2 is met only in part: the fact history names the approver, on `fact.invalidated`, and not the proposer, since a proposal's audit entries are not part of a fact's history; a separate test reads the proposal's entries, which name `c-first` on `proposal.recorded` and `c-second` on `proposal.approved`. `pnpm check` with a database, after the review: `Test Files  184 passed (184)`, `Tests  1984 passed (1984)`; without one: `Test Files  179 passed | 5 skipped (184)`, `Tests  1735 passed | 57 skipped (1792)`.
