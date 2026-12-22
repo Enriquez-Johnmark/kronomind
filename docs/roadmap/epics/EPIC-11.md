@@ -71,7 +71,7 @@ On 2026-12-22, after FL-139, the `code-review` skill reviewed everything since `
   - the merge check filters facts with `canReadFact` in core rather than asking the store, since the store's access filter answers which facts may be read, not whether any may not; the cap of 10,000 has no test, since a test would record 10,001 facts;
   - listing merge proposals has the read kind `list_proposals`, as ADR 0042, 7 decides;
   - contract case I8 sits before I7, which changes nothing.
-- **CI:** run 328 (`9cdc839`) passed every job on Linux and macOS, `check on Postgres` included. Runs 319 to 323 failed only by the macOS job on Node 26, cancelled with no runner found; every other job of them passed. Runs 324 to 327 were still queued when 328 finished.
+- **CI:** run 328 (`9cdc839`) passed every job on Linux and macOS, `check on Postgres` included. Runs 319 to 323 failed only by the macOS job on Node 26, cancelled with no runner found; every other job of them passed. Runs 324 to 327 were still queued when 328 finished. Run 329 (`41681eb`), with FL-140, passed every job that got a runner, `check on Postgres` and `check (macos-26, Node 22)` included; `clean install (macos-26)` and `check (macos-26, Node 26)` were cancelled after waiting 15 minutes, with no runner assigned and no step run.
 
 ## Work items
 
