@@ -73,7 +73,7 @@ None. The owner decided the design on 2026-11-29 (FL-123). The decisions EPIC-10
 | The versions | PostgreSQL 18 and pgvector 0.8.7 only (ADR 0039, 3) |
 | The driver and a pool | `pg` 8.23.1, one pool per store (ADR 0039, 2) |
 | The vector scan | Exact, with no index (ADR 0039, 7) |
-| The keyword lane's ranking | `ts_rank_cd` with the `simple` configuration; the eval decides whether the lane weights change (ADR 0039, 7; Q-69) |
+| The keyword lane's ranking | `ts_rank_cd` with the `simple` configuration; the eval decides whether the lane weights change (ADR 0039, 7; Q-69). `ts_rank` from EPIC-18 ([ADR 0041](../../architecture/adr/0041-postgres-lanes-choose-their-facts-before-reading-them.md)) |
 | `Timestamp` and `timestamptz` | Confirmed to round trip (ADR 0039, 8) |
 | Where the contract suite lives | Where it is, in `packages/storage` (ADR 0039, 1) |
 | Postgres for `pnpm check` | A database named by `KRONOMIND_TEST_POSTGRES_URL`; CI's Linux jobs give one (ADR 0039, 6) |
