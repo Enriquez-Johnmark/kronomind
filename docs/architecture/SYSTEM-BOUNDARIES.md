@@ -15,7 +15,7 @@ Which package may import which, how that is enforced, and what each package's pu
 | `@kronomind/llm` | `@kronomind/core`, the Anthropic SDK, `zod` | Every other `@kronomind` package. Any database, embedding, MCP or HTTP library |
 | `@kronomind/transport-json` | `@kronomind/core`, `@kronomind/graph-rag`, `zod` | `@kronomind/storage`, `@kronomind/maintenance`, `@kronomind/adapters`, `@kronomind/embedder`. Any database, LLM, embedding, MCP or HTTP library |
 | `apps/mcp-server` | Every `@kronomind` package, the MCP SDK, `zod` | Nothing is forbidden, but it holds no rules about facts |
-| `apps/api` | Every `@kronomind` package but `maintenance`, Hono and its Node.js server, `zod` | Nothing is forbidden, but it holds no rules about facts |
+| `apps/api` | Every `@kronomind` package, Hono and its Node.js server, `zod` | Nothing is forbidden, but it holds no rules about facts |
 
 ```
 apps/mcp-server ──► graph-rag ─────► core ◄── storage
@@ -134,7 +134,7 @@ An application, not a library. It exports nothing. Its entry point is `src/main.
 
 ### `apps/api`
 
-An application, like `apps/mcp-server`. It exports nothing. Its entry point is `src/main.ts`, which reads configuration, builds the store and the embedder, and serves the routes of `src/create-api.ts`, each of which finds the caller by token, then calls one use case ([ADR 0030](adr/0030-a-caller-proves-who-they-are-with-a-hashed-bearer-token.md), FL-107).
+An application, like `apps/mcp-server`. It exports nothing. Its entry point is `src/main.ts`, which reads configuration, builds the store, the embedder, the LLM client and the conflict judge of `maintenance` (FL-142), and serves the routes of `src/create-api.ts`, each of which finds the caller by token, then calls one use case ([ADR 0030](adr/0030-a-caller-proves-who-they-are-with-a-hashed-bearer-token.md), FL-107).
 
 ## What crosses each boundary
 
