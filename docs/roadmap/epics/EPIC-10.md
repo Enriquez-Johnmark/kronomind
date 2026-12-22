@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 4 |
 | Packages | `packages/adapters`, `packages/storage`, `packages/graph-rag`, `apps/api`, `apps/mcp-server` |
 | Requirements | REQ-31, REQ-32 |
@@ -89,12 +89,12 @@ None. The owner decided the design on 2026-11-29 (FL-123). The decisions EPIC-10
 | FL-122 | PostgreSQL 18, pgvector and node-postgres read in primary sources and a spike | 4 | None | Completed |
 | FL-123 | ADRs: the Postgres store, and its lock on a namespace | 4 | FL-122 | Completed |
 | FL-124 | The software development domain as a domain adapter | 4 | None | Completed |
-| FL-125 | The Postgres store's connection, schema and migrations | 4 | FL-123 | Pending |
-| FL-126 | The Postgres commit | 4 | FL-125 | Pending |
-| FL-127 | The Postgres reads | 4 | FL-126 | Pending |
-| FL-128 | The Postgres lanes, and the whole contract suite on Postgres | 4 | FL-127 | Pending |
-| FL-129 | The HTTP API on Postgres | 4 | FL-128 | Pending |
-| FL-130 | The scenarios, the retrieval eval and the benchmark on Postgres | 4 | FL-128 | Pending |
+| FL-125 | The Postgres store's connection, schema and migrations | 4 | FL-123 | Completed |
+| FL-126 | The Postgres commit | 4 | FL-125 | Completed |
+| FL-127 | The Postgres reads | 4 | FL-126 | Completed |
+| FL-128 | The Postgres lanes, and the whole contract suite on Postgres | 4 | FL-127 | Completed |
+| FL-129 | The HTTP API on Postgres | 4 | FL-128 | Completed |
+| FL-130 | The scenarios, the retrieval eval and the benchmark on Postgres | 4 | FL-128 | Completed |
 
 ### FL-122: PostgreSQL 18, pgvector and node-postgres read in primary sources and a spike
 
@@ -223,7 +223,7 @@ None. The owner decided the design on 2026-11-29 (FL-123). The decisions EPIC-10
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-123 |
 | Requirements | REQ-32 |
@@ -255,18 +255,21 @@ None. The owner decided the design on 2026-11-29 (FL-123). The decisions EPIC-10
 - [`data.md`](../../../.claude/rules/data.md), "Migrations".
 
 **Acceptance criteria.**
-- [ ] The adapter tests pass on PostgreSQL 18, locally and in CI.
-- [ ] Without a database, `pnpm check` passes and says that Postgres was not tested.
+- [x] The adapter tests pass on PostgreSQL 18, locally and in CI.
+- [x] Without a database, `pnpm check` passes and says that Postgres was not tested.
 
 **Validation.** The adapter tests and `pnpm check`.
 
 **Completion evidence.** The commits, the CI run and the `pnpm check` output.
 
+**Recorded evidence.** Done on 2026-12-22 in a cloud session on Linux x64 with Node.js 22, against PostgreSQL 18.7 and pgvector 0.8.7 installed from the PostgreSQL apt repository, test-first with the `tdd` skill. The owner accepted the author's recommendations in advance, so the seams were the author's: the Postgres adapter tests, the contract suite, and the HTTP API. Commits `2dcb4f2`, `75be6b8`, `be4cb17`, `27bc51e` and `9e38f30`. The baseline translates the final SQLite schema, dumped from `sqlite_schema` after migration 0019: twenty tables, their indexes and checks, and every trigger with the same message, using a `WHEN` condition where SQLite's needs no subquery and a function where it does. Each table with rows of its own gets `seq`, an identity, in place of SQLite's `rowid`. A per-pool set of type parsers returns times in Kronomind's text form, JSON as text and `int8` as a number, so that both stores share their row mappers; every connection starts with `search_path` set to its schema and `public`, `TimeZone=UTC` and `DateStyle=ISO`. Eighteen adapter tests pass. Three rules were broken by hand, one at a time, and each made a test fail: the session lock while migrating (two opens of one new schema at once), and the statement check of the fact trigger. That second break first passed, because the test changed only the statement, which the trigger refuses anyway; a case that invalidates and edits together was added, and it failed when the check was removed. Without a database, `pnpm check` prints `The Postgres store is not tested: KRONOMIND_TEST_POSTGRES_URL names no database. CI tests it on Linux.` and skips those tests. In CI, runs 305 (`9e38f30`) and 306 (`fe7a9fd`, with the whole Postgres store) passed the new job `check on Postgres (ubuntu-24.04, Node 22)`; its job `check (macos-26, Node 26)` was cancelled after its fifteen minutes with no step and no log, which points to no runner being found, while the same check on macOS with Node 22 passed. What differs from the work item as written: the user and the password come from `PGUSER` and `PGPASSWORD`, because the repository's secret check refuses an address that holds them, which `ce606d1` fixed in the spike; the migration runner and the embedding-model refusal moved into modules both stores share.
+
+
 ### FL-126: The Postgres commit
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-125 |
 | Requirements | REQ-32 |
@@ -296,18 +299,21 @@ None. The owner decided the design on 2026-11-29 (FL-123). The decisions EPIC-10
 - [`data.md`](../../../.claude/rules/data.md).
 
 **Acceptance criteria.**
-- [ ] The commit's contract cases pass on Postgres, with FL-127.
-- [ ] `pnpm check` passes.
+- [x] The commit's contract cases pass on Postgres, with FL-127.
+- [x] `pnpm check` passes.
 
 **Validation.** The contract suite and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
 
+**Recorded evidence.** Done on 2026-12-22 in a cloud session on Linux x64 with Node.js 22, against PostgreSQL 18.7 and pgvector 0.8.7 installed from the PostgreSQL apt repository, test-first with the `tdd` skill. The owner accepted the author's recommendations in advance, so the seams were the author's: the Postgres adapter tests, the contract suite, and the HTTP API. Commits `57a7332`, `d8209e3` and `678882a`. The commit is a port of the SQLite one, as async functions on one client, after `BEGIN` and the lock on the namespace (ADR 0040); each change's audit action and target and the refusal it throws are shared with SQLite in `change-audit.ts`. A primary-key violation from another namespace's commit answers `already_exists`. The contract suite's case for two stores commits one after the other, so it passed with the lock removed; `postgres-commit.test.ts` sends ten pairs of conflicting commits at once, each pair on its own namespace, and expects exactly one per pair to succeed. It passes with the lock, and failed three runs out of three without it. The lint now forbids `pg` wherever it forbids the SQLite driver; an import of `pg` in `core` failed it.
+
+
 ### FL-127: The Postgres reads
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-126 |
 | Requirements | REQ-32 |
@@ -335,18 +341,21 @@ None. The owner decided the design on 2026-11-29 (FL-123). The decisions EPIC-10
 - [`data.md`](../../../.claude/rules/data.md).
 
 **Acceptance criteria.**
-- [ ] The group passes on Postgres.
-- [ ] `pnpm check` passes.
+- [x] The group passes on Postgres.
+- [x] `pnpm check` passes.
 
 **Validation.** The contract suite and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
 
+**Recorded evidence.** Done on 2026-12-22 in a cloud session on Linux x64 with Node.js 22, against PostgreSQL 18.7 and pgvector 0.8.7 installed from the PostgreSQL apt repository, test-first with the `tdd` skill. The owner accepted the author's recommendations in advance, so the seams were the author's: the Postgres adapter tests, the contract suite, and the HTTP API. In `678882a`. The reads are a port of SQLite's, with a text array where SQLite binds a JSON array, and `COLLATE "C"` on every sort of text, because Postgres sorts by the database's collation where SQLite compares bytes. The contract group "time, reads, commit and refusals" passes on Postgres, all 131 cases. To show the suite really reached Postgres, the access predicate of the Postgres store alone was broken by hand: five cases failed (B2, B5, B6, B7 and D4), and none in the other stores.
+
+
 ### FL-128: The Postgres lanes, and the whole contract suite on Postgres
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-127 |
 | Requirements | REQ-32 |
@@ -375,18 +384,21 @@ None. The owner decided the design on 2026-11-29 (FL-123). The decisions EPIC-10
 - ADR 0017.
 
 **Acceptance criteria.**
-- [ ] The whole suite passes on Postgres, locally and in CI.
-- [ ] `pnpm check` passes.
+- [x] The whole suite passes on Postgres, locally and in CI.
+- [x] `pnpm check` passes.
 
 **Validation.** The contract suite, CI and `pnpm check`.
 
 **Completion evidence.** The commits, the CI run and the `pnpm check` output.
 
+**Recorded evidence.** Done on 2026-12-22 in a cloud session on Linux x64 with Node.js 22, against PostgreSQL 18.7 and pgvector 0.8.7 installed from the PostgreSQL apt repository, test-first with the `tdd` skill. The owner accepted the author's recommendations in advance, so the seams were the author's: the Postgres adapter tests, the contract suite, and the HTTP API. In `678882a`. The keyword lane uses one `phraseto_tsquery('simple', term)` per term, joined with OR, and orders by `ts_rank_cd`; the vector lane is an exact scan with `<=>`. Every group passes on Postgres with none turned off: 131, 42, 5 and 6 cases, checked by the registered counts. `pnpm check` with a database: `Test Files  176 passed (176)`, `Tests  1878 passed (1878)`; without one: `Test Files  173 passed | 3 skipped (176)`, `Tests  1674 passed | 20 skipped (1694)`.
+
+
 ### FL-129: The HTTP API on Postgres
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-128 |
 | Requirements | REQ-32 |
@@ -414,18 +426,21 @@ None. The owner decided the design on 2026-11-29 (FL-123). The decisions EPIC-10
 - [`architecture.md`](../../../.claude/rules/architecture.md): only the composition root names a store.
 
 **Acceptance criteria.**
-- [ ] The smoke test passes on PostgreSQL 18.
-- [ ] `pnpm check` passes.
+- [x] The smoke test passes on PostgreSQL 18.
+- [x] `pnpm check` passes.
 
 **Validation.** The smoke test and `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
 
+**Recorded evidence.** Done on 2026-12-22 in a cloud session on Linux x64 with Node.js 22, against PostgreSQL 18.7 and pgvector 0.8.7 installed from the PostgreSQL apt repository, test-first with the `tdd` skill. The owner accepted the author's recommendations in advance, so the seams were the author's: the Postgres adapter tests, the contract suite, and the HTTP API. Commits `aa15612` and `dfbc093`. `KRONOMIND_POSTGRES_URL`, with `KRONOMIND_POSTGRES_SCHEMA`, puts the API on Postgres; it is refused together with `KRONOMIND_DB`. The smoke test records a fact through `POST facts`, closes the store, opens a new store and app on the same schema, and recalls the fact through `GET recall`: now, and not as of a date before it was true, nor known at a date before it was recorded. What differs from the work item as written: the test does not start the process, because `main.ts` loads the real embedding model, which `pnpm check` may not download. `main.ts` was started once by hand on Postgres: it printed `listening on http://127.0.0.1:8799, domain software_development, on Postgres. Not for patient data.`, answered a request with no token with 401, and recorded one migration in its schema.
+
+
 ### FL-130: The scenarios, the retrieval eval and the benchmark on Postgres
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-128 |
 | Requirements | REQ-32 |
@@ -453,8 +468,16 @@ None. The owner decided the design on 2026-11-29 (FL-123). The decisions EPIC-10
 - [`TESTING.md`](../../architecture/TESTING.md).
 
 **Acceptance criteria.**
-- [ ] The figures are recorded, and any difference is explained.
+- [x] The figures are recorded, and any difference is explained.
 
 **Validation.** The recorded runs.
 
 **Completion evidence.** The commits and the outputs.
+
+**Recorded evidence.** Done on 2026-12-22 in a cloud session on Linux x64 (an Intel Xeon at 2.30 GHz, 4 cores) with Node.js 22.23.5, against PostgreSQL 18.7 and pgvector 0.8.7 on the same machine, in `72b9dc8`, `6f13639`, `ccdf1e9` and `bac7675`. A scenario, the retrieval eval and the benchmark each take the store to open, SQLite unless told otherwise; `openThrowawayPostgresStore` gives each a new schema and drops it.
+
+- **The timeline scenarios:** `scenarios-on-postgres.test.ts` runs each of the eleven from its recordings on SQLite and on Postgres and expects equal results; all eleven are equal. With the time filter of the Postgres `listFacts` removed by hand, five differed, so the comparison can fail. A break of the vector lane's time filter changed no scenario, because the fake embedder gives the vector lane little weight in their answers; the contract suite's V cases cover it.
+- **The retrieval eval:** with the default lane weights, Postgres gives recall@1 0.825, recall@5 0.912 and MRR@10 0.854, against 0.825, 0.887 and 0.849 on SQLite. The keyword lane alone is weaker on Postgres (0.425 against 0.500 at recall@1), the vector lane alone the same. The weights stay, and Q-69 is closed. The whole table is in [`postgres.md`](../../research/technical/postgres.md), 4.
+- **The benchmark:** a first run measured Postgres right after the load, before it had statistics, and missed the budget at 10,000 facts (p95 219.6 ms). The cause was plans for one row where there were 7,000; `bac7675` runs `ANALYZE` after the load, as autovacuum does in a database in use. Measured so: recall p95 123.6 ms at 10,000 facts (budget 150, met) and 815.3 ms at 100,000 (budget 500, missed); `record_fact` p95 3.9 and 6.3 ms (budget 50, met). SQLite on the same run: 56.4 and 383.0 ms, 1.3 and 2.3 ms, all met. A profile of one recall at 100,000 facts gave about 250 ms to the vector lane's exact scan. Whether an approximate index should replace it is Q-93, for the owner; ADR 0039 left the index waiting for this measurement.
+
+What differs from the work item as written: the benchmark on Postgres measures recall and `record_fact` only, since `remember` and the server start are of the MCP server, which runs on SQLite; `remember` was not measured on either store, because no API key was set. The macOS check jobs of CI runs 305 and 306 were cancelled after fifteen minutes with no step and no log, while the Linux jobs and the Postgres job passed; this points to no macOS runner being found, not to the code.
