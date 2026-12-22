@@ -64,7 +64,19 @@ On 2026-12-22 the benchmark measured recall on Postgres at a p95 of 815 ms at 10
 PGUSER=kronomind PGPASSWORD=... KRONOMIND_TEST_POSTGRES_URL=postgres://127.0.0.1:5433/db node recall.mjs
 ```
 
-`keyword.mjs` times the keyword lane's ranking on a schema that the benchmark's own generator loaded through the store, named as its argument, with the benchmark's five questions, best of three each.
+`keyword.mjs` times the store's keyword query, with its whole time predicate, archive filter, access predicate and limit, with two rankings, on a schema that the benchmark's own generator loaded through the store, named as its argument; three runs of the benchmark's five questions. `profile-recall.ts` builds that schema at 100,000 facts and times each store call of a recall on the same questions, with the real embedder; it needs the workspace's packages, so it is copied into `apps/mcp-server/src` to run, as its header says, and `--keep` leaves its schema for `keyword.mjs`:
+
+```sh
+cp profile-recall.ts ../../apps/mcp-server/src/zz-profile-recall.ts
+```
+
+```sh
+(cd ../.. && node apps/mcp-server/src/zz-profile-recall.ts --keep)
+```
+
+```sh
+node keyword.mjs profile_<pid>_1
+```
 
 ### Results
 
@@ -88,18 +100,34 @@ HNSW, iterative relaxed_order, ef_search 100               p50 11.3 p95 13.7 | p
   of the exact nearest 50: 11.6%; every answer has 50: true
 ```
 
-A profile of the store's recall on the benchmark's own five questions, with the real embedder and statistics gathered, gave as medians: the vector lane 370 ms, the keyword lane 309 ms (up to 567), the graph lane 44 ms, the embedding 11 ms. Both lanes also computed every column of every row they sorted, the per-row confidence subquery included, before keeping their 50. Choosing the 50 first and reading their columns after, with no change to the results (the contract suite passed), gave 147 ms and 217 ms (up to 440).
-
-`keyword.mjs`, best of three, in milliseconds, for the five questions; three of them match 35,000 to 45,000 of the 100,000 facts:
+A profile of the store's recall on the benchmark's five questions, with the code before `45a6814`, gave as medians the vector lane 370 ms, the keyword lane 309 ms (up to 567), the graph lane 44 ms and the embedding 11 ms; both lanes computed every column of every row they sorted, the per-row confidence subquery included, before keeping their 50. That run's script was the predecessor of `profile-recall.ts`, and its figures were copied by hand. Choosing the 50 first, with the contract suite passing, gave 147 and 217 ms (up to 440). `profile-recall.ts` on the store after `45a6814`, which also ranks with `ts_rank`:
 
 ```
-rank_cd    8 352 541 86 255
-rank       7 39 54 23 37
+recall 154 ms: Which conventions does repo-12 follow?
+recall 242 ms: Who uses squash merges and semantic versioning?
+recall 263 ms: What does the team do about release trains and canary deploys?
+recall 194 ms: Which repositories follow trunk based development?
+recall 215 ms: How are feature flags and rollbacks handled?
+searchFactsByVector calls 15 median 136.7 max 181.4
+searchFactsByKeyword calls 15 median 48.2 max 67.0
+listFacts calls 15 median 35.4 max 50.0
+```
+
+`keyword.mjs` on that schema, milliseconds for the five questions, three runs:
+
+```
+    20 facts match: Which conventions does repo-12 follow?
+ 44659 facts match: Who uses squash merges and semantic versioning?
+ 44781 facts match: What does the team do about release trains and canary deploys?
+ 12937 facts match: Which repositories follow trunk based development?
+ 35506 facts match: How are feature flags and rollbacks handled?
+ts_rank_cd  10 269 403 72 207 | 7 258 402 79 212 | 6 274 413 88 234
+ts_rank     9 68 84 28 58 | 9 48 55 21 42 | 6 48 57 20 39
 ```
 
 What follows from it:
 
 - **The lane's query, not the distance, was most of the cost:** choosing the facts before reading their columns took the vector lane from 370 to 147 ms with the same results.
-- **`ts_rank_cd` is the keyword lane's cost** when common words match most facts; `ts_rank` is about ten times faster there. It ranks differently, so the retrieval eval decides (FL-134).
-- **No exact option gains much more:** inner product ranks as cosine does but saves little; Postgres already scans with its default two workers, since none is twice as slow and four no faster on 4 cores; half precision saves little and changes distances.
+- **`ts_rank_cd` is the keyword lane's cost** when common words match most facts; with the store's whole query, `ts_rank` is about five times faster there, at most 84 ms against 413. It ranks differently, so the retrieval eval decides (FL-134).
+- **No exact option gains much more:** inner product ranks as cosine does but saves little; Postgres already scans with its default two workers, since with none it is two to three times as slow and four are no faster on 4 cores; half precision saves little and changes distances.
 - **HNSW is fast but, on random vectors, returns only 6 to 12% of the exact nearest 50.** Random vectors are its worst case, so this says little about real embeddings; but it is not needed, and its results would differ from SQLite's.
