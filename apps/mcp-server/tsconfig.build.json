@@ -29,6 +29,9 @@
       "path": "../../packages/embedder/tsconfig.build.json"
     },
     {
+      "path": "../../packages/llm/tsconfig.build.json"
+    },
+    {
       "path": "../../packages/transport-json/tsconfig.build.json"
     }
   ]

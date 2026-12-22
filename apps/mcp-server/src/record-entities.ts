@@ -11,11 +11,7 @@ import {
   evaluateEntityPairs,
   formatEntityReport,
 } from '../evals/run-entity-eval.ts';
-import {
-  createAnthropicLlmClient,
-  createAnthropicMessageSender,
-  DEFAULT_LLM_MODELS,
-} from './create-anthropic-llm-client.ts';
+import { createAnthropicLlmClient, createAnthropicMessageSender, DEFAULT_LLM_MODELS } from '@kronomind/llm';
 import { createLocalEmbedder } from '@kronomind/embedder';
 import { exitAfterWriting } from './exit-after-writing.ts';
 

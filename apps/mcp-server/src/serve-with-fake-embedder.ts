@@ -8,11 +8,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createFakeEmbedder, ok, toTimestamp } from '@kronomind/core';
 import { openSqliteMemoryStore } from '@kronomind/storage';
-import {
-  createAnthropicLlmClient,
-  createAnthropicMessageSender,
-  DEFAULT_LLM_MODELS,
-} from './create-anthropic-llm-client.ts';
+import { createAnthropicLlmClient, createAnthropicMessageSender, DEFAULT_LLM_MODELS } from '@kronomind/llm';
 import { buildServerDeps } from './build-server-deps.ts';
 import type { Logger } from './create-kronomind-server.ts';
 import { KRONOMIND_TOOLS } from './kronomind-tools.ts';

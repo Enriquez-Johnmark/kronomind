@@ -13,11 +13,7 @@ import {
   JUDGE_RECORDINGS_DIRECTORY,
   judgeCases,
 } from '../evals/run-judge-eval.ts';
-import {
-  createAnthropicLlmClient,
-  createAnthropicMessageSender,
-  DEFAULT_LLM_MODELS,
-} from './create-anthropic-llm-client.ts';
+import { createAnthropicLlmClient, createAnthropicMessageSender, DEFAULT_LLM_MODELS } from '@kronomind/llm';
 import { exitAfterWriting } from './exit-after-writing.ts';
 
 const givenKey = process.env.ANTHROPIC_API_KEY;

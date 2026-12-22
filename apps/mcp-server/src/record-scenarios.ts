@@ -7,11 +7,7 @@ import { createScenarioLlm } from '../evals/create-scenario-llm.ts';
 import { runScenario } from '../evals/run-scenario.ts';
 import { loadScenarios, SCENARIOS_DIRECTORY } from '../evals/scenario.ts';
 import { formatScenarioReport } from '../evals/scenario-metrics.ts';
-import {
-  createAnthropicLlmClient,
-  createAnthropicMessageSender,
-  DEFAULT_LLM_MODELS,
-} from './create-anthropic-llm-client.ts';
+import { createAnthropicLlmClient, createAnthropicMessageSender, DEFAULT_LLM_MODELS } from '@kronomind/llm';
 import { exitAfterWriting } from './exit-after-writing.ts';
 
 const givenKey = process.env.ANTHROPIC_API_KEY;

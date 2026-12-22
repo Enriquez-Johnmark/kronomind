@@ -20,7 +20,7 @@ overrides:
 
 # Every shared version is pinned here, once, and exactly. A package.json refers to it with "catalog:".
 catalog:
-  # The Anthropic API client, used only by apps/mcp-server for the LlmClient. It releases often, so it is pinned and upgraded on purpose.
+  # The Anthropic API client, used only by packages/llm for the LlmClient (ADR 0043). It releases often, so it is pinned and upgraded on purpose.
   "@anthropic-ai/sdk": 1.8.0
   # The HTTP layer of apps/api, and its Node.js server: no dependencies of their own (ADR 0030,
   # docs/research/technical/http-and-identity.md, read on the npm registry on 2026-11-28).

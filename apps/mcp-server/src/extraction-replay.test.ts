@@ -11,7 +11,7 @@ import {
   EXTRACTION_RECORDINGS_DIRECTORY,
 } from '../evals/remember-extraction.ts';
 import { runExtractionEval } from '../evals/run-extraction-eval.ts';
-import { DEFAULT_LLM_MODELS } from './create-anthropic-llm-client.ts';
+import { DEFAULT_LLM_MODELS } from '@kronomind/llm';
 
 describe('the extraction cases in replay', () => {
   it('every extraction case passes on the recorded model output', async () => {

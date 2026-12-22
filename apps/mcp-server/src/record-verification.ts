@@ -11,11 +11,7 @@ import {
   verifyCases,
 } from '../evals/run-verification-eval.ts';
 import { loadVerificationCases, VERIFICATION_CASES_DIRECTORY } from '../evals/verification-case.ts';
-import {
-  createAnthropicLlmClient,
-  createAnthropicMessageSender,
-  DEFAULT_LLM_MODELS,
-} from './create-anthropic-llm-client.ts';
+import { createAnthropicLlmClient, createAnthropicMessageSender, DEFAULT_LLM_MODELS } from '@kronomind/llm';
 import { exitAfterWriting } from './exit-after-writing.ts';
 
 const givenKey = process.env.ANTHROPIC_API_KEY;

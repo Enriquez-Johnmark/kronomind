@@ -16,7 +16,7 @@ import {
   measureStalenessRate,
   SCENARIOS_FAILING_UNTIL_FL_042,
 } from '../evals/scenario-metrics.ts';
-import { DEFAULT_LLM_MODELS } from './create-anthropic-llm-client.ts';
+import { DEFAULT_LLM_MODELS } from '@kronomind/llm';
 
 const scenarios = loadScenarios(SCENARIOS_DIRECTORY, softwareDevelopmentDomain);
 if (!scenarios.ok) throw new Error(scenarios.error.message);

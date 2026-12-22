@@ -10,11 +10,7 @@ import { toTimestamp } from '@kronomind/core';
 import { runMaintenance } from '@kronomind/maintenance';
 import { openPostgresMemoryStore, openSqliteMemoryStore } from '@kronomind/storage';
 import { chooseCommandDatabase } from './choose-command-database.ts';
-import {
-  createAnthropicLlmClient,
-  createAnthropicMessageSender,
-  DEFAULT_LLM_MODELS,
-} from './create-anthropic-llm-client.ts';
+import { createAnthropicLlmClient, createAnthropicMessageSender, DEFAULT_LLM_MODELS } from '@kronomind/llm';
 import { buildServerDeps } from './build-server-deps.ts';
 import type { Logger } from './create-kronomind-server.ts';
 import { KRONOMIND_TOOLS } from './kronomind-tools.ts';

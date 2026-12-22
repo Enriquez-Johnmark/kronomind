@@ -11,7 +11,7 @@ import {
 import type { Client } from '@modelcontextprotocol/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { createAnthropicLlmClient, DEFAULT_LLM_MODELS } from './create-anthropic-llm-client.ts';
+import { createAnthropicLlmClient, DEFAULT_LLM_MODELS } from '@kronomind/llm';
 import { registerRememberTool } from './remember-tool.ts';
 import { connectInProcess, TEST_NAMESPACE } from './testing/connect-in-process.ts';
 

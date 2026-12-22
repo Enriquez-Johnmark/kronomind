@@ -8,7 +8,7 @@ import {
   createAnthropicMessageSender,
   DEFAULT_LLM_MODELS,
   type LlmCallReport,
-} from './create-anthropic-llm-client.ts';
+} from '@kronomind/llm';
 
 // Long enough to be cached: the minimum cacheable prefix is 512 tokens on the current models
 // (docs/research/technical/llm-anthropic.md, section 5). Fixed text, so both calls share it.

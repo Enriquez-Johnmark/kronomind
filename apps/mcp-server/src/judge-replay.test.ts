@@ -12,7 +12,7 @@ import {
   JUDGE_RECORDINGS_DIRECTORY,
   judgeCases,
 } from '../evals/run-judge-eval.ts';
-import { DEFAULT_LLM_MODELS } from './create-anthropic-llm-client.ts';
+import { DEFAULT_LLM_MODELS } from '@kronomind/llm';
 
 describe('the judge cases in replay', () => {
   it('every candidate of every judge case gets a verdict from the recorded model output', async () => {

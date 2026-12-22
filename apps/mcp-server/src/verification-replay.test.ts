@@ -11,7 +11,7 @@ import {
   verifyCases,
 } from '../evals/run-verification-eval.ts';
 import { loadVerificationCases, VERIFICATION_CASES_DIRECTORY } from '../evals/verification-case.ts';
-import { DEFAULT_LLM_MODELS } from './create-anthropic-llm-client.ts';
+import { DEFAULT_LLM_MODELS } from '@kronomind/llm';
 
 describe('the verification cases in replay', () => {
   it('every verification case gets an answer from the recorded model output', async () => {

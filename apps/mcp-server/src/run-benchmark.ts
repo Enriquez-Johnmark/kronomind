@@ -27,11 +27,7 @@ import {
 } from '../evals/benchmark/benchmark-budgets.ts';
 import { buildSyntheticNamespace } from '../evals/benchmark/build-synthetic-namespace.ts';
 import { openThrowawayPostgresStore } from '../evals/open-throwaway-postgres-store.ts';
-import {
-  createAnthropicLlmClient,
-  createAnthropicMessageSender,
-  DEFAULT_LLM_MODELS,
-} from './create-anthropic-llm-client.ts';
+import { createAnthropicLlmClient, createAnthropicMessageSender, DEFAULT_LLM_MODELS } from '@kronomind/llm';
 import { INITIALIZE_REQUEST, startServerProcess, waitFor } from './testing/server-process.ts';
 
 /** The one place in the evals that reads the real time: durations, in milliseconds. */

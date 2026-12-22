@@ -8,7 +8,7 @@ import { openThrowawayPostgresStore, POSTGRES_TEST_URL } from '../evals/open-thr
 import { createScenarioLlm } from '../evals/create-scenario-llm.ts';
 import { runScenario, type ScenarioResult } from '../evals/run-scenario.ts';
 import { loadScenarios, type Scenario, SCENARIOS_DIRECTORY } from '../evals/scenario.ts';
-import { DEFAULT_LLM_MODELS } from './create-anthropic-llm-client.ts';
+import { DEFAULT_LLM_MODELS } from '@kronomind/llm';
 
 const dropSchemas: (() => Promise<void>)[] = [];
 
