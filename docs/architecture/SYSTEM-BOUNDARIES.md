@@ -8,7 +8,7 @@ Which package may import which, how that is enforced, and what each package's pu
 |---|---|---|
 | `@kronomind/core` | `zod` | Any other `@kronomind` package. Any database, LLM, embedding or MCP library. A test framework, in its source files |
 | `@kronomind/graph-rag` | `@kronomind/core`, `zod` | `@kronomind/storage`, `@kronomind/maintenance`, `@kronomind/adapters`. Any database, LLM, embedding or MCP library |
-| `@kronomind/storage` | `@kronomind/core`, `better-sqlite3`, `sqlite-vec` | `@kronomind/graph-rag`, `@kronomind/maintenance`, `@kronomind/adapters`. Any LLM, embedding or MCP library |
+| `@kronomind/storage` | `@kronomind/core`, `better-sqlite3`, `sqlite-vec`, `pg` | `@kronomind/graph-rag`, `@kronomind/maintenance`, `@kronomind/adapters`. Any LLM, embedding or MCP library |
 | `@kronomind/maintenance` | `@kronomind/core`, `zod` | `@kronomind/storage`, `@kronomind/graph-rag`, `@kronomind/adapters`. Any database, LLM, embedding or MCP library |
 | `@kronomind/adapters` | `@kronomind/core`, `@kronomind/graph-rag`, `zod` | `@kronomind/storage`, `@kronomind/maintenance`. Any database, LLM, embedding or MCP library. No other package imports it but the two apps ([ADR 0026](adr/0026-healthcare-proof-before-phase-4.md)) |
 | `@kronomind/embedder` | `@kronomind/core`, the embedding library | Every other `@kronomind` package. Any database, LLM, MCP or HTTP library |
@@ -95,9 +95,10 @@ Rank fusion and entity resolution are internal.
 | Group | Exports |
 |---|---|
 | Adapter | `openSqliteMemoryStore(options)`, which returns a `Result<MemoryStore>` after applying pending migrations. The options are the file path and the embedding model's name and dimensions |
+| Postgres adapter, phase 4 | `openPostgresMemoryStore(options)`, with `PostgresMemoryStoreOptions`, which returns a `Promise<Result<MemoryStore>>` after bringing its schema up to date: the database's address, the schema, `public` if none is given, and the embedding model's name and dimensions ([ADR 0039](adr/0039-the-postgres-store-lives-in-packages-storage.md)) |
 | Purge, phase 2 | `clearFreedPages(path)`, which runs `VACUUM` and `wal_checkpoint(TRUNCATE)` on a file after a purge, with no store open on it, and says whether the checkpoint finished |
 
-The SQL, the migration runner and the row mappers are internal. So is the storage contract suite, `describeMemoryStoreContract`: this package runs it against the in-memory store from `core` and against the SQLite adapter. The suite moves to a shared place when a second adapter exists.
+The SQL, the migration runner and the row mappers are internal. So is the storage contract suite, `describeMemoryStoreContract`: this package runs it against the in-memory store from `core`, the SQLite adapter and the Postgres adapter, which both live here so that the SQL stays in one package (ADR 0039).
 
 ### `@kronomind/maintenance`
 
