@@ -69,8 +69,8 @@ A patient's letters and scanned pages become memory in the healthcare domain, as
 
 | ID | Title | Phase | Depends on | Status |
 |---|---|---|---|---|
-| FL-141 | The Anthropic LLM client in a package both apps import | 5 | None | Pending |
-| FL-142 | A route that remembers a document version | 5 | FL-141 | Pending |
+| FL-141 | The Anthropic LLM client in a package both apps import | 5 | None | Completed |
+| FL-142 | A route that remembers a document version | 5 | FL-141 | Completed |
 | FL-143 | An invented discharge letter amended through the API | 5 | FL-142 | Pending |
 | FL-144 | A Python worker that reads PDF files and scans | 5 | FL-142 | Pending |
 | FL-145 | The worker's check in CI, and the worker against the API | 5 | FL-143, FL-144 | Pending |
@@ -79,7 +79,7 @@ A patient's letters and scanned pages become memory in the healthcare domain, as
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 5 |
 | Depends on | None |
 | Requirements | REQ-33 |
@@ -109,17 +109,19 @@ A patient's letters and scanned pages become memory in the healthcare domain, as
 - One public entry, `src/index.ts` ([architecture rules](../../../.claude/rules/architecture.md)).
 
 **Acceptance criteria.**
-- [ ] `pnpm check` passes, and the MCP server's tests are unchanged.
+- [x] `pnpm check` passes, and the MCP server's tests are unchanged.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
 
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 with Node.js 22.23.5. In `9738330` and `a46cac8`. The client and its test moved with `git mv` into `packages/llm/src/`, unchanged; `apps/mcp-server` imports it from `@kronomind/llm` and no longer depends on the SDK. Only `packages/llm` imports `@anthropic-ai/sdk` now: no composition root or recording does. A lint section for `packages/llm` allows `core` alone; an import of `hono` from it, and of `@kronomind/llm` from `graph-rag`, each failed the lint once and were removed. The clean install packs the new package with the others and the installed server passed. `pnpm check` without a database: `Tests  1739 passed | 57 skipped`, the same count as before the move.
+
 ### FL-142: A route that remembers a document version
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 5 |
 | Depends on | FL-141 |
 | Requirements | REQ-33 |
@@ -152,11 +154,13 @@ A patient's letters and scanned pages become memory in the healthcare domain, as
 - The route holds no rule about facts ([architecture rules](../../../.claude/rules/architecture.md)).
 
 **Acceptance criteria.**
-- [ ] A test for each functional requirement.
+- [x] A test for each functional requirement.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `be3efbb`, `77b6c88` and `8d7d55d`. `remember-document.test.ts` has a test for each functional requirement on an invented care summary, with the extractor's and the judge's answers written by hand: the source holds the locator, version, kind, text and SHA-256 hash; a changed HbA1c under `human_approval` is answered in `skipped` as `proposal_stored` with its proposal; a text of 20,001 characters and the kind `agent_note` are 400; the history of each fact names the caller. With no key, the real client built without one answers 500 `llm_failed`. `ANTHROPIC_API_KEY` is read as the MCP server reads it, and `main.ts` passes `judgeConflicts` from `maintenance`, so `SYSTEM-BOUNDARIES.md` now lets the API import it. What differs from the work item as written: the read of kind `record_fact` is recorded in `remember` itself, for every caller, not in the route, since the route holds no rule; it is tested in `remember.test.ts`. The 20,000-character limit and that read were each broken by hand once and their tests failed. The first run of `pnpm check` failed because the repository's secret scan matched the test key `'test-key'` assigned to `ANTHROPIC_API_KEY`; it is now joined at run time, as in the MCP server's test. `pnpm check` with a database: `Tests  1996 passed (1996)`.
 
 ### FL-143: An invented discharge letter amended through the API
 
