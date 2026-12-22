@@ -26,6 +26,7 @@ import {
   percentile,
 } from '../evals/benchmark/benchmark-budgets.ts';
 import { buildSyntheticNamespace } from '../evals/benchmark/build-synthetic-namespace.ts';
+import { openThrowawayPostgresStore } from '../evals/open-throwaway-postgres-store.ts';
 import {
   createAnthropicLlmClient,
   createAnthropicMessageSender,
@@ -277,6 +278,58 @@ function describeMachine(): string[] {
 const cacheDirectory = join(import.meta.dirname, '..', '..', '..', '.cache', 'models');
 const embedder = createLocalEmbedder({ cacheDirectory, allowDownload: true });
 const directory = mkdtempSync(join(tmpdir(), 'kronomind-bench-'));
+/**
+ * Builds the synthetic namespace of one size in a store and measures what the store answers:
+ * recall, for no caller and for a caller, and record_fact. The same for SQLite and Postgres (FL-130).
+ */
+async function measureStore(store: MemoryStore, size: number, storeLabel: string): Promise<BenchmarkRow[]> {
+  const rows: BenchmarkRow[] = [];
+  const buildStart = clock();
+  const built = await buildSyntheticNamespace(store, {
+    namespace: NAMESPACE,
+    size,
+    seed: SEED,
+    dimensions: embedder.dimensions,
+    createdAt: at('2026-01-01'),
+  });
+  if (!built.ok) throw new Error(built.error.message);
+  process.stderr.write(
+    `Built ${size} facts${storeLabel} in ${((clock() - buildStart) / 1000).toFixed(1)} s.\n`,
+  );
+  const label = `${size === 10_000 ? '10,000' : '100,000'} facts${storeLabel}`;
+  const recallDurations = await measureRecall(store, embedder, clock, null);
+  rows.push(
+    { label: `recall, ${label}, p50`, value: percentile(recallDurations, 50), budgetName: null },
+    {
+      label: `recall, ${label}, p95`,
+      value: percentile(recallDurations, 95),
+      budgetName: size === 10_000 ? 'recall_10k_p95' : 'recall_100k_p95',
+    },
+  );
+  // The same questions for a caller of the API: every read checks the sources of each fact
+  // against its labels (ADR 0031). The synthetic sources are all open, so every fact passes.
+  const callerDurations = await measureRecall(store, embedder, clock, await createBenchmarkCaller(store));
+  rows.push({
+    label: `recall for a caller with an access label, ${label}, p95`,
+    value: percentile(callerDurations, 95),
+    budgetName: null,
+  });
+  const recordDurations = await measureRecordFact(store, embedder, size, clock);
+  rows.push(
+    {
+      label: `record_fact excluding embedding, ${label}, p50`,
+      value: percentile(recordDurations, 50),
+      budgetName: null,
+    },
+    {
+      label: `record_fact excluding embedding, ${label}, p95`,
+      value: percentile(recordDurations, 95),
+      budgetName: 'record_fact_p95',
+    },
+  );
+  return rows;
+}
+
 const rows: BenchmarkRow[] = [];
 try {
   for (const size of [10_000, 100_000]) {
@@ -288,47 +341,7 @@ try {
     });
     if (!opened.ok) throw new Error(opened.error.message);
     const store = opened.value;
-    const buildStart = clock();
-    const built = await buildSyntheticNamespace(store, {
-      namespace: NAMESPACE,
-      size,
-      seed: SEED,
-      dimensions: embedder.dimensions,
-      createdAt: at('2026-01-01'),
-    });
-    if (!built.ok) throw new Error(built.error.message);
-    process.stderr.write(`Built ${size} facts in ${((clock() - buildStart) / 1000).toFixed(1)} s.\n`);
-    const label = size === 10_000 ? '10,000' : '100,000';
-    const recallDurations = await measureRecall(store, embedder, clock, null);
-    rows.push(
-      { label: `recall, ${label} facts, p50`, value: percentile(recallDurations, 50), budgetName: null },
-      {
-        label: `recall, ${label} facts, p95`,
-        value: percentile(recallDurations, 95),
-        budgetName: size === 10_000 ? 'recall_10k_p95' : 'recall_100k_p95',
-      },
-    );
-    // The same questions for a caller of the API: every read checks the sources of each fact
-    // against its labels (ADR 0031). The synthetic sources are all open, so every fact passes.
-    const callerDurations = await measureRecall(store, embedder, clock, await createBenchmarkCaller(store));
-    rows.push({
-      label: `recall for a caller with an access label, ${label} facts, p95`,
-      value: percentile(callerDurations, 95),
-      budgetName: null,
-    });
-    const recordDurations = await measureRecordFact(store, embedder, size, clock);
-    rows.push(
-      {
-        label: `record_fact excluding embedding, ${label} facts, p50`,
-        value: percentile(recordDurations, 50),
-        budgetName: null,
-      },
-      {
-        label: `record_fact excluding embedding, ${label} facts, p95`,
-        value: percentile(recordDurations, 95),
-        budgetName: 'record_fact_p95',
-      },
-    );
+    rows.push(...(await measureStore(store, size, '')));
     if (size === 10_000) rows.push(await measureRemember(store, embedder, clock));
     await store.close();
     if (size === 10_000) {
@@ -338,6 +351,23 @@ try {
         value: percentile(starts, 50),
         budgetName: 'server_start_median',
       });
+    }
+  }
+  // With --postgres, the same store measurements on the Postgres store, in a schema per size of
+  // the database KRONOMIND_TEST_POSTGRES_URL names, dropped afterwards. remember and the server
+  // start are of the MCP server, which runs on SQLite only.
+  if (process.argv.includes('--postgres')) {
+    for (const size of [10_000, 100_000]) {
+      const { store, dropSchema } = await openThrowawayPostgresStore('benchmark', {
+        embeddingModel: embedder.model,
+        embeddingDimensions: embedder.dimensions,
+      });
+      try {
+        rows.push(...(await measureStore(store, size, ', on Postgres')));
+      } finally {
+        await store.close();
+        await dropSchema();
+      }
     }
   }
 } finally {

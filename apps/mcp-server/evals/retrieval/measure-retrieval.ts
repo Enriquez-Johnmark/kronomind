@@ -68,18 +68,29 @@ function entityOf(named: { readonly type: string; readonly name: string }): NewE
   return { id: `e-${named.type}-${named.name.replaceAll(/[^a-z0-9]+/g, '-')}`, ...named };
 }
 
+/** Opens a new, empty store for one measurement: a SQLite database in memory unless another is given. */
+export type OpenEvalStore = (model: {
+  embeddingModel: string;
+  embeddingDimensions: number;
+}) => Promise<MemoryStore>;
+
+/** A new SQLite database in memory, the store the eval measures unless it is given another. */
+async function openSqliteInMemory(model: { embeddingModel: string; embeddingDimensions: number }) {
+  const opened = openSqliteMemoryStore({ path: ':memory:', ...model });
+  if (!opened.ok) throw new Error(opened.error.message);
+  return opened.value;
+}
+
 /** A memory loaded with every statement of the cases. Returns it with the fact of each statement. */
 export async function loadStatements(
   embedder: Embedder,
   cases: RetrievalCases,
+  openStore: OpenEvalStore = openSqliteInMemory,
 ): Promise<{ readonly deps: OperationDeps; readonly statementOfFact: ReadonlyMap<string, string> }> {
-  const opened = openSqliteMemoryStore({
-    path: ':memory:',
+  const store: MemoryStore = await openStore({
     embeddingModel: embedder.model,
     embeddingDimensions: embedder.dimensions,
   });
-  if (!opened.ok) throw new Error(opened.error.message);
-  const store: MemoryStore = opened.value;
   const deps: OperationDeps = {
     ...createTestDeps({ now: '2026-01-10', domain: RETRIEVAL_EVAL_DOMAIN, store }),
     embedder,
@@ -140,15 +151,19 @@ export async function rankStatements(
   return recalled.value.facts.map(({ fact }) => memory.statementOfFact.get(fact.id) ?? fact.id);
 }
 
-/** Measures each named setting on a new database: the three metrics over all questions and per group. */
+/**
+ * Measures each named setting on a new database, SQLite unless another store is given (FL-130):
+ * the three metrics over all questions and per group.
+ */
 export async function measureRetrieval(
   embedder: Embedder,
   cases: RetrievalCases,
   entries: readonly NamedSettings[],
+  openStore?: OpenEvalStore,
 ): Promise<readonly RetrievalRow[]> {
   const rows: RetrievalRow[] = [];
   for (const entry of entries) {
-    const memory = await loadStatements(embedder, cases);
+    const memory = await loadStatements(embedder, cases, openStore);
     const scored: { readonly group: string; readonly scores: RetrievalScores }[] = [];
     for (const query of cases.queries) {
       const ranking = await rankStatements(memory, query.text, entry.settings);
