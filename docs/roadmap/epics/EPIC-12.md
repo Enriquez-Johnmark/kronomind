@@ -313,6 +313,6 @@ Each must be decided, and recorded in an ADR where it is a design decision, befo
 | How a signer is identified | An approver is a caller ([ADR 0042](../../architecture/adr/0042-an-approver-who-did-not-propose-decides-over-the-api.md)); signatures are not designed |
 | Which LLM provider a regulated deployment may use, and whether extraction can run without a hosted LLM | The `LlmClient` interface allows another implementation ([ADR 0013](../../architecture/adr/0013-claude-behind-a-one-method-interface.md)). No alternative has been evaluated for these domains |
 | How a refuted claim is recorded, for the healthcare mapping | The research says "a negated or retracted fact". Facts have no negation today |
-| Whether enterprise knowledge management extends the document domain of [EPIC-19](EPIC-19.md) or is the same adapter | See the open decisions of [EPIC-19](EPIC-19.md) |
+| What enterprise knowledge management adds to document versions as sources | [EPIC-19](EPIC-19.md) adds no document domain: it reads a patient's documents into the healthcare domain ([ADR 0043](../../architecture/adr/0043-a-document-version-is-one-source-remembered-over-the-api.md), 1), so this adapter would be the first document domain |
 | Where transcription for personal business memory runs | The research places it with the Python worker |
 | The rules not read at all: bar confidentiality rules, information-barrier rules, call-recording laws, sector quality standards | Q-65. Read before the corresponding adapter is designed |

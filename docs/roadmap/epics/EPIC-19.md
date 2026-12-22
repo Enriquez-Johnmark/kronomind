@@ -1,92 +1,283 @@
-# EPIC-19: Document management
+# EPIC-19: Patient documents
 
 | | |
 |---|---|
 | Status | Pending |
 | Phases | 5 |
-| Packages | `packages/adapters` (a document domain adapter), a Python worker (new, location not decided), `apps/api`, both storage adapters |
+| Packages | `packages/llm` (new), `packages/adapters`, `apps/api`, `apps/mcp-server`, `workers/documents` (new, Python) |
 | Requirements | REQ-33 |
 
-Split from [EPIC-11](EPIC-11.md) on 2026-12-22, in `grilling` round 1 of EPIC-11: that epic took the approval routes, a person's decision that stands, and organisations kept apart; this one keeps the documents. Nothing in this epic is implemented, and it has no work items yet. Terms are used as defined in [`GLOSSARY.md`](../../../GLOSSARY.md).
+Terms in bold are defined in [`GLOSSARY.md`](../../../GLOSSARY.md). Where another document disagrees with [`INTERFACES.md`](../../architecture/INTERFACES.md), `INTERFACES.md` wins.
+
+Split from [EPIC-11](EPIC-11.md) on 2026-12-22. Planned with the owner in `grilling` rounds 1 to 3 of EPIC-19, on 2026-12-22: the owner accepted every recommendation in advance ("yes to all"), and the author changed one after reading the code ([ADR 0043](../../architecture/adr/0043-a-document-version-is-one-source-remembered-over-the-api.md), 3). The design is ADR 0043 and [ADR 0044](../../architecture/adr/0044-a-python-worker-reads-documents-and-posts-their-text.md); the libraries were checked in [`spikes/documents`](../../../spikes/documents/README.md).
 
 ## Outcome
 
-Factloom serves its second **domain**: knowledge held in documents that are revised over time. A document, at a specific version, is the **source** of the facts taken from it, so "what did this document say on a date" is an ordinary as-of question. Changes to memory in this domain are proposed and take effect only when a person approves them, through the routes of [EPIC-11](EPIC-11.md).
+A patient's letters and scanned pages become memory in the healthcare domain, as FHIR records already do. Each **document version** is a **source**: what a letter said on a date is an as-of question, and a later version that changes a value is a **proposal** an **approver** decides through the API. A small Python worker reads a PDF file or a scan and posts its text, as a **caller**, so it can write only through the API.
 
 ## Scope
 
-- **A document domain adapter.** A second `Domain` in `packages/adapters`: entity types, predicates with their cardinality, extraction instructions, and the **correction policy** `human_approval`. The [research](../../research/industries/other-industries.md), section 5, lists candidate entity types (Document, Decision, Team, Person, Project, System, Topic, Meeting) and relations; the adapter starts with the few its own eval scenarios use, as the first domain did.
-- **Document versions as sources.** Each version of a document is recorded as a source with its locator, version and content hash, which the `source` table already holds ([`SCHEMA.md`](../../architecture/SCHEMA.md)). A fact points to the version it was taken from. Where a document states its own effective date, that date gives the fact's `valid_from`, not the date of upload.
-- **A small Python worker for PDF files and scans.** It turns a PDF file, or a scanned page through OCR, into text, and hands the text to Factloom to be remembered with the document version as its source. It holds no rules about facts and does not write to the database.
-- **Eval scenarios for the document domain**, in the format of [`TESTING.md`](../../architecture/TESTING.md): a document revised, a value changed by an amendment with an effective date, a proposal approved, a proposal rejected.
+- The Anthropic LLM client in a package that both apps import (FL-141).
+- `POST /n/:namespace/documents`, which remembers one document version with the caller of the request and the conflict judge (FL-142).
+- An invented discharge letter amended through the API, on SQLite and Postgres, with the healthcare domain's instructions for letters (FL-143).
+- The Python worker, which reads a text layer with pypdf and a scan with tesserocr, and posts the text (FL-144).
+- The worker's check in CI, and a test of the worker against the API end to end (FL-145), and a review of the epic.
 
 ## Out of scope
 
-- Domain adapters for legal, compliance and regulation, healthcare, customer support and CRM, finance and research, and manufacturing and operations: [EPIC-12](EPIC-12.md). Enterprise knowledge management is the closest of those to this epic; how the two relate is an open decision below.
-- Legal hold, retention schedules and signatures on approvals: [EPIC-12](EPIC-12.md). Per-fact access control and read-access auditing exist ([EPIC-15](EPIC-15.md)).
-- Approving proposals over the API, a person's decision that stands, and organisations kept apart: [EPIC-11](EPIC-11.md).
-- The Postgres adapter and the HTTP API themselves: [EPIC-10](EPIC-10.md).
-- A user interface. This epic delivers the routes an interface would call.
-- A document management system. Factloom keeps knowledge taken from documents and points at their versions; it does not replace the system that holds the files ([`PRODUCT.md`](../../product/PRODUCT.md), "What it is not").
-- Transcription of audio. The research places it with this worker; it is taken up with personal business memory in [EPIC-12](EPIC-12.md).
+- A new domain for documents, the clinic's own protocols, and the enterprise knowledge domain: [EPIC-12](EPIC-12.md) and later.
+- Documents longer than 20,000 characters (Q-97).
+- Facts read from a document waiting for a person before they count (Q-95).
+- Measuring a real model on clinical letters, which needs an API key (Q-96).
+- Page spans, a `derived_from` link, date value types and a qualifier on the conflict key (ADR 0043, 2 and 6).
+- Transcription of audio: [EPIC-12](EPIC-12.md).
+- A document management system: Kronomind points at the versions of documents and does not hold the files ([`PRODUCT.md`](../../product/PRODUCT.md), "What it is not").
 
 ## Boundaries and constraints
 
-- **Only the adapter knows the domain** (REQ-31, [EPIC-10](EPIC-10.md)). No document-specific name appears in `core`, `graph-rag` or a storage adapter.
-- **The worker is outside the write path.** It produces text and calls a use case through the HTTP API. It never opens the database, so "writes go through one door" still holds ([architecture rules](../../../.claude/rules/architecture.md), [ADR 0009](../../architecture/adr/0009-one-commit-writes-everything.md)).
-- **An approved proposal is committed through the same fact operations** as any other change, with one audit entry per change. Approval is not a second way to write.
-- **Purge must reach a whole document version.** A document can contain personal data, so the purge of FL-061 must work for a source that many facts depend on ([ADR 0012](../../architecture/adr/0012-purge-is-the-one-exception.md)).
-- **The first schema is not rewritten.** Everything this epic adds to the schema is an added table or a nullable column, through new numbered migrations in both adapters. The [research](../../research/industries/other-industries.md), section (b), lists the additions it expects and why each can be added late.
-- **Python is a new language in the repository.** It is confined to the worker, with its own pinned dependencies and its own check, and nothing in the TypeScript packages imports from it.
-- **No OCR or PDF library has been researched.** Any library, version or command is checked against current documentation before a work item names it ([engineering principles](../../../.claude/rules/engineering-principles.md)).
+- **Only the adapter knows the domain** (REQ-31). No healthcare or document name appears in `core`, `graph-rag` or a store.
+- **The worker is outside the write path** ([ADR 0009](../../architecture/adr/0009-one-commit-writes-everything.md)): it reads a file and calls the API; it never opens the database.
+- **No schema change.** A document version is a source as sources are; its kind is `document` or `scanned_document`.
+- **Python is confined to `workers/documents/`**, with its own pinned and hashed dependencies, and its own check in CI. `pnpm check` still covers the TypeScript workspace.
+- **Invented data only.** Every letter, scan and patient is invented and marked so. Kronomind is not ready for patient data.
 
 ## Dependencies
 
 | Epic | Why |
 |---|---|
-| [EPIC-10](EPIC-10.md) | The domain adapter package, the HTTP API that the worker uses, and Postgres |
-| [EPIC-11](EPIC-11.md) | The routes that approve and reject proposals, and approvers |
-| [EPIC-08](EPIC-08.md) | Proposals with approve and reject (FL-043, FL-070), the conflict judge (FL-041), and purge (FL-047, FL-061, FL-072) |
-| [EPIC-09](EPIC-09.md) | Verification of facts against a source that has a newer version (FL-049, FL-050, FL-062, FL-051) |
-| [EPIC-07](EPIC-07.md) | The scenario format and runner (FL-027, FL-039) that the document scenarios reuse |
-| [EPIC-04](EPIC-04.md) | The `remember` use case that the worker's text goes through |
-
-## Deliverables
-
-- A document domain adapter in `packages/adapters`.
-- Migrations, in both storage adapters, for whatever the open decisions below add to the schema.
-- A Python worker with its own check, and a documented way to run it.
-- Document-domain eval scenarios.
-- ADRs for the decisions below.
+| [EPIC-11](EPIC-11.md) | Approvers, and the routes that decide proposals |
+| [EPIC-10](EPIC-10.md) | The HTTP API and Postgres |
+| [EPIC-14](EPIC-14.md) | The healthcare domain |
+| [EPIC-08](EPIC-08.md) | Proposals and the conflict judge |
 
 ## Success criteria
 
-- A scenario records version 1 of a document, then version 2 in which one value changes. After the proposal is approved, a question with an as-of date before the change returns the old value with version 1 as its source, and a question for now returns the new value with version 2 as its source.
-- Until the proposal is approved, the question for now still returns the old value. After a rejection it still does, and the rejection is on record.
-- A test starts the worker on a fixture PDF file and on a fixture scanned page, and the facts recorded from each have the document version as their source, with its content hash.
-- A search of `core`, `graph-rag` and the storage adapters for the document domain's entity types and predicate names finds none outside test data.
-- The storage contract suite still passes against all stores after the new migrations.
-- `pnpm check` still runs everything in the TypeScript workspace with one command, and the worker's check runs in CI.
-
-## Work items
-
-None yet. Work items for this epic are written when phase 5 is near, after the decisions below are made. They follow the template in the [roadmap guide](../README.md) and take the next unused `FL` identifiers.
+- Version 1 of an invented discharge letter is remembered through the API; version 2 changes a dose. Until an approver approves, a question for now returns the old dose; after approval, a question as of a date before the change returns the old dose with version 1 as its source, and one for now the new dose with version 2.
+- After a rejection the old dose stays, and the rejection is in the fact's history.
+- The worker reads an invented PDF file with a text layer, a scanned page and an image-only PDF, and the facts recorded from each have that document version as their source, with its content hash.
+- A search of `core`, `graph-rag` and the stores finds no healthcare or document name outside test data.
+- `pnpm check` passes with and without a Postgres database, and the worker's check passes on Linux and macOS arm64 in CI.
 
 ## Open decisions
 
-Each must be decided, and recorded in an ADR where it is a design decision, before work items can be written.
-
 | Decision | What is known |
 |---|---|
-| Whether the document domain of this epic is the enterprise knowledge management adapter of [EPIC-12](EPIC-12.md), or a smaller base that it extends | The research treats enterprise knowledge management as "adapter plus per-fact access control", on top of document versions as sources. This epic covers the second part and not the first |
-| The entity types and predicates of the document domain | Candidates are in the [research](../../research/industries/other-industries.md), section 5. Start with what the scenarios use |
-| How text derived from another artefact is recorded: OCR text of a scan, text of a PDF file | The research proposes a `derived_from` link on a source. An independent review judged it deferrable to a nullable column ([`OPEN-QUESTIONS.md`](../../research/OPEN-QUESTIONS.md), section C). The `source` table has no such column today |
-| Whether sources get line or page spans and span hashes | Listed in [`DECISIONS.md`](../../architecture/DECISIONS.md) as left out until file sources are recorded |
-| How a long document is split before it is remembered, and how the parts share one source | Not designed. The phase 1 `remember` tool accepts up to 20,000 characters of text ([`MCP-TOOLS.md`](../../architecture/MCP-TOOLS.md)) |
-| How a document's effective date reaches `valid_from` | The research says the document's own effective date must drive it. Whether the worker, the extraction instructions or the caller supplies it is not decided |
-| Whether date values need a type | A fact's literal object is text today. The research wants date literals so that a job can find overdue reviews, and says a `value_type` beside the value would do it |
-| Whether a qualifier is added to the conflict key | [ADR 0010](../../architecture/adr/0010-conflicts-are-keyed-by-subject-and-predicate.md) rejected it until a domain proves the need |
-| How the worker hands text to Factloom: a call to the HTTP API, a queue, or files in a directory | Not designed. The constraint is that it does not open the database |
-| The PDF and OCR libraries, the Python version and its tooling | Not researched |
-| What happens to a pending proposal when a newer document version arrives | Not designed |
-| Whether the SQLite adapter must support this domain, or only Postgres | Every store passes one contract suite, and EPIC-11's additions are in both; a document deployment may still need only Postgres |
+| Whether every fact from a patient document waits for a person | Q-95: new facts are recorded at once today; OCR misread a word in the spike |
+| How a document longer than 20,000 characters is remembered | Q-97 |
+
+## Work items
+
+| ID | Title | Phase | Depends on | Status |
+|---|---|---|---|---|
+| FL-141 | The Anthropic LLM client in a package both apps import | 5 | None | Pending |
+| FL-142 | A route that remembers a document version | 5 | FL-141 | Pending |
+| FL-143 | An invented discharge letter amended through the API | 5 | FL-142 | Pending |
+| FL-144 | A Python worker that reads PDF files and scans | 5 | FL-142 | Pending |
+| FL-145 | The worker's check in CI, and the worker against the API | 5 | FL-143, FL-144 | Pending |
+
+### FL-141: The Anthropic LLM client in a package both apps import
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 5 |
+| Depends on | None |
+| Requirements | REQ-33 |
+| Components | `packages/llm`, `apps/mcp-server`, `apps/api` |
+
+**Objective.** The API can call the LLM the MCP server calls, without one app importing the other.
+
+**Background.** ADR 0043, consequences. The client is in `apps/mcp-server/src/create-anthropic-llm-client.ts`; the API is its second use.
+
+**Outcome.** `@kronomind/llm` exports the Anthropic client and its default models; the MCP server imports it from there, and behaves as before.
+
+**Scope.**
+- The client, its message sender and its default models, moved with their tests.
+- `SYSTEM-BOUNDARIES.md` gains the package.
+
+**Non-goals.**
+- Any change to the client's behaviour.
+
+**Functional requirements.**
+1. Every test of the client passes in its new place.
+2. No file outside `packages/llm` imports the Anthropic SDK, but for the apps' composition roots and recordings that already do.
+
+**Technical requirements.**
+- The package imports `@kronomind/core` and the Anthropic SDK only.
+
+**Constraints.**
+- One public entry, `src/index.ts` ([architecture rules](../../../.claude/rules/architecture.md)).
+
+**Acceptance criteria.**
+- [ ] `pnpm check` passes, and the MCP server's tests are unchanged.
+
+**Validation.** `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+### FL-142: A route that remembers a document version
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 5 |
+| Depends on | FL-141 |
+| Requirements | REQ-33 |
+| Components | `apps/api` |
+
+**Objective.** A caller remembers the text of one document version, as one source, over the API.
+
+**Background.** ADR 0043, 2 to 4.
+
+**Outcome.** `POST /n/:namespace/documents` with `{ text, locator, version, kind, access_label? }` calls `remember` with the request's caller, the domain's conflict judge and the LLM client, and answers with the facts it recorded, the proposals it made and the facts it skipped.
+
+**Scope.**
+- The route and its body schema: `kind` is `document` or `scanned_document`; `text` is 1 to 20,000 characters; `locator` and `version` are required.
+- The API's configuration reads the Anthropic key the MCP server reads; with none, the route answers `llm_failed`.
+- The recording answers the caller with facts, so it is recorded as a read of kind `record_fact` (FL-114).
+
+**Non-goals.**
+- Splitting a longer text (Q-97).
+
+**Functional requirements.**
+1. The source recorded has the given locator, version and kind, the text as content, and its content hash.
+2. Under `human_approval`, a changed value is answered as a proposal, not recorded.
+3. A text over 20,000 characters, or another kind, is answered 400.
+4. Every fact recorded names the caller in its history.
+
+**Technical requirements.**
+- Tests with a scripted LLM, its answers written by hand and labelled so.
+
+**Constraints.**
+- The route holds no rule about facts ([architecture rules](../../../.claude/rules/architecture.md)).
+
+**Acceptance criteria.**
+- [ ] A test for each functional requirement.
+
+**Validation.** `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+### FL-143: An invented discharge letter amended through the API
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 5 |
+| Depends on | FL-142 |
+| Requirements | REQ-33 |
+| Components | `packages/adapters`, `apps/api` |
+
+**Objective.** Show the epic's outcome on invented data, on both stores.
+
+**Background.** ADR 0043, 5 to 7; FL-139.
+
+**Outcome.** A test of the API on the healthcare domain: version 1 of an invented discharge letter, then version 2 with a changed dose, decided by an approver.
+
+**Scope.**
+- The healthcare domain's extraction instructions gain guidance for letters: a letter's own date is not when what it reports began.
+- The test, on SQLite and, with a database, on Postgres.
+
+**Non-goals.**
+- A real model's reading (Q-96).
+
+**Functional requirements.**
+1. Before approval, the dose for now is the old one; after, the old one as of a date before the change, with version 1 as its source, and the new one for now, with version 2.
+2. A rejection leaves the old dose, with the rejection in its history.
+3. With a proposal from version 2 still pending, version 3 makes a second; approving one makes the other's approval answer 409.
+
+**Technical requirements.**
+- Invented data, labelled so; a scripted LLM, its answers labelled as written by hand.
+
+**Constraints.**
+- Nothing in the test may read as a claim of compliance.
+
+**Acceptance criteria.**
+- [ ] The test passes on both stores, locally and in CI.
+
+**Validation.** `pnpm check`, with and without a database, and CI.
+
+**Completion evidence.** The commits, the `pnpm check` output and the CI run.
+
+### FL-144: A Python worker that reads PDF files and scans
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 5 |
+| Depends on | FL-142 |
+| Requirements | REQ-33 |
+| Components | `workers/documents` |
+
+**Objective.** Turn a PDF file or a scan into text and post it to the API.
+
+**Background.** ADR 0044; [`spikes/documents`](../../../spikes/documents/README.md).
+
+**Outcome.** `uv run kronomind-documents <file> --namespace <ns> --locator <locator> --version <v>` reads the file and posts it, with the address and token from `KRONOMIND_API_URL` and `KRONOMIND_API_TOKEN`, and prints the answer.
+
+**Scope.**
+- Reading: pypdf for a text layer; tesserocr for a page with none and for an image file; `kind` set to `document` or `scanned_document` accordingly.
+- Posting with `urllib`; a non-2xx answer exits with its code and message.
+- Invented fixtures generated by a committed script: a text PDF, a PNG scan and an image-only PDF.
+- Tests with `unittest`, against a fake HTTP server from the standard library; ruff for format and lint.
+
+**Non-goals.**
+- Retries, queues, watching a directory.
+
+**Functional requirements.**
+1. A text PDF is posted as `document` with its text exactly.
+2. A scan and an image-only PDF are posted as `scanned_document`.
+3. A missing token, address or file exits non-zero before any request.
+4. The token is sent only as a bearer header, and never printed.
+
+**Technical requirements.**
+- Python 3.14, uv with a hashed lock, pypdf and tesserocr pinned, the English OCR data pinned by SHA-256.
+
+**Constraints.**
+- No database access, no rule about facts (ADR 0044).
+
+**Acceptance criteria.**
+- [ ] The worker's tests and ruff pass locally.
+
+**Validation.** `uv run python -m unittest` and `uv run ruff check` in `workers/documents`.
+
+**Completion evidence.** The commits and the test output.
+
+### FL-145: The worker's check in CI, and the worker against the API
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 5 |
+| Depends on | FL-143, FL-144 |
+| Requirements | REQ-33 |
+| Components | `.github/workflows/ci.yml`, `apps/api` |
+
+**Objective.** The worker is checked on every push, and shown to record facts through the real API.
+
+**Background.** ADR 0044, 5.
+
+**Outcome.** A `worker` job on Linux and macOS arm64 runs the worker's check; a test in `apps/api` starts the API on a port with a scripted LLM, runs the worker on each fixture, and reads the facts recorded.
+
+**Scope.**
+- The CI job, with uv pinned by version and the action by commit.
+- The end-to-end test, which runs when `uv` is on the path and is skipped otherwise.
+
+**Non-goals.**
+- Running the worker inside `pnpm check` where uv is not installed.
+
+**Functional requirements.**
+1. For each fixture, the facts recorded have the document version as their source, with the content hash of the text posted.
+
+**Technical requirements.**
+- The test's scripted LLM answers are labelled as written by hand.
+
+**Constraints.**
+- No secret in the workflow ([git rules](../../../.claude/rules/git.md)).
+
+**Acceptance criteria.**
+- [ ] The job passes on both runners, and the end-to-end test passes in it.
+
+**Validation.** CI.
+
+**Completion evidence.** The commits and the CI run.
