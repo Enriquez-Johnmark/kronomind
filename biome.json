@@ -193,6 +193,7 @@
                       "@kronomind/graph-rag",
                       "@kronomind/maintenance",
                       "@kronomind/adapters",
+                      "@kronomind/llm",
                       "@kronomind/transport-json",
                       "@kronomind/*/**",
                       "**/src/**"
@@ -233,6 +234,7 @@
                       "@kronomind/graph-rag",
                       "@kronomind/maintenance",
                       "@kronomind/adapters",
+                      "@kronomind/embedder",
                       "@kronomind/transport-json",
                       "@kronomind/*/**",
                       "**/src/**"
