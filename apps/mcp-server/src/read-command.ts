@@ -25,7 +25,7 @@ export type Command =
   | { readonly kind: 'invalid'; readonly message: string };
 
 const USAGE =
-  'Usage: kronomind maintenance | kronomind hook recall | kronomind purge sources <fact-id> | kronomind purge source <source-id> --reason erasure_requested|secret_stored | kronomind proposals list | kronomind proposals approve|reject <proposal-id> | kronomind import fhir <file> [--label-system <uri>] | kronomind demo healthcare | kronomind callers add <name> [--label <label>]... | kronomind callers token|revoke <caller-id> | kronomind callers revoke-token <token-id> | kronomind callers list | kronomind annotations add <fact-id> --kind amendment_request|amendment_denial|statement_of_disagreement|rebuttal --file <file> | kronomind annotations list <fact-id> | kronomind reads list [--caller <caller-id>] [--fact <fact-id>] [--since <date>] [--until <date>] [--limit <n>]';
+  'Usage: kronomind maintenance | kronomind hook recall | kronomind purge sources <fact-id> | kronomind purge source <source-id> --reason erasure_requested|secret_stored | kronomind proposals list | kronomind proposals approve|reject <proposal-id> | kronomind import fhir <file> [--label-system <uri>] | kronomind demo healthcare | kronomind callers add <name> [--approver] [--label <label>]... | kronomind callers token|revoke <caller-id> | kronomind callers revoke-token <token-id> | kronomind callers list | kronomind annotations add <fact-id> --kind amendment_request|amendment_denial|statement_of_disagreement|rebuttal --file <file> | kronomind annotations list <fact-id> | kronomind reads list [--caller <caller-id>] [--fact <fact-id>] [--since <date>] [--until <date>] [--limit <n>]';
 
 /**
  * Reads the command from the arguments after the script. No argument serves MCP over stdio;
@@ -82,21 +82,32 @@ export function readCommand(args: readonly string[]): Command {
   return { kind: 'invalid', message: USAGE };
 }
 
-/** The five forms of the callers command (FL-106). A caller is created with any number of `--label` flags. */
+/**
+ * The five forms of the callers command (FL-106). A caller is created with any number of
+ * `--label` flags and, once, `--approver` (ADR 0042).
+ */
 function readCallersCommand(args: readonly string[]): Command {
   const [form, value, ...rest] = args;
   if (form === 'list' && args.length === 1) return { kind: 'list_callers' };
   if (value === undefined) return { kind: 'invalid', message: USAGE };
   if (form === 'add') {
     const accessLabels: string[] = [];
-    for (let index = 0; index < rest.length; index += 2) {
+    let canApprove = false;
+    let index = 0;
+    while (index < rest.length) {
       const flag = rest[index];
+      if (flag === '--approver' && !canApprove) {
+        canApprove = true;
+        index += 1;
+        continue;
+      }
       const label = rest[index + 1];
       if (flag !== '--label' || label === undefined || label === '')
         return { kind: 'invalid', message: USAGE };
       accessLabels.push(label);
+      index += 2;
     }
-    return { kind: 'add_caller', name: value, accessLabels };
+    return { kind: 'add_caller', name: value, accessLabels, canApprove };
   }
   if (rest.length > 0) return { kind: 'invalid', message: USAGE };
   if (form === 'token') return { kind: 'add_caller_token', callerId: value };

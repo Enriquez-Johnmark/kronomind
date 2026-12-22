@@ -9,7 +9,12 @@ export type CallersCommandDeps = Pick<OperationDeps, 'store' | 'now' | 'newId'> 
 
 /** The five forms of the callers command (FL-106). */
 export type CallersCommand =
-  | { readonly kind: 'add_caller'; readonly name: string; readonly accessLabels: readonly string[] }
+  | {
+      readonly kind: 'add_caller';
+      readonly name: string;
+      readonly accessLabels: readonly string[];
+      readonly canApprove: boolean;
+    }
   | { readonly kind: 'add_caller_token'; readonly callerId: string }
   | { readonly kind: 'revoke_caller'; readonly callerId: string }
   | { readonly kind: 'revoke_caller_token'; readonly tokenId: string }
@@ -64,6 +69,7 @@ export async function runCallersCommand(deps: CallersCommandDeps, command: Calle
           namespace: deps.namespace,
           name: command.name,
           accessLabels: command.accessLabels,
+          canApprove: command.canApprove,
           createdAt: deps.now(),
           revokedAt: null,
         },
@@ -112,6 +118,7 @@ export async function runCallersCommand(deps: CallersCommandDeps, command: Calle
             caller.id,
             caller.name,
             labels,
+            caller.canApprove ? 'approver' : 'not an approver',
             caller.revokedAt === null ? 'active' : `revoked ${caller.revokedAt}`,
           ].join('\t'),
         );

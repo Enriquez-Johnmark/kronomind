@@ -23,6 +23,7 @@ describe('the callers command', () => {
       kind: 'add_caller',
       name: 'Invented clinician A',
       accessLabels: ['ward:a'],
+      canApprove: false,
     });
 
     expect(code).toBe(0);
@@ -38,7 +39,12 @@ describe('the callers command', () => {
 
   it('lists callers and their tokens without printing a token or a digest', async () => {
     const session = createSession();
-    await session.run({ kind: 'add_caller', name: 'Invented clinician A', accessLabels: [] });
+    await session.run({
+      kind: 'add_caller',
+      name: 'Invented clinician A',
+      accessLabels: [],
+      canApprove: false,
+    });
     const printed = session.lines.join('\n').match(TOKEN)?.[0] ?? '';
     session.lines.length = 0;
 
@@ -51,9 +57,35 @@ describe('the callers command', () => {
     expect(listing).not.toContain(await digestToken(printed));
   });
 
+  it('creates an approver, and lists it as one (ADR 0042)', async () => {
+    const session = createSession();
+    await session.run({
+      kind: 'add_caller',
+      name: 'Invented clinician A',
+      accessLabels: [],
+      canApprove: true,
+    });
+    const printed = session.lines.join('\n').match(TOKEN)?.[0] ?? '';
+    session.lines.length = 0;
+
+    await session.run({ kind: 'list_callers' });
+
+    const found = await session.store.findCallerByTokenDigest({
+      namespace: NAMESPACE,
+      digest: await digestToken(printed),
+    });
+    expect(found.ok && found.value?.canApprove).toBe(true);
+    expect(session.lines[0]).toContain('approver');
+  });
+
   it('issues a second token, and after revoking the caller neither token finds it', async () => {
     const session = createSession();
-    await session.run({ kind: 'add_caller', name: 'Invented clinician A', accessLabels: [] });
+    await session.run({
+      kind: 'add_caller',
+      name: 'Invented clinician A',
+      accessLabels: [],
+      canApprove: false,
+    });
     const listed = await session.store.listCallers({ namespace: NAMESPACE });
     const callerId = listed.ok ? (listed.value[0]?.caller.id ?? '') : '';
     await session.run({ kind: 'add_caller_token', callerId });
@@ -82,7 +114,12 @@ describe('the callers command', () => {
 
   it('prints a token that the secret check refuses, so a token pasted into a note is never stored', async () => {
     const session = createSession();
-    await session.run({ kind: 'add_caller', name: 'Invented clinician A', accessLabels: [] });
+    await session.run({
+      kind: 'add_caller',
+      name: 'Invented clinician A',
+      accessLabels: [],
+      canApprove: false,
+    });
     const printed = session.lines.join('\n').match(TOKEN)?.[0] ?? '';
 
     const checked = checkForSecrets([{ name: 'text', value: `Use ${printed} for the API.` }]);

@@ -134,7 +134,7 @@ The agent's own plan and Kronomind's key are separate ([`MCP-TOOLS.md`](../../do
 | `node src/main.ts proposals approve <proposal-id>` | Makes the proposed change, as a person |
 | `node src/main.ts proposals reject <proposal-id>` | Rejects the proposal; no fact changes |
 | `node src/main.ts import fhir <file> [--label-system <uri>]` | With `KRONOMIND_DOMAIN=healthcare`: imports FHIR R4 MedicationStatement, Condition, AllergyIntolerance and Observation resources from a Bundle or a list, by fixed rules and with no LLM, and prints one JSON report (FL-092). For invented data only |
-| `node src/main.ts callers add <name> [--label <label>]...` | Creates a caller of the HTTP API in the configured namespace, with its access labels, and prints its token once (FL-106) |
+| `node src/main.ts callers add <name> [--approver] [--label <label>]...` | Creates a caller of the HTTP API in the configured namespace, with its access labels, and prints its token once (FL-106). With `--approver` it may approve and reject proposals through the API, never one its own request made ([ADR 0042](../../docs/architecture/adr/0042-an-approver-who-did-not-propose-decides-over-the-api.md)) |
 | `node src/main.ts callers token <caller-id>` | Issues another token for a caller and prints it once |
 | `node src/main.ts callers revoke <caller-id>` and `callers revoke-token <token-id>` | Revokes a caller, and so all its tokens, or one token |
 | `node src/main.ts callers list` | Lists the callers with their labels and their tokens by identifier, never a token or a digest |
