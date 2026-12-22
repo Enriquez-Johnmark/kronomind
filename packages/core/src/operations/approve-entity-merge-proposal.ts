@@ -1,8 +1,8 @@
 import type { OperationDeps } from '../operation-deps.ts';
 import { singleValuedPredicatesOf } from './single-valued-predicates.ts';
 import { ok, type Result } from '../result.ts';
-import { type DecideProposalInput, requireDecidingCaller, requirePerson } from './decide-proposal-inputs.ts';
-import { readPendingMergeProposal } from './read-pending-merge-proposal.ts';
+import { type DecideProposalInput, requireDecider } from './decide-proposal-inputs.ts';
+import { readPendingMergeProposal, requireReadableMergeEntities } from './read-pending-merge-proposal.ts';
 
 /**
  * FL-117, ADR 0037. A person approves a pending merge proposal: the merge and the decision are
@@ -13,12 +13,12 @@ export async function approveEntityMergeProposal(
   deps: Pick<OperationDeps, 'store' | 'domain' | 'now' | 'newId' | 'caller'>,
   input: DecideProposalInput,
 ): Promise<Result<{ readonly mergeId: string }>> {
-  const person = requirePerson(input);
-  if (!person.ok) return person;
-  const decider = await requireDecidingCaller(deps, input);
+  const decider = await requireDecider(deps, input);
   if (!decider.ok) return decider;
   const proposal = await readPendingMergeProposal(deps, input);
   if (!proposal.ok) return proposal;
+  const readable = await requireReadableMergeEntities(deps, { proposal: proposal.value });
+  if (!readable.ok) return readable;
   const now = deps.now();
   const mergeId = deps.newId();
   const committed = await deps.store.commit({
