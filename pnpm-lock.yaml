@@ -269,6 +269,12 @@ importers:
       '@kronomind/graph-rag':
         specifier: workspace:*
         version: link:../../packages/graph-rag
+      '@kronomind/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
+      '@kronomind/maintenance':
+        specifier: workspace:*
+        version: link:../../packages/maintenance
       '@kronomind/storage':
         specifier: workspace:*
         version: link:../../packages/storage

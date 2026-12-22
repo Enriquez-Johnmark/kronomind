@@ -3,10 +3,12 @@ import {
   approveEntityMergeProposal,
   approveProposedChange,
   type Caller,
+  type ConflictJudge,
   digestToken,
   type Entity,
   type ErrorCode,
   type KronomindError,
+  type LlmClient,
   type Namespace,
   NamespaceSchema,
   type OperationDeps,
@@ -20,6 +22,7 @@ import {
   listPendingProposals,
   recall,
   recordStructuredFacts,
+  remember,
 } from '@kronomind/graph-rag';
 import {
   buildFactInputShape,
@@ -38,7 +41,13 @@ import { z } from 'zod';
  * What the API is built with: the use cases' dependencies but the caller, which each request
  * adds as the caller its token names, and a log for what a person should read.
  */
-export type ApiDeps = Omit<OperationDeps, 'caller'> & { readonly log: (message: string) => void };
+export type ApiDeps = Omit<OperationDeps, 'caller'> & {
+  readonly log: (message: string) => void;
+  /** ADR 0043: the client `remember` extracts a document's facts with. With no key, every call fails. */
+  readonly llm: LlmClient;
+  /** The conflict judge of FL-042; without it, a document's changed value is skipped, not proposed. */
+  readonly judge?: ConflictJudge;
+};
 
 type ApiEnv = { Variables: { caller: Caller; namespace: Namespace } };
 
@@ -110,6 +119,19 @@ function recordUsage(deps: ApiDeps, namespace: Namespace, factIds: readonly stri
     (cause: unknown) => logFailure(cause instanceof Error ? cause.message : String(cause)),
   );
 }
+
+/** The longest text `remember` takes, as the MCP tool's limit (ADR 0043, 3; Q-97). */
+const DOCUMENT_TEXT_LIMIT = 20_000;
+
+/** ADR 0043: the text of one version of a patient document, and how it was read. */
+const RememberDocumentBodySchema = z.object({
+  text: z.string().min(1).max(DOCUMENT_TEXT_LIMIT),
+  locator: z.string().min(1),
+  version: z.string().min(1),
+  kind: z.enum(['document', 'scanned_document']),
+  // FL-108: one of the caller's own access labels; left out, the source is open.
+  access_label: z.string().min(1).optional(),
+});
 
 const RecordFactBodySchema = (deps: ApiDeps) =>
   z.object({
@@ -236,6 +258,35 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
     if (first === undefined)
       return answerError(c, { code: 'storage_failed', message: 'No fact was returned.' });
     return c.json({ fact: toRecordedFactOutput(first) }, first.outcome === 'recorded' ? 201 : 200);
+  });
+
+  app.post('/n/:namespace/documents', async (c) => {
+    const body = RememberDocumentBodySchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return answerError(c, { code: 'invalid_input', message: z.prettifyError(body.error) });
+    const { text, access_label: accessLabel, ...source } = body.data;
+    const remembered = await remember(
+      { ...deps, caller: c.get('caller') },
+      {
+        namespace: c.get('namespace'),
+        text,
+        source: accessLabel === undefined ? source : { ...source, accessLabel },
+        trigger: 'agent',
+      },
+    );
+    if (!remembered.ok) return answerError(c, remembered.error);
+    const { facts, skipped } = remembered.value;
+    return c.json(
+      {
+        facts: facts.map(toRecordedFactOutput),
+        skipped: skipped.map((entry) => ({
+          statement: entry.statement,
+          reason: entry.reason,
+          conflicting_fact_ids: entry.conflictingFactIds,
+          proposal_id: entry.proposalId,
+        })),
+      },
+      facts.some((fact) => fact.outcome === 'recorded') ? 201 : 200,
+    );
   });
 
   app.get('/n/:namespace/facts/:factId/history', async (c) => {

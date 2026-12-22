@@ -22,6 +22,7 @@ It prints `listening on http://127.0.0.1:8787, domain healthcare, on SQLite. Not
 | `KRONOMIND_DOMAIN` | The domain facts are checked against: `software_development` or `healthcare` | `software_development` |
 | `KRONOMIND_API_HOST` | The address to listen on | `127.0.0.1`, this machine only |
 | `KRONOMIND_API_PORT` | The port, a whole number from 1 to 65535 | `8787` |
+| `ANTHROPIC_API_KEY` | The key of the LLM that `POST documents` extracts facts with and judges conflicts with. It goes to the Anthropic client and nowhere else | None: `POST documents` answers 500 `llm_failed`, every other route works |
 
 ### On Postgres
 
@@ -75,6 +76,7 @@ Each route sits under `/n/<namespace>/`, with the namespace URL-encoded (`patien
 |---|---|---|
 | `GET recall?question=…` | Recalls facts, as the `recall` tool does. Optional: `as_of`, `known_at` (dates), `limit` (1 to 100, default 10), `include_archived=true` | 200 with `{ facts }` |
 | `POST facts` | Records one fact, as the `record_fact` tool does. Body: `{ fact, source: { kind, locator?, version?, access_label? } }`, at most 1 MiB. `access_label` must be one of the caller's own labels, else 400; left out, the source is open | 201 with `{ fact }` when recorded, 200 when it restates a current fact |
+| `POST documents` | Remembers one version of a patient document, as the `remember` tool does, under the caller ([ADR 0043](../../docs/architecture/adr/0043-a-document-version-is-one-source-remembered-over-the-api.md)). Body: `{ text, locator, version, kind, access_label? }`, the text at most 20,000 characters and the kind `document` or `scanned_document`. The version is one source, holding the text and its hash. A new fact is recorded at once; a changed one becomes a proposal under `human_approval` and is listed in `skipped` with its `proposal_id` | 201 with `{ facts, skipped }` when a fact was recorded, 200 otherwise; 500 `llm_failed` with no key |
 | `GET facts/<fact-id>/history` | A fact's history, as the `get_fact_history` tool does. Each change names the caller it was made for in `caller_id`, or `null` for none (ADR 0038) | 200 with `{ entries }` |
 | `POST facts/<fact-id>/annotations` | Links an annotation to a fact the caller may read (FL-116, ADR 0036). Body: `{ kind, text }`, the kind one of `amendment_request`, `amendment_denial`, `statement_of_disagreement` and `rebuttal`, in that order on a fact | 201 with `{ annotation_id }`; 404 for a fact the caller may not read |
 | `GET proposals` | The pending proposals | 200 with `{ proposals }` |

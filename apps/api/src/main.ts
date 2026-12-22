@@ -7,6 +7,8 @@ import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { type MemoryStore, type Result, toTimestamp } from '@kronomind/core';
 import { createLocalEmbedder } from '@kronomind/embedder';
+import { createAnthropicLlmClient, createAnthropicMessageSender, DEFAULT_LLM_MODELS } from '@kronomind/llm';
+import { judgeConflicts } from '@kronomind/maintenance';
 import { openPostgresMemoryStore, openSqliteMemoryStore } from '@kronomind/storage';
 import { createApi } from './create-api.ts';
 import { type ApiDatabase, readApiConfiguration } from './read-api-configuration.ts';
@@ -32,7 +34,7 @@ if (!configuration.ok) {
   await sayWhyItStops(configuration.error.message);
   process.exit(1);
 }
-const { database, modelCacheDirectory, domain, host, port } = configuration.value;
+const { database, modelCacheDirectory, domain, host, port, anthropicApiKey } = configuration.value;
 
 const embedder = createLocalEmbedder({ cacheDirectory: modelCacheDirectory, allowDownload: true });
 
@@ -56,9 +58,23 @@ if (!opened.ok) {
   process.exit(1);
 }
 
+// The key goes to the Anthropic client and nowhere else. With none, the documents route answers
+// llm_failed and every other route works (ADR 0043).
+const llm = createAnthropicLlmClient({
+  apiKey: anthropicApiKey,
+  models: DEFAULT_LLM_MODELS,
+  logUsage: (report) =>
+    log(
+      `${report.task} on ${report.model}: ${report.inputTokens} input tokens, ${report.outputTokens} output tokens.`,
+    ),
+  sendMessage: createAnthropicMessageSender(),
+});
+
 const app = createApi({
   store: opened.value,
   embedder,
+  llm,
+  judge: (input) => judgeConflicts({ llm }, input),
   domain,
   now: () => toTimestamp(new Date()),
   newId: () => randomUUID(),

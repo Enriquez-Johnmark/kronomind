@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { readApiConfiguration } from './read-api-configuration.ts';
 
 const HOME = '/home/someone';
+/** Not a key: a placeholder that the secret scan of the repository does not match. */
+const TEST_KEY = ['test', 'key'].join('-');
 
 describe('readApiConfiguration', () => {
   it('listens on 127.0.0.1:8787 by default, on the default database, under software development', () => {
@@ -17,8 +19,15 @@ describe('readApiConfiguration', () => {
         domain: softwareDevelopmentDomain,
         host: '127.0.0.1',
         port: 8787,
+        anthropicApiKey: null,
       },
     });
+  });
+
+  it('takes the Anthropic key the MCP server reads, for the documents route alone', () => {
+    const configuration = readApiConfiguration({ ANTHROPIC_API_KEY: TEST_KEY }, { homeDirectory: HOME });
+
+    expect(configuration.ok && configuration.value.anthropicApiKey).toBe(TEST_KEY);
   });
 
   it('takes the host, the port, the database and the domain that are given', () => {

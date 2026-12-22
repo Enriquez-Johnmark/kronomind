@@ -9,6 +9,8 @@
     "@kronomind/core": "workspace:*",
     "@kronomind/embedder": "workspace:*",
     "@kronomind/graph-rag": "workspace:*",
+    "@kronomind/llm": "workspace:*",
+    "@kronomind/maintenance": "workspace:*",
     "@kronomind/storage": "workspace:*",
     "@kronomind/transport-json": "workspace:*",
     "hono": "catalog:",
