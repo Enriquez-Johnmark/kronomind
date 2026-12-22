@@ -2,6 +2,7 @@
 
 import dataclasses
 import pathlib
+from collections.abc import Callable
 from typing import Literal
 
 import tesserocr
@@ -12,19 +13,20 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff"}
 
 
 @dataclasses.dataclass(frozen=True)
-class ReadDocument:
+class DocumentText:
     """The text of a file, and how it was obtained: the source kind of ADR 0043, 2."""
 
     text: str
     kind: Literal["document", "scanned_document"]
 
 
-def read_document(path: pathlib.Path, ocr_data: pathlib.Path) -> ReadDocument:
+def read_document(path: pathlib.Path, fetch_ocr_data: Callable[[], pathlib.Path]) -> DocumentText:
     """Reads a PDF page by page, by OCR of its images when a page has no text layer, or an image
-    file by OCR. The kind is `scanned_document` when any text came from OCR."""
+    file by OCR. The kind is `scanned_document` when any text came from OCR. The OCR data is
+    fetched only when a page needs OCR, so a text layer is read with no download."""
     if path.suffix.lower() in IMAGE_SUFFIXES:
         with Image.open(path) as image:
-            return ReadDocument(text=_ocr(image, ocr_data).strip(), kind="scanned_document")
+            return DocumentText(text=_ocr(image, fetch_ocr_data()).strip(), kind="scanned_document")
     pages: list[str] = []
     scanned = False
     for page in PdfReader(path).pages:
@@ -33,8 +35,9 @@ def read_document(path: pathlib.Path, ocr_data: pathlib.Path) -> ReadDocument:
             pages.append(text)
             continue
         scanned = True
+        ocr_data = fetch_ocr_data()
         pages.extend(_ocr(embedded.image, ocr_data).strip() for embedded in page.images)
-    return ReadDocument(text="\n".join(pages), kind="scanned_document" if scanned else "document")
+    return DocumentText(text="\n".join(pages), kind="scanned_document" if scanned else "document")
 
 
 def _ocr(image: Image.Image, ocr_data: pathlib.Path) -> str:

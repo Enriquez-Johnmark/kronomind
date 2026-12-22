@@ -13,8 +13,8 @@ class OcrDataError(Exception):
     """The OCR data could not be fetched, or is not the file that was pinned."""
 
 
-def default_ocr_data_directory(home: pathlib.Path) -> pathlib.Path:
-    """Where the worker keeps the OCR data: beside the embedding model, under ~/.kronomind."""
+def choose_ocr_data_directory(home: pathlib.Path) -> pathlib.Path:
+    """Chooses where the worker keeps the OCR data: beside the embedding model, under ~/.kronomind."""
     return home / ".kronomind" / "tessdata"
 
 

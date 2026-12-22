@@ -3,6 +3,8 @@ the same scan as an image-only PDF. Nothing in them is about a real patient."""
 
 import io
 import pathlib
+import tempfile
+import unittest
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -14,7 +16,7 @@ LINES = [
 ]
 
 
-def text_pdf(lines: list[str]) -> bytes:
+def build_text_pdf(lines: list[str]) -> bytes:
     """A one-page PDF whose text layer holds the lines, written by hand to need no library."""
     stream = "BT /F1 12 Tf 72 720 Td 16 TL " + " ".join(f"({line}) '" for line in lines) + " ET"
     objects = [
@@ -39,7 +41,7 @@ def text_pdf(lines: list[str]) -> bytes:
     return out.getvalue()
 
 
-def scanned_page(lines: list[str]) -> Image.Image:
+def draw_scanned_page(lines: list[str]) -> Image.Image:
     """A grey page with the lines drawn on it, slightly rotated, as a scanner would give it."""
     page = Image.new("L", (1700, 700), 235)
     draw = ImageDraw.Draw(page)
@@ -52,8 +54,26 @@ def scanned_page(lines: list[str]) -> Image.Image:
 def write_fixtures(directory: pathlib.Path) -> dict[str, pathlib.Path]:
     """Writes the three invented documents into the directory and returns their paths by name."""
     paths = {name: directory / name for name in ("letter.pdf", "scan.png", "scan.pdf")}
-    paths["letter.pdf"].write_bytes(text_pdf(LINES))
-    scan = scanned_page(LINES)
+    paths["letter.pdf"].write_bytes(build_text_pdf(LINES))
+    scan = draw_scanned_page(LINES)
     scan.save(paths["scan.png"])
     scan.save(paths["scan.pdf"])
     return paths
+
+
+def count_exact_lines(text: str) -> int:
+    """How many of the invented lines appear in the text exactly."""
+    return sum(line in text for line in LINES)
+
+
+class FixtureTestCase(unittest.TestCase):
+    """A test case with the invented documents written once into a temporary directory."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.directory = tempfile.TemporaryDirectory()
+        cls.paths = write_fixtures(pathlib.Path(cls.directory.name))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.directory.cleanup()

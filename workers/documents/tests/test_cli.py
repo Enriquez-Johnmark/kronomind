@@ -2,12 +2,10 @@ import http.server
 import io
 import json
 import pathlib
-import tempfile
 import threading
-import unittest
 
 from kronomind_documents.cli import run
-from tests.fixtures import LINES, write_fixtures
+from tests.fixtures import LINES, FixtureTestCase
 
 # Not a token: a placeholder, joined so that the secret scan of the repository does not match it.
 TOKEN = "".join(["kmt", "_", "T" * 43])
@@ -49,16 +47,7 @@ class FakeApi:
         self.server.server_close()
 
 
-class CliTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.directory = tempfile.TemporaryDirectory()
-        cls.paths = write_fixtures(pathlib.Path(cls.directory.name))
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.directory.cleanup()
-
+class CliTest(FixtureTestCase):
     def start_api(self, status: int = 201, answer: dict | None = None) -> FakeApi:
         api = FakeApi(status, answer if answer is not None else {"facts": [], "skipped": []})
         self.addCleanup(api.close)
@@ -81,13 +70,11 @@ class CliTest(unittest.TestCase):
     def environ(self, api: FakeApi) -> dict[str, str]:
         return {"KRONOMIND_API_URL": api.url, "KRONOMIND_API_TOKEN": TOKEN, "HOME": str(pathlib.Path.home())}
 
-    def test_posts_a_text_pdf_as_a_document_with_its_text_exactly_and_prints_the_answer(self) -> None:
-        api = self.start_api(answer={"facts": [{"fact_id": "f-1"}], "skipped": []})
+    def test_posts_a_text_pdf_as_a_document_with_its_text_exactly(self) -> None:
+        api = self.start_api()
 
-        code, stdout, _ = self.run_worker(str(self.paths["letter.pdf"]), self.environ(api))
+        self.run_worker(str(self.paths["letter.pdf"]), self.environ(api))
 
-        self.assertEqual(code, 0)
-        self.assertEqual(json.loads(stdout), {"facts": [{"fact_id": "f-1"}], "skipped": []})
         self.assertEqual(
             [(request["path"], request["body"]) for request in api.requests],
             [
@@ -103,6 +90,13 @@ class CliTest(unittest.TestCase):
             ],
         )
 
+    def test_prints_the_answer_of_the_api_and_exits_0(self) -> None:
+        api = self.start_api(answer={"facts": [{"fact_id": "f-1"}], "skipped": []})
+
+        code, stdout, _ = self.run_worker(str(self.paths["letter.pdf"]), self.environ(api))
+
+        self.assertEqual((code, json.loads(stdout)), (0, {"facts": [{"fact_id": "f-1"}], "skipped": []}))
+
     def test_posts_a_scan_as_a_scanned_document(self) -> None:
         api = self.start_api()
 
@@ -110,20 +104,30 @@ class CliTest(unittest.TestCase):
 
         self.assertEqual([request["body"]["kind"] for request in api.requests], ["scanned_document"])
 
-    def test_exits_before_any_request_when_the_token_the_address_or_the_file_is_missing(self) -> None:
+    def test_exits_2_before_any_request_without_a_token(self) -> None:
         api = self.start_api()
-        full = self.environ(api)
-        without_token = {key: value for key, value in full.items() if key != "KRONOMIND_API_TOKEN"}
-        without_url = {key: value for key, value in full.items() if key != "KRONOMIND_API_URL"}
+        environ = {key: value for key, value in self.environ(api).items() if key != "KRONOMIND_API_TOKEN"}
 
-        codes = [
-            self.run_worker(str(self.paths["letter.pdf"]), without_token)[0],
-            self.run_worker(str(self.paths["letter.pdf"]), without_url)[0],
-            self.run_worker(str(pathlib.Path(self.directory.name) / "missing.pdf"), full)[0],
-        ]
+        code, _, _ = self.run_worker(str(self.paths["letter.pdf"]), environ)
 
-        self.assertEqual([code != 0 for code in codes], [True, True, True])
-        self.assertEqual(api.requests, [])
+        self.assertEqual((code, api.requests), (2, []))
+
+    def test_exits_2_before_any_request_without_an_address(self) -> None:
+        api = self.start_api()
+        environ = {key: value for key, value in self.environ(api).items() if key != "KRONOMIND_API_URL"}
+
+        code, _, _ = self.run_worker(str(self.paths["letter.pdf"]), environ)
+
+        self.assertEqual((code, api.requests), (2, []))
+
+    def test_exits_2_before_any_request_for_a_file_that_does_not_exist(self) -> None:
+        api = self.start_api()
+
+        code, _, _ = self.run_worker(
+            str(pathlib.Path(self.directory.name) / "missing.pdf"), self.environ(api)
+        )
+
+        self.assertEqual((code, api.requests), (2, []))
 
     def test_refuses_an_address_that_is_not_http_or_https_before_any_request(self) -> None:
         api = self.start_api()
@@ -135,17 +139,22 @@ class CliTest(unittest.TestCase):
         self.assertEqual((code, api.requests), (2, []))
         self.assertIn("http or https", stderr)
 
-    def test_sends_the_token_only_as_a_bearer_header_and_never_prints_it(self) -> None:
+    def test_sends_the_token_as_a_bearer_header(self) -> None:
+        api = self.start_api()
+
+        self.run_worker(str(self.paths["letter.pdf"]), self.environ(api))
+
+        self.assertEqual(api.requests[0]["headers"]["Authorization"], f"Bearer {TOKEN}")
+
+    def test_never_prints_the_token_nor_sends_it_in_the_body_or_the_path(self) -> None:
         api = self.start_api(status=403, answer={"error": {"code": "forbidden", "message": "Not for you."}})
 
-        code, stdout, stderr = self.run_worker(str(self.paths["letter.pdf"]), self.environ(api))
+        _, stdout, stderr = self.run_worker(str(self.paths["letter.pdf"]), self.environ(api))
         request = api.requests[0]
 
-        self.assertEqual(request["headers"]["Authorization"], f"Bearer {TOKEN}")
         self.assertNotIn(TOKEN, json.dumps(request["body"]) + request["path"] + stdout + stderr)
-        self.assertNotEqual(code, 0)
 
-    def test_exits_non_zero_with_the_error_code_and_message_of_an_answer_that_is_not_2xx(self) -> None:
+    def test_exits_1_with_the_error_code_and_message_of_an_answer_that_is_not_2xx(self) -> None:
         api = self.start_api(status=400, answer={"error": {"code": "invalid_input", "message": "Too long."}})
 
         code, _, stderr = self.run_worker(str(self.paths["letter.pdf"]), self.environ(api))
