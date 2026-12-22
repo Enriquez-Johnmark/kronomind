@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 5 |
 | Packages | `packages/core`, `packages/storage`, `packages/graph-rag`, `packages/maintenance`, `apps/api`, `apps/mcp-server` |
 | Requirements | REQ-33, REQ-34 |
@@ -22,6 +22,7 @@ A person who knows the records decides proposals without the server's command li
 - Routes to list merge proposals and to approve and reject both kinds (FL-137).
 - A rejected merge is never merged by the duplicate job (FL-138).
 - Two invented organisations and a second clinician's approval through the API, on both stores (FL-139), and a review of the epic.
+- A fact's history shows the proposals over it, so it names who proposed and who decided (FL-140), added at the owner's request after the review.
 
 ## Out of scope
 
@@ -59,6 +60,7 @@ A person who knows the records decides proposals without the server's command li
 On 2026-12-22, after FL-139, the `code-review` skill reviewed everything since `c662dd3` on two axes, standards and spec, each by an agent with a fresh context. The spec review found no path by which a caller skips a check: the checks run in core before any read or commit, merge proposals are made only with no caller, and the API's token check covers every route under `/n/:namespace/`.
 
 - **Fixed:**
+  - the fact history did not name the proposer (FL-139, functional requirement 2). The owner asked for it, and FL-140 added it;
   - a decided proposal whose stored fact the caller may not read was answered `already_exists`, which tells that it exists, where ADR 0042, 8 says `not_found`. A test showed it, and the stored fact is now read from the proposal's `proposal.recorded` audit entry and checked for the caller (`fd407fc`);
   - the four decision operations each repeated two checks; `requireDecider` now makes both. The check that a caller may read every fact of a merge moved out of `readPendingMergeProposal` into `requireReadableMergeEntities`, so a function named as a read holds no rule (`f186e8e`);
   - several route tests checked two behaviours at once, and some routes had no 403, 404 or 409 test; each decision route now has one test for each (`174b541`);
@@ -66,11 +68,10 @@ On 2026-12-22, after FL-139, the `code-review` skill reviewed everything since `
   - the entity output of the merge list is typed from `Entity`, and the test's comment no longer says the duplicate job made the merge proposal;
   - ADR 0042 now records four limits (`eda589a`): a decided proposal is `not_found` to a caller that may not read its fact; two entities with more than 10,000 facts are refused, not checked in part; the readability check of a merge runs before the commit, so a fact recorded between the two is merged unchecked; and under `automatic` the job may merge a pair whose proposal is still pending, which a person then can only reject.
 - **Not pursued, with the reason:**
-  - the fact history does not name the proposer (FL-139, functional requirement 2), since a proposal's audit entries are not part of a fact's history. Showing them there is new scope; the proposal's own entries name both callers, and a test reads them. It waits for the owner;
   - the merge check filters facts with `canReadFact` in core rather than asking the store, since the store's access filter answers which facts may be read, not whether any may not; the cap of 10,000 has no test, since a test would record 10,001 facts;
   - listing merge proposals has the read kind `list_proposals`, as ADR 0042, 7 decides;
   - contract case I8 sits before I7, which changes nothing.
-- **CI:** recorded after the runs finish.
+- **CI:** run 328 (`9cdc839`) passed every job on Linux and macOS, `check on Postgres` included. Runs 319 to 323 failed only by the macOS job on Node 26, cancelled with no runner found; every other job of them passed. Runs 324 to 327 were still queued when 328 finished.
 
 ## Work items
 
@@ -80,7 +81,8 @@ On 2026-12-22, after FL-139, the `code-review` skill reviewed everything since `
 | FL-136 | Only an approver decides, and never its own proposal | 5 | FL-135 | Completed |
 | FL-137 | Routes that list merge proposals and decide proposals | 5 | FL-136 | Completed |
 | FL-138 | A rejected merge is never merged by the duplicate job | 5 | None | Completed |
-| FL-139 | Two invented organisations and a second clinician's approval through the API | 5 | FL-137, FL-138 | Pending |
+| FL-139 | Two invented organisations and a second clinician's approval through the API | 5 | FL-137, FL-138 | Completed |
+| FL-140 | A fact's history shows the proposals over it | 5 | FL-136 | Completed |
 
 ### FL-135: An approver caller in both stores
 
@@ -261,7 +263,7 @@ On 2026-12-22, after FL-139, the `code-review` skill reviewed everything since `
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 5 |
 | Depends on | FL-137, FL-138 |
 | Requirements | REQ-33, REQ-34 |
@@ -291,10 +293,55 @@ On 2026-12-22, after FL-139, the `code-review` skill reviewed everything since `
 - Kronomind is not ready for patient data; nothing in the test may read as a claim of compliance.
 
 **Acceptance criteria.**
-- [ ] The test passes on both stores, locally and in CI.
+- [x] The test passes on both stores, locally and in CI.
 
 **Validation.** `pnpm check`, with and without a database, and CI.
 
 **Completion evidence.** The commits, the `pnpm check` output and the CI run.
 
-**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `6aeb6ec`, and after the review in `174b541`. `two-organisations.test.ts` runs on SQLite and, with a database, on Postgres. Two invented clinics share one store and one app, one namespace each. Every route of clinic A answers 401 to an approver of clinic B: recall, recording facts, fact history, annotations, the two lists and the four decisions. In clinic A, the first clinician's import marks an invented allergy entered in error, which under `human_approval` waits as a proposal; the clerk, who is not an approver, and the first clinician are each answered 403, and the second clinician approves. A merge of the invented patient's two references is listed to the clerk and approved by the second clinician. Making the approve route drop its caller made two tests fail. What differs from the work item as written: no route makes a proposal, so the test makes it by an import run for the first clinician, and the merge proposal with `proposeEntityMerge`, as the duplicate job does. Functional requirement 2 is met only in part: the fact history names the approver, on `fact.invalidated`, and not the proposer, since a proposal's audit entries are not part of a fact's history; a separate test reads the proposal's entries, which name `c-first` on `proposal.recorded` and `c-second` on `proposal.approved`. `pnpm check` with a database, after the review: `Test Files  184 passed (184)`, `Tests  1984 passed (1984)`; without one: `Test Files  179 passed | 5 skipped (184)`, `Tests  1735 passed | 57 skipped (1792)`.
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `6aeb6ec`, and after the review in `174b541`. `two-organisations.test.ts` runs on SQLite and, with a database, on Postgres. Two invented clinics share one store and one app, one namespace each. Every route of clinic A answers 401 to an approver of clinic B: recall, recording facts, fact history, annotations, the two lists and the four decisions. In clinic A, the first clinician's import marks an invented allergy entered in error, which under `human_approval` waits as a proposal; the clerk, who is not an approver, and the first clinician are each answered 403, and the second clinician approves. A merge of the invented patient's two references is listed to the clerk and approved by the second clinician. Making the approve route drop its caller made two tests fail. What differs from the work item as written: no route makes a proposal, so the test makes it by an import run for the first clinician, and the merge proposal with `proposeEntityMerge`, as the duplicate job does. Functional requirement 2 was met only in part at first: the fact history named the approver and not the proposer, since a proposal's audit entries were not part of a fact's history. The owner asked for both after the review, which FL-140 added; the test now reads `c-first` on `proposal.recorded` and `c-second` on `fact.invalidated` and `proposal.approved` in the fact's history. CI run 328 (`9cdc839`), the first to finish with `6aeb6ec`, passed every job on Linux and macOS, `check on Postgres` included. `pnpm check` with a database, after the review: `Test Files  184 passed (184)`, `Tests  1984 passed (1984)`; without one: `Test Files  179 passed | 5 skipped (184)`, `Tests  1735 passed | 57 skipped (1792)`.
+
+### FL-140: A fact's history shows the proposals over it
+
+| | |
+|---|---|
+| Status | Completed |
+| Phase | 5 |
+| Depends on | FL-136 |
+| Requirements | REQ-33 |
+| Components | `packages/core`, `packages/storage`, `packages/graph-rag` |
+
+**Objective.** A fact's history names the caller a proposal was made for and the approver who decided it.
+
+**Background.** ADR 0042, 9; ADR 0038. The review of the epic found that FL-139's functional requirement 2 could not be met, since a proposal's audit entries target the proposal, not the fact; the owner asked for it on 2026-12-22.
+
+**Outcome.** Each fact of a history carries the audit entries of every proposal over it, pending and decided, beside its own, in the order committed.
+
+**Scope.**
+- `MemoryStore.listProposalsOfFact`, in all three stores, with a contract case.
+- `getFactHistory` reads the audit entries of those proposals.
+
+**Non-goals.**
+- Merge proposals, which target entities, not a fact.
+- An index for the read: proposals come only from corrections under `human_approval`, and are few.
+
+**Functional requirements.**
+1. An approved proposal shows `proposal.recorded` with the proposer and `proposal.approved` with the approver.
+2. A rejected proposal stays in the history of the fact it would have changed.
+3. A proposal's entry has the explanation of its source only when the reader may read that source.
+
+**Technical requirements.**
+- Contract case P10.
+
+**Constraints.**
+- None beyond the epic's.
+
+**Acceptance criteria.**
+- [x] The contract suite passes on all stores with the new case.
+- [x] The history tests fail without the change.
+
+**Validation.** `pnpm check`, with and without a database.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `f1e5027`, `52952bf` and `d3b5112`. Contract case P10 passes on the in-memory, SQLite and Postgres stores, and failed when the in-memory store's filter on the fact was removed by hand. Three new tests of `getFactHistory` (an approved proposal naming both callers, a rejected one, a pending one's explanation) failed before the change. The approval writes `fact.invalidated` before `proposal.approved`, and the history keeps the commit's order; the first test expected the other order and was corrected, not the code. The two-organisations test now checks both clinicians in the fact history, and its separate test of the proposal's own audit entries was dropped as a repeat. The count of the contract group 'time, reads, commit and refusals' is now 133. `pnpm check` with a database: `Test Files  184 passed (184)`, `Tests  1990 passed (1990)`; without one, after the repeat was dropped: `Test Files  179 passed | 5 skipped (184)`, `Tests  1739 passed | 57 skipped (1796)`.
