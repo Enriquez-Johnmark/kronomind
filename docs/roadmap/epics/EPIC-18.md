@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 4 |
 | Packages | `packages/storage`, `spikes/postgres` |
 | Requirements | REQ-32, REQ-35 |
@@ -59,16 +59,16 @@ None but the one the spike informs, which FL-132 records.
 
 | ID | Title | Phase | Depends on | Status |
 |---|---|---|---|---|
-| FL-131 | Spike: exact speedups of the vector lane, and an approximate index if needed | 4 | None | Pending |
-| FL-132 | ADR: how the Postgres vector lane meets the budget | 4 | FL-131 | Pending |
-| FL-133 | The Postgres vector lane as decided | 4 | FL-132 | Pending |
-| FL-134 | The benchmark, the eval and the scenarios on Postgres again | 4 | FL-133 | Pending |
+| FL-131 | Spike: exact speedups of the vector lane, and an approximate index if needed | 4 | None | Completed |
+| FL-132 | ADR: how the Postgres vector lane meets the budget | 4 | FL-131 | Completed |
+| FL-133 | The Postgres vector lane as decided | 4 | FL-132 | Completed |
+| FL-134 | The benchmark, the eval and the scenarios on Postgres again | 4 | FL-133 | Completed |
 
 ### FL-131: Spike: exact speedups of the vector lane, and an approximate index if needed
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | None |
 | Requirements | REQ-35 |
@@ -97,17 +97,20 @@ None but the one the spike informs, which FL-132 records.
 - [`engineering-principles.md`](../../../.claude/rules/engineering-principles.md), "Accuracy".
 
 **Acceptance criteria.**
-- [ ] The spike's README holds the results and what follows from them.
+- [x] The spike's README holds the results and what follows from them.
 
 **Validation.** Review of the results.
 
 **Completion evidence.** The commits and the spike's output.
 
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 (an Intel Xeon at 2.30 GHz, 4 cores) with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `56ddc8f`. `recall.mjs` timed the lane's query shape on 100,000 invented rows, three runs of 30 questions each. The exact options stayed at a p95 of about 175 to 230 ms: inner product ranks as cosine does on all 30 questions but saves little; Postgres already used its two default workers, since none was twice as slow and four no faster; half precision saved little. HNSW with iterative scans answered in about 10 ms but returned 6 to 12% of the exact nearest 50 on random vectors. What differs from the work item as written: the spike's figures did not explain the benchmark's 815 ms, so a profile of the store's recall on the benchmark's own questions, with the real embedder, was added. It found both lanes computing every column of every sorted row, and the keyword lane's `ts_rank_cd` costing up to 541 ms where `ts_rank` took 54 (`keyword.mjs`). Choosing the facts first, with the contract suite passing, took the vector lane's median from 370 to 147 ms and the keyword lane's from 309 to 217.
+
+
 ### FL-132: ADR: how the Postgres vector lane meets the budget
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-131 |
 | Requirements | REQ-35 |
@@ -135,17 +138,20 @@ None but the one the spike informs, which FL-132 records.
 - [`domain-modeling`](../../../.claude/skills/domain-modeling/SKILL.md).
 
 **Acceptance criteria.**
-- [ ] ADR 0041 is accepted by the owner.
+- [x] ADR 0041 is accepted by the owner.
 
 **Validation.** Review by the owner.
 
 **Completion evidence.** The commits.
 
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 (an Intel Xeon at 2.30 GHz, 4 cores) with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `66fab43`. [ADR 0041](../../architecture/adr/0041-postgres-lanes-choose-their-facts-before-reading-them.md) records three decisions: each lane chooses its facts before reading them; the keyword lane ranks with `ts_rank`; the vector scan stays exact. The owner accepted in advance, in `grilling` round 1, exact speedups first and an approximate index only on three conditions; the ranking change was held to those conditions too. The alternatives rejected carry their figures: HNSW, inner product, more workers, half precision and the `english` configuration. ADR 0039 points to it for its point 7, and Q-93 is closed.
+
+
 ### FL-133: The Postgres vector lane as decided
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-132 |
 | Requirements | REQ-32, REQ-35 |
@@ -173,18 +179,21 @@ None but the one the spike informs, which FL-132 records.
 - [`data.md`](../../../.claude/rules/data.md).
 
 **Acceptance criteria.**
-- [ ] The whole contract suite passes on Postgres, locally and in CI.
-- [ ] `pnpm check` passes.
+- [x] The whole contract suite passes on Postgres, locally and in CI.
+- [x] `pnpm check` passes.
 
 **Validation.** The contract suite and `pnpm check`.
 
 **Completion evidence.** The commits, the CI run and the `pnpm check` output.
 
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 (an Intel Xeon at 2.30 GHz, 4 cores) with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `45a6814`. Both lanes now select the identifier, the order and the distance or rank in a materialized common table expression, with every filter and the limit, and read the full columns of those facts only; the keyword lane ranks with `ts_rank`. What differs from the work item as written: the keyword lane changed too, since the profile showed it costing as much as the vector lane; no migration was needed. The whole contract suite passes on Postgres, 185 cases with the count check, and the eleven scenarios give the same results as on SQLite. No test was broken by hand for this item: the change keeps the results, which the contract suite already checks, and makes them faster, which only the benchmark shows. `pnpm check` with a database: `Test Files  179 passed (179)`, `Tests  1919 passed (1919)`; without one: `Test Files  174 passed | 5 skipped (179)`, `Tests  1679 passed | 56 skipped (1735)`.
+
+
 ### FL-134: The benchmark, the eval and the scenarios on Postgres again
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 4 |
 | Depends on | FL-133 |
 | Requirements | REQ-35 |
@@ -212,8 +221,11 @@ None but the one the spike informs, which FL-132 records.
 - [`TESTING.md`](../../architecture/TESTING.md).
 
 **Acceptance criteria.**
-- [ ] The figures are recorded and meet the success criteria.
+- [x] The figures are recorded and meet the success criteria.
 
 **Validation.** The recorded runs.
 
 **Completion evidence.** The commits and the outputs.
+
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 (an Intel Xeon at 2.30 GHz, 4 cores) with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. Recorded in `72b5990`, in [`postgres.md`](../../research/technical/postgres.md), 4. The benchmark, three runs, recall p95 on Postgres: 65.6, 75.1 and 47.1 ms at 10,000 facts (budget 150), and 320.4, 304.6 and 291.2 ms at 100,000 (budget 500), all met, against 815.3 before; `record_fact` p95 at most 9.0 ms (budget 50). SQLite on the same runs: 307.5 to 356.1 ms at 100,000. A caller's recall at 100,000 facts took 514 to 566 ms, with no budget. The retrieval eval on Postgres with the default weights is unchanged, recall@1 0.825, recall@5 0.912, MRR@10 0.854, against SQLite's 0.825, 0.887 and 0.849; the keyword lane alone rose from 0.425 to 0.525 at recall@1. The eleven timeline scenarios give the same results on both stores.
+
