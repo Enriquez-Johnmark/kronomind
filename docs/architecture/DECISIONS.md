@@ -46,6 +46,8 @@ The index of architecture decision records. Each record is short: what was decid
 | [0040](adr/0040-a-postgres-commit-holds-a-lock-on-its-namespace.md) | A Postgres commit holds a lock on its namespace while it checks the single-value rule | Accepted |
 | [0041](adr/0041-postgres-lanes-choose-their-facts-before-reading-them.md) | The Postgres lanes choose their facts before reading them, the keyword lane ranks with ts_rank, and the vector scan stays exact | Accepted |
 | [0042](adr/0042-an-approver-who-did-not-propose-decides-over-the-api.md) | A proposal is decided over the API by an approver who did not propose it, and a person's decision on a merge stands | Accepted |
+| [0043](adr/0043-a-document-version-is-one-source-remembered-over-the-api.md) | A patient document's version is one source, remembered over the API | Accepted |
+| [0044](adr/0044-a-python-worker-reads-documents-and-posts-their-text.md) | A Python worker reads documents and posts their text to the API | Accepted |
 
 ## How the research questions were settled
 
