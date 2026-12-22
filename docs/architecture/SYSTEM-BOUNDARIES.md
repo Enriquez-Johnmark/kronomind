@@ -12,8 +12,9 @@ Which package may import which, how that is enforced, and what each package's pu
 | `@kronomind/maintenance` | `@kronomind/core`, `zod` | `@kronomind/storage`, `@kronomind/graph-rag`, `@kronomind/adapters`. Any database, LLM, embedding or MCP library |
 | `@kronomind/adapters` | `@kronomind/core`, `@kronomind/graph-rag`, `zod` | `@kronomind/storage`, `@kronomind/maintenance`. Any database, LLM, embedding or MCP library. No other package imports it but the two apps ([ADR 0026](adr/0026-healthcare-proof-before-phase-4.md)) |
 | `@kronomind/embedder` | `@kronomind/core`, the embedding library | Every other `@kronomind` package. Any database, LLM, MCP or HTTP library |
+| `@kronomind/llm` | `@kronomind/core`, the Anthropic SDK, `zod` | Every other `@kronomind` package. Any database, embedding, MCP or HTTP library |
 | `@kronomind/transport-json` | `@kronomind/core`, `@kronomind/graph-rag`, `zod` | `@kronomind/storage`, `@kronomind/maintenance`, `@kronomind/adapters`, `@kronomind/embedder`. Any database, LLM, embedding, MCP or HTTP library |
-| `apps/mcp-server` | Every `@kronomind` package, the MCP SDK, the Anthropic SDK, `zod` | Nothing is forbidden, but it holds no rules about facts |
+| `apps/mcp-server` | Every `@kronomind` package, the MCP SDK, `zod` | Nothing is forbidden, but it holds no rules about facts |
 | `apps/api` | Every `@kronomind` package but `maintenance`, Hono and its Node.js server, `zod` | Nothing is forbidden, but it holds no rules about facts |
 
 ```
@@ -113,6 +114,12 @@ Its prompt and the schema of the model's answer are internal. It builds no `Chan
 | Group | Exports |
 |---|---|
 | Embedder | `createLocalEmbedder`, with `LocalEmbedderOptions`: the local embedding model behind `Embedder` from `core` (FL-026, moved in FL-107) |
+
+### `@kronomind/llm`
+
+| Group | Exports |
+|---|---|
+| LLM client | `createAnthropicLlmClient`, `createAnthropicMessageSender` and `DEFAULT_LLM_MODELS`, with `AnthropicLlmClientDeps`, `LlmCallReport`, `LlmModelMap` and `SendAnthropicMessage`: the Anthropic client behind `LlmClient` from `core`, used by both apps (FL-026, moved in FL-141) |
 
 ### `@kronomind/transport-json`
 
