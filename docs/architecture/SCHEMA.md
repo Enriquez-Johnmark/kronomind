@@ -358,19 +358,20 @@ None remain. Every addition planned for phases 2 and 3 is now a migration, descr
 
 ## What differs in Postgres
 
-The Postgres adapter is a later phase. The schema is written so the move is a translation.
+The Postgres store is built in EPIC-10 ([ADR 0039](adr/0039-the-postgres-store-lives-in-packages-storage.md)). Its schema starts from one baseline, `packages/storage/migrations-postgres/0019_baseline.sql`, which holds what SQLite reaches with migrations 0001 to 0019, translated as this table says. Every later schema change adds a file with the same number and name to both folders.
 
 | SQLite | Postgres |
 |---|---|
-| Timestamps as fixed-format text with a `CHECK` | `timestamptz`. The text format casts directly |
+| Timestamps as fixed-format text with a `CHECK` | `timestamptz`, written as `$n::timestamptz` and read back with `to_char(... AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`, which gives the same text in any session time zone (confirmed in `spikes/postgres`, P3) |
+| `rowid`, which orders ties | `seq bigint GENERATED ALWAYS AS IDENTITY` on every table with rows of its own |
 | `STRICT` tables | Ordinary typed columns |
-| `fact_embedding.embedding BLOB`, `vec_distance_cosine()` | `vector(n)` from pgvector with the `<=>` operator, and an HNSW index when needed |
-| FTS5 virtual table with an insert trigger, `bm25()` | A generated `tsvector` column with a GIN index, `ts_rank_cd()`. Ranking differs, which is one reason rank fusion works on ranks and not on scores |
-| `audit_log.detail TEXT` checked with `json_valid` | `jsonb` |
+| `fact_embedding.embedding BLOB`, `vec_distance_cosine()` | `vector` from pgvector, of no fixed size, with the `<=>` operator and an exact scan. The store refuses another model or size before it writes. An HNSW index waits for the benchmark |
+| FTS5 virtual table with an insert trigger, `bm25()` | `fact.statement_tsv`, generated with the `simple` configuration and empty once the fact is purged, with a GIN index, and `ts_rank_cd()`. Ranking differs, which is one reason rank fusion works on ranks and not on scores. It keeps diacritics, which FTS5 removes |
+| `audit_log.detail`, `proposed_change.new_fact`, `caller.access_labels` and `read_record.fact_ids` as `TEXT` checked with `json_valid` | `jsonb` |
 | `audit_log.id INTEGER PRIMARY KEY AUTOINCREMENT` | `bigint GENERATED ALWAYS AS IDENTITY` |
-| Triggers with `RAISE(ABORT, ...)` | The same rules as PL/pgSQL triggers |
-| The store checks the single-value rule with a query inside the commit transaction | An exclusion constraint could enforce the same rule in the database. Decided when the Postgres adapter is designed |
-| One writer at a time. A commit is one synchronous transaction started with `BEGIN IMMEDIATE` | Ordinary transactions |
+| Triggers with `RAISE(ABORT, ...)` | The same rules and messages as PL/pgSQL triggers: a `WHEN` condition where SQLite's needs no subquery, a function where it does |
+| The store checks the single-value rule with a query inside the commit transaction | The same query, under a transaction-scoped advisory lock on the namespace ([ADR 0040](adr/0040-a-postgres-commit-holds-a-lock-on-its-namespace.md)). A partial `WITHOUT OVERLAPS` constraint is a syntax error in PostgreSQL 18 (Q-67) |
+| One writer at a time. A commit is one synchronous transaction started with `BEGIN IMMEDIATE` | Read committed transactions, one writer at a time per namespace (ADR 0040). Opening a schema takes a session lock on its name while it migrates |
 
 ## Migrations
 
