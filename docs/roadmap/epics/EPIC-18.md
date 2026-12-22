@@ -69,7 +69,7 @@ On 2026-12-22, after FL-134, the `code-review` skill reviewed everything since `
   - the two lanes share the shape "choose, then read"; two uses do not call for a helper;
   - the outer join of each lane has no namespace filter of its own, since it joins on the primary key of facts the inner query chose within the namespace;
   - FL-133 changed the keyword lane, against its non-goals; the profile showed that lane costing as much as the vector lane, and the change is recorded as a difference.
-- **CI:** run 313 (`54caf49`) passed every job, and runs 312 and 314 failed only by macOS jobs cancelled with no runner found. Runs 315 and 316, the first with `45a6814`, were queued when this was written, so CI has not yet run the changed lanes on Postgres; FL-133's criterion "locally and in CI" is met locally only.
+- **CI:** run 313 (`54caf49`) passed every job, and runs 312 and 314 failed only by macOS jobs cancelled with no runner found. Run 317 (`8e90793`), the first to finish with `45a6814`, passed every job on Linux and macOS, `check on Postgres` included, so the changed lanes passed the whole contract suite on Postgres in CI too.
 
 ## Work items
 
@@ -195,7 +195,7 @@ On 2026-12-22, after FL-134, the `code-review` skill reviewed everything since `
 - [`data.md`](../../../.claude/rules/data.md).
 
 **Acceptance criteria.**
-- [x] The whole contract suite passes on Postgres, locally; CI was queued when this was recorded (see the review).
+- [x] The whole contract suite passes on Postgres, locally and in CI (run 317, see the review).
 - [x] `pnpm check` passes.
 
 **Validation.** The contract suite and `pnpm check`.
