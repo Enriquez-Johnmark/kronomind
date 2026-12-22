@@ -44,6 +44,11 @@ catalog:
   # SQLite driver, synchronous, with FTS5 built in. Version 13.1.1 is the one the spikes ran. Used by
   # packages/storage, and by apps/mcp-server's tests only, to read a database file after a command.
   better-sqlite3: 13.1.1
+  # The Postgres driver of packages/storage's second store, used through one pool per store (ADR 0039,
+  # docs/research/technical/postgres.md, read on the npm registry on 2026-11-29). Written in JavaScript.
+  pg: 8.23.1
+  # Types for pg, which ships none. Development only.
+  "@types/pg": 8.23.1
   # Property-based testing: generated sequences of changes, and generated tool inputs. Development only.
   fast-check: 4.10.2
   # Vector distance functions for SQLite, loaded as an extension. The version the spikes ran.

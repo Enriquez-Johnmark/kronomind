@@ -9,17 +9,20 @@
   "dependencies": {
     "@kronomind/core": "workspace:*",
     "better-sqlite3": "catalog:",
+    "pg": "catalog:",
     "sqlite-vec": "catalog:"
   },
   "devDependencies": {
     "@types/better-sqlite3": "catalog:",
     "@types/node": "catalog:",
+    "@types/pg": "catalog:",
     "fast-check": "catalog:"
   },
   "files": [
     "dist",
     "!dist/**/*.tsbuildinfo",
-    "migrations"
+    "migrations",
+    "migrations-postgres"
   ],
   "publishConfig": {
     "exports": {
