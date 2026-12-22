@@ -54,7 +54,7 @@ Run on 2026-12-22 in a cloud session: Linux x64, an Intel Xeon at 2.30 GHz with 
 
 The vector lane gives the same figures on both stores. The keyword lane alone is weaker on Postgres, as `ts_rank_cd` and the `simple` configuration differ from BM25 and FTS5's tokeniser. With the default lane weights, Postgres is as good or better on every measure, so the weights of FL-057 hold and stay as they are (Q-69).
 
-**The benchmark** is in [EPIC-10](../../roadmap/epics/EPIC-10.md), FL-130. A first run measured recall right after loading the synthetic facts, before Postgres had gathered statistics on the new tables. Its plans assumed one row where there were 7,000, and recall at 10,000 facts took 150 to 185 ms; with `ANALYZE` run, about 50 ms. A database in use has statistics from autovacuum, so the benchmark runs `ANALYZE` on its schema after the load. Measured so, with the real embedder, in milliseconds:
+**The benchmark** is in [EPIC-10](../../roadmap/epics/EPIC-10.md), FL-130. A first run measured recall right after loading the synthetic facts, before Postgres had gathered statistics on the new tables. That run gave recall at 10,000 facts a p95 of 219.6 ms. On the same kind of load, single recalls timed one by one took 130 to 190 ms, and the plan of the graph lane's query assumed one row where there were 7,000; with `ANALYZE` run, the same recalls took about 50 ms. A database in use has statistics from autovacuum, so the benchmark runs `ANALYZE` on its schema after the load. Measured so, with the real embedder, in milliseconds:
 
 | Measure | SQLite | Postgres | Budget |
 |---|---|---|---|
@@ -63,7 +63,7 @@ The vector lane gives the same figures on both stores. The keyword lane alone is
 | recall for a caller with an access label, 100,000 facts, p95 | 420.9 | 820.7 | none |
 | record_fact excluding embedding, 100,000 facts, p95 | 2.3 | 6.3 | 50 |
 
-Postgres misses the recall budget at 100,000 facts. A profile of one recall there gave about 250 ms to the vector lane's exact scan and under 20 ms to the other two lanes, so the cost is the scan that ADR 0039 left without an index until a measurement asked for one. Whether to add one is Q-93.
+Postgres misses the recall budget at 100,000 facts. A profile of single recalls there, with a stand-in embedder that answers at once, took about 290 ms each, of which about 250 ms was the vector lane's exact scan and under 20 ms the other two lanes. The benchmark's own 815 ms also holds the real model's embedding of each question and five different questions, and was not split by lane, so that the scan is most of its time is **likely**, not shown. ADR 0039 left the scan without an index until a measurement asked for one; whether to add one is Q-93.
 
 ## 5. Not verified
 
