@@ -3,9 +3,14 @@ import { healthcareDomain, softwareDevelopmentDomain } from '@kronomind/adapters
 import { type Domain, err, ok, type Result } from '@kronomind/core';
 import { z } from 'zod';
 
+/** Where the API's memory is: a SQLite file, or a schema of a Postgres database (ADR 0039). */
+export type ApiDatabase =
+  | { readonly kind: 'sqlite'; readonly path: string }
+  | { readonly kind: 'postgres'; readonly connectionString: string; readonly schema: string };
+
 /** What the API needs from its environment. The namespace is not here: each request names its own. */
 export type ApiConfiguration = {
-  readonly databasePath: string;
+  readonly database: ApiDatabase;
   readonly modelCacheDirectory: string;
   readonly domain: Domain;
   readonly host: string;
@@ -23,6 +28,8 @@ const optionalText = z.preprocess((value) => (value === '' ? undefined : value),
 
 const EnvironmentSchema = z.object({
   KRONOMIND_DB: optionalText,
+  KRONOMIND_POSTGRES_URL: optionalText,
+  KRONOMIND_POSTGRES_SCHEMA: optionalText,
   KRONOMIND_DOMAIN: optionalText,
   KRONOMIND_API_HOST: optionalText,
   KRONOMIND_API_PORT: z.preprocess(
@@ -34,8 +41,9 @@ const EnvironmentSchema = z.object({
 /**
  * Reads the API's configuration from the given environment variables. It listens on
  * `127.0.0.1:8787` unless `KRONOMIND_API_HOST` and `KRONOMIND_API_PORT` say otherwise, so that
- * it is reachable from the same machine only until someone chooses more (FL-107). The database
- * and the domain are read as the MCP server reads them. Pure: the caller passes the home directory.
+ * it is reachable from the same machine only until someone chooses more (FL-107). The domain is
+ * read as the MCP server reads it. The memory is the SQLite file of `KRONOMIND_DB`, as for the MCP
+ * server, or the Postgres database of `KRONOMIND_POSTGRES_URL` (FL-129), never both. Pure: the caller passes the home directory.
  */
 export function readApiConfiguration(
   environment: Readonly<Record<string, string | undefined>>,
@@ -44,6 +52,19 @@ export function readApiConfiguration(
   const parsed = EnvironmentSchema.safeParse(environment);
   if (!parsed.success) return err('invalid_input', z.prettifyError(parsed.error));
   const { KRONOMIND_DB, KRONOMIND_DOMAIN, KRONOMIND_API_HOST, KRONOMIND_API_PORT } = parsed.data;
+  const { KRONOMIND_POSTGRES_URL, KRONOMIND_POSTGRES_SCHEMA } = parsed.data;
+  if (KRONOMIND_DB !== undefined && KRONOMIND_POSTGRES_URL !== undefined) {
+    return err(
+      'invalid_input',
+      'Set KRONOMIND_DB for a SQLite file or KRONOMIND_POSTGRES_URL for Postgres, not both.',
+    );
+  }
+  if (KRONOMIND_POSTGRES_SCHEMA !== undefined && KRONOMIND_POSTGRES_URL === undefined) {
+    return err(
+      'invalid_input',
+      'KRONOMIND_POSTGRES_SCHEMA names a schema of the database in KRONOMIND_POSTGRES_URL, which is not set.',
+    );
+  }
   const domain =
     KRONOMIND_DOMAIN === undefined
       ? KNOWN_DOMAINS[0]
@@ -56,8 +77,16 @@ export function readApiConfiguration(
     );
   }
   const kronomindDirectory = join(directories.homeDirectory, '.kronomind');
+  const database: ApiDatabase =
+    KRONOMIND_POSTGRES_URL === undefined
+      ? { kind: 'sqlite', path: KRONOMIND_DB ?? join(kronomindDirectory, 'kronomind.db') }
+      : {
+          kind: 'postgres',
+          connectionString: KRONOMIND_POSTGRES_URL,
+          schema: KRONOMIND_POSTGRES_SCHEMA ?? 'public',
+        };
   return ok({
-    databasePath: KRONOMIND_DB ?? join(kronomindDirectory, 'kronomind.db'),
+    database,
     modelCacheDirectory: join(kronomindDirectory, 'models'),
     domain,
     host: KRONOMIND_API_HOST ?? DEFAULT_HOST,

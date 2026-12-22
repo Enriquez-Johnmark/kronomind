@@ -12,7 +12,7 @@ describe('readApiConfiguration', () => {
     expect(configuration).toEqual({
       ok: true,
       value: {
-        databasePath: join(HOME, '.kronomind', 'kronomind.db'),
+        database: { kind: 'sqlite', path: join(HOME, '.kronomind', 'kronomind.db') },
         modelCacheDirectory: join(HOME, '.kronomind', 'models'),
         domain: softwareDevelopmentDomain,
         host: '127.0.0.1',
@@ -36,8 +36,43 @@ describe('readApiConfiguration', () => {
       '0.0.0.0',
       9000,
     ]);
-    expect(configuration.ok && configuration.value.databasePath).toBe('/data/memory.db');
+    expect(configuration.ok && configuration.value.database).toEqual({
+      kind: 'sqlite',
+      path: '/data/memory.db',
+    });
     expect(configuration.ok && configuration.value.domain).toBe(healthcareDomain);
+  });
+
+  it('uses the Postgres database that KRONOMIND_POSTGRES_URL names, in the public schema unless one is given', () => {
+    const plain = readApiConfiguration(
+      { KRONOMIND_POSTGRES_URL: 'postgres://db.invalid/kronomind' },
+      { homeDirectory: HOME },
+    );
+    const inSchema = readApiConfiguration(
+      { KRONOMIND_POSTGRES_URL: 'postgres://db.invalid/kronomind', KRONOMIND_POSTGRES_SCHEMA: 'clinic_a' },
+      { homeDirectory: HOME },
+    );
+
+    expect([plain, inSchema].map((result) => result.ok && result.value.database)).toEqual([
+      { kind: 'postgres', connectionString: 'postgres://db.invalid/kronomind', schema: 'public' },
+      { kind: 'postgres', connectionString: 'postgres://db.invalid/kronomind', schema: 'clinic_a' },
+    ]);
+  });
+
+  it('refuses a SQLite file and a Postgres database at once, and a schema with no Postgres database', () => {
+    const both = readApiConfiguration(
+      { KRONOMIND_DB: '/data/memory.db', KRONOMIND_POSTGRES_URL: 'postgres://db.invalid/kronomind' },
+      { homeDirectory: HOME },
+    );
+    const schemaAlone = readApiConfiguration(
+      { KRONOMIND_POSTGRES_SCHEMA: 'clinic_a' },
+      { homeDirectory: HOME },
+    );
+
+    expect([both, schemaAlone].map((result) => (result.ok ? null : result.error.code))).toEqual([
+      'invalid_input',
+      'invalid_input',
+    ]);
   });
 
   it('refuses a port that is not a whole number from 1 to 65535, and an unknown domain', () => {
