@@ -5,6 +5,7 @@ export const ERROR_CODES = [
   'already_invalidated', // the fact is no longer live, or the caller or token is already revoked
   'already_exists', // an entity with that name and type, or a row with that identifier, exists
   'conflict', // a live fact for the same subject and single-valued predicate overlaps in valid time
+  'forbidden', // the caller may not do this: only an approver decides a proposal, never its own (ADR 0042)
   'embedding_model_mismatch', // the embedder differs from the one the database was built with
   'storage_failed', // the database could not complete the operation
   'llm_failed', // the LLM call failed or returned output that did not match the schema

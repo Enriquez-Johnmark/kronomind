@@ -1,7 +1,7 @@
 import type { OperationDeps } from '../operation-deps.ts';
 import { singleValuedPredicatesOf } from './single-valued-predicates.ts';
 import { ok, type Result } from '../result.ts';
-import { type DecideProposalInput, requirePerson } from './decide-proposal-inputs.ts';
+import { type DecideProposalInput, requireDecidingCaller, requirePerson } from './decide-proposal-inputs.ts';
 import { readPendingMergeProposal } from './read-pending-merge-proposal.ts';
 
 /**
@@ -15,6 +15,8 @@ export async function approveEntityMergeProposal(
 ): Promise<Result<{ readonly mergeId: string }>> {
   const person = requirePerson(input);
   if (!person.ok) return person;
+  const decider = await requireDecidingCaller(deps, input);
+  if (!decider.ok) return decider;
   const proposal = await readPendingMergeProposal(deps, input);
   if (!proposal.ok) return proposal;
   const now = deps.now();

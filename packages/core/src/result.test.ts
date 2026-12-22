@@ -14,6 +14,8 @@ function describeNextStep(code: ErrorCode): string {
       return 'read the existing row';
     case 'conflict':
       return 'resolve the overlapping fact';
+    case 'forbidden':
+      return 'ask another approver';
     case 'embedding_model_mismatch':
       return 're-embed or change the embedder';
     case 'storage_failed':
@@ -37,13 +39,14 @@ function parseCount(text: string): Result<number> {
 }
 
 describe('ERROR_CODES', () => {
-  it('lists the nine error codes in the documented order', () => {
+  it('lists the ten error codes in the documented order', () => {
     expect(ERROR_CODES).toEqual([
       'invalid_input',
       'not_found',
       'already_invalidated',
       'already_exists',
       'conflict',
+      'forbidden',
       'embedding_model_mismatch',
       'storage_failed',
       'llm_failed',

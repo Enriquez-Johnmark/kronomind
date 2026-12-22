@@ -18,6 +18,39 @@ export function requirePerson(input: DecideProposalInput): Result<null> {
 }
 
 /**
+ * ADR 0042. Refuses a caller that may not decide the proposal: one that is not an approver, or
+ * one whose request recorded the proposal, as its `proposal.recorded` audit entry names it. With
+ * no caller, as from the command run by a person on the server, nothing is refused. A proposal
+ * never recorded has no audit entry, so the reading of it that follows answers `not_found`.
+ */
+export async function requireDecidingCaller(
+  deps: Pick<OperationDeps, 'store' | 'caller'>,
+  input: DecideProposalInput,
+): Promise<Result<null>> {
+  const { caller } = deps;
+  if (caller === null) return ok(null);
+  if (!caller.canApprove) {
+    return err('forbidden', `The caller ${caller.id} is not an approver, so it cannot decide a proposal.`);
+  }
+  const entries = await deps.store.listAuditEntries({
+    namespace: input.namespace,
+    targetKind: 'proposal',
+    targetId: input.proposalId,
+  });
+  if (!entries.ok) return entries;
+  const isProposer = entries.value.some(
+    (entry) => entry.action === 'proposal.recorded' && entry.callerId === caller.id,
+  );
+  if (isProposer) {
+    return err(
+      'forbidden',
+      `The proposal ${input.proposalId} was made for the caller ${caller.id}: another approver decides it.`,
+    );
+  }
+  return ok(null);
+}
+
+/**
  * Reads a pending proposal. When it is not pending, tells a decided one, which has audit
  * entries, from one that was never recorded in the namespace, which has none.
  */

@@ -44,12 +44,14 @@ const BODY_LIMIT_BYTES = 1024 * 1024;
 const DEFAULT_LIMIT = 10;
 
 /** The HTTP status each error code is answered with. */
-function statusOf(code: ErrorCode): 400 | 404 | 409 | 500 {
+function statusOf(code: ErrorCode): 400 | 403 | 404 | 409 | 500 {
   switch (code) {
     case 'invalid_input':
       return 400;
     case 'not_found':
       return 404;
+    case 'forbidden':
+      return 403;
     case 'already_invalidated':
     case 'already_exists':
     case 'conflict':

@@ -1,7 +1,12 @@
 import type { FactId } from '../fact.ts';
 import type { OperationDeps } from '../operation-deps.ts';
 import { err, ok, type Result } from '../result.ts';
-import { type DecideProposalInput, readPendingProposal, requirePerson } from './decide-proposal-inputs.ts';
+import {
+  type DecideProposalInput,
+  readPendingProposal,
+  requireDecidingCaller,
+  requirePerson,
+} from './decide-proposal-inputs.ts';
 import { planEndFact } from './end-fact.ts';
 import { planInvalidateFact } from './invalidate-fact.ts';
 
@@ -19,6 +24,8 @@ export async function approveProposedChange(
 ): Promise<Result<{ readonly changedFactId: FactId; readonly newFactId: FactId | null }>> {
   const person = requirePerson(input);
   if (!person.ok) return person;
+  const decider = await requireDecidingCaller(deps, input);
+  if (!decider.ok) return decider;
   const proposal = await readPendingProposal(deps, input);
   if (!proposal.ok) return proposal;
   const { namespace, storedFactId, supersession, newFact, reasonCode, sourceId } = proposal.value;
