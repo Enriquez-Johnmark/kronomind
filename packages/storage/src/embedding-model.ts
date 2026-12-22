@@ -14,11 +14,18 @@ export function toBlob(vector: Float32Array): Buffer {
  * reads no vector. Returns the refusal, or null when the database is empty or matches.
  */
 export function findEmbeddingModelMismatch(db: Database, expected: EmbeddingModel): Failure | null {
-  const held = db
-    .prepare<[], { readonly model: string; readonly dimensions: number }>(
-      'SELECT DISTINCT model, dimensions FROM fact_embedding',
-    )
-    .all();
+  const held = db.prepare<[], EmbeddingModel>('SELECT DISTINCT model, dimensions FROM fact_embedding').all();
+  return describeEmbeddingModelMismatch(held, expected);
+}
+
+/**
+ * The refusal for the models a database holds vectors of, when one differs from the model it is
+ * opened for, or null. Shared by the SQLite and the Postgres store.
+ */
+export function describeEmbeddingModelMismatch(
+  held: readonly EmbeddingModel[],
+  expected: EmbeddingModel,
+): Failure | null {
   const other = held.find((row) => row.model !== expected.model || row.dimensions !== expected.dimensions);
   if (other === undefined) return null;
   return err(
