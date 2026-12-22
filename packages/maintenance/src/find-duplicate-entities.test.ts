@@ -167,6 +167,40 @@ describe('findDuplicateEntities', () => {
     expect(proposals.ok && proposals.value.map(({ state }) => state)).toEqual(['rejected']);
   });
 
+  it('does not merge, under automatic, a pair whose merge proposal a person rejected (ADR 0042)', async () => {
+    const store = createInMemoryStore();
+    await createEntities(store, [
+      { id: 'e-earlier', name: 'Node.js', day: '2026-01-10' },
+      { id: 'e-later', name: 'nodejs', day: '2026-02-01' },
+    ]);
+    await run(store, { ...TEST_DOMAIN, correctionPolicy: 'human_approval' as const });
+    const listed = await store.listEntityMergeProposals({ namespace: NAMESPACE });
+    const proposalId = listed.ok ? (listed.value[0]?.id ?? '') : '';
+    await rejectEntityMergeProposal(createTestDeps({ now: '2026-03-02', store }), {
+      namespace: NAMESPACE,
+      proposalId,
+      trigger: 'person',
+    });
+
+    const underAutomatic = await run(store, TEST_DOMAIN);
+
+    expect(underAutomatic.ok && underAutomatic.value).toMatchObject({ changed: 0 });
+    expect(await merges(store)).toEqual([]);
+  });
+
+  it('merges, under automatic, a pair whose merge proposal is still pending', async () => {
+    const store = createInMemoryStore();
+    await createEntities(store, [
+      { id: 'e-earlier', name: 'Node.js', day: '2026-01-10' },
+      { id: 'e-later', name: 'nodejs', day: '2026-02-01' },
+    ]);
+    await run(store, { ...TEST_DOMAIN, correctionPolicy: 'human_approval' as const });
+
+    const underAutomatic = await run(store, TEST_DOMAIN);
+
+    expect(underAutomatic.ok && underAutomatic.value).toMatchObject({ changed: 1 });
+  });
+
   it('does not merge again a pair whose merge was undone', async () => {
     const inner = createInMemoryStore();
     await createEntities(inner, [

@@ -1,6 +1,7 @@
 import {
   type Entity,
   type EntityMerge,
+  type EntityMergeProposal,
   mergeEntities,
   type Namespace,
   proposeEntityMerge,
@@ -77,27 +78,34 @@ function byCreation(a: Entity, b: Entity): number {
 
 /**
  * The pairs to compare: entities not merged into another, whose pair was never merged and
- * undone, of the same type, or of two types with names equal in their strict form when a stage
- * takes such pairs. An entity merged into another is read as that one.
+ * undone and never rejected by a person as a merge proposal, of the same type, or of two types
+ * with names equal in their strict form when a stage takes such pairs. An entity merged into
+ * another is read as that one.
  */
-function listCandidatePairs(
-  entities: readonly Entity[],
-  merges: readonly EntityMerge[],
-  withCrossType: boolean,
-): EntityPair[] {
+function listCandidatePairs(input: {
+  readonly entities: readonly Entity[];
+  readonly merges: readonly EntityMerge[];
+  readonly proposals: readonly EntityMergeProposal[];
+  readonly withCrossType: boolean;
+}): EntityPair[] {
+  const { entities, merges, proposals, withCrossType } = input;
   const mergedFrom = new Set(
     merges.filter((merge) => merge.undoneAt === null).map((merge) => merge.fromEntityId),
   );
-  const undone = new Set(
-    merges
+  // A person's decision stands under any correction policy (ADR 0042, 4).
+  const neverMerged = new Set([
+    ...merges
       .filter((merge) => merge.undoneAt !== null)
       .map((merge) => pairKey(merge.fromEntityId, merge.intoEntityId)),
-  );
+    ...proposals
+      .filter((proposal) => proposal.state === 'rejected')
+      .map((proposal) => pairKey(proposal.fromEntityId, proposal.intoEntityId)),
+  ]);
   const roots = entities.filter((entity) => !mergedFrom.has(entity.id)).sort(byCreation);
   const pairs: EntityPair[] = [];
   for (const [index, earlier] of roots.entries()) {
     for (const later of roots.slice(index + 1)) {
-      if (undone.has(pairKey(earlier.id, later.id))) continue;
+      if (neverMerged.has(pairKey(earlier.id, later.id))) continue;
       const isSameType = later.type === earlier.type;
       const isCrossTypeNameMatch =
         withCrossType && normaliseNameStrictly(earlier.name) === normaliseNameStrictly(later.name);
@@ -124,7 +132,8 @@ async function decide(stages: readonly DuplicateStage[], pair: EntityPair): Prom
  * stage cannot decide is reported, not merged. A pair found to be the same is merged into the entity created
  * earlier under the domain's policy `automatic`; under `human_approval` it is proposed for a
  * person to decide, once (FL-117, ADR 0037), and a pair with a proposal is not proposed again. A merge refused with `conflict` is flagged with the facts in the way. A
- * pair whose merge was undone is never merged again. The name stage needs no embedder and no
+ * pair whose merge was undone, or whose merge proposal a person rejected, is never merged, under
+ * any policy (ADR 0042). The name stage needs no embedder and no
  * LLM; the similarity stage of FL-064 brings its own.
  */
 export async function findDuplicateEntities(
@@ -155,7 +164,13 @@ export async function findDuplicateEntities(
   // An entity merged in this run is read as the one it was merged into from then on.
   const mergedNow = new Set<string>();
   const withCrossType = deps.stages.some((stage) => stage.crossType);
-  for (const pair of listCandidatePairs(entities.value, merges.value, withCrossType)) {
+  const pairs = listCandidatePairs({
+    entities: entities.value,
+    merges: merges.value,
+    proposals: proposals.value,
+    withCrossType,
+  });
+  for (const pair of pairs) {
     if (mergedNow.has(pair.earlier.id) || mergedNow.has(pair.later.id)) continue;
     examined += 1;
     const decided = await decide(deps.stages, pair);
