@@ -8,7 +8,8 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { toTimestamp } from '@kronomind/core';
 import { runMaintenance } from '@kronomind/maintenance';
-import { openSqliteMemoryStore } from '@kronomind/storage';
+import { openPostgresMemoryStore, openSqliteMemoryStore } from '@kronomind/storage';
+import { chooseCommandDatabase } from './choose-command-database.ts';
 import {
   createAnthropicLlmClient,
   createAnthropicMessageSender,
@@ -61,14 +62,26 @@ const {
   archiveAfterDays,
 } = configuration.value;
 
-mkdirSync(dirname(databasePath), { recursive: true });
+const database = chooseCommandDatabase(command, process.env);
+if (!database.ok) {
+  log(database.error.message);
+  await waitForOutput();
+  process.exit(1);
+}
 // The model is loaded on the first embedding, not here, so the server answers the host at once.
 const embedder = createLocalEmbedder({ cacheDirectory: modelCacheDirectory, allowDownload: true });
-const opened = openSqliteMemoryStore({
-  path: databasePath,
-  embeddingModel: embedder.model,
-  embeddingDimensions: embedder.dimensions,
-});
+const modelOptions = { embeddingModel: embedder.model, embeddingDimensions: embedder.dimensions };
+const where = database.value;
+if (where.kind === 'sqlite') mkdirSync(dirname(databasePath), { recursive: true });
+// The API's commands may open its Postgres database (FL-129); everything else opens SQLite.
+const opened =
+  where.kind === 'postgres'
+    ? await openPostgresMemoryStore({
+        connectionString: where.connectionString,
+        schema: where.schema,
+        ...modelOptions,
+      })
+    : openSqliteMemoryStore({ path: databasePath, ...modelOptions });
 if (!opened.ok) {
   log(`${opened.error.code}: ${opened.error.message}`);
   await waitForOutput();
