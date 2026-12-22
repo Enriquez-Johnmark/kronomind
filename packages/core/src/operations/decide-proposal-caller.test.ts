@@ -10,6 +10,7 @@ import { approveProposedChange } from './approve-proposed-change.ts';
 import type { DecideProposalInput } from './decide-proposal-inputs.ts';
 import { createTwoPatientMemory, MERGE_NAMESPACE, proposedMergeId } from './merge-proposal-test-memory.ts';
 import { proposeChange } from './propose-change.ts';
+import { recordFacts } from './record-facts.ts';
 import { createProposalMemory, day, NAMESPACE, note, postgres } from './proposal-test-memory.ts';
 import { rejectEntityMergeProposal } from './reject-entity-merge-proposal.ts';
 import { rejectProposedChange } from './reject-proposed-change.ts';
@@ -22,12 +23,13 @@ async function storeCaller(
   namespace: string,
   id: string,
   canApprove: boolean,
+  accessLabels: readonly string[] = [],
 ): Promise<Caller> {
   const caller: Caller = {
     id,
     namespace,
     name: `Invented clinician ${id}`,
-    accessLabels: [],
+    accessLabels,
     canApprove,
     createdAt: day('2026-01-01'),
     revokedAt: null,
@@ -156,5 +158,91 @@ describe.each(OPERATIONS)('%s for a caller', (_name, decide, makeSetting) => {
     const decided = await decideAs(setting, null);
 
     expect(decided.ok).toBe(true);
+  });
+});
+
+describe('a decision by a caller over facts it may not read (ADR 0042)', () => {
+  it('answers not_found for a proposed change whose stored fact the approver may not read, as the list hides it', async () => {
+    const memory = await createProposalMemory();
+    const deps = memory.on('2026-04-02');
+    const proposer = await storeCaller(deps, NAMESPACE, 'c-proposer', true);
+    const approver = await storeCaller(deps, NAMESPACE, 'c-ward', true, ['ward:cardiology']);
+    const labelled = await recordFacts(deps, {
+      namespace: NAMESPACE,
+      trigger: 'agent',
+      reasonCode: 'stated',
+      source: { ...note('An invented psychiatry note.'), accessLabel: 'ward:psychiatry' },
+      drafts: [
+        { ...postgres('15', day('2025-01-01')), fact: { ...postgres('15').fact, predicate: 'depends_on' } },
+      ],
+      restatedFactIds: [],
+    });
+    if (!labelled.ok) throw new Error(labelled.error.message);
+    const storedFactId = labelled.value.factIds[0];
+    if (storedFactId === undefined) throw new Error('No fact was recorded.');
+    const proposed = await proposeChange(
+      { ...deps, caller: proposer },
+      {
+        namespace: NAMESPACE,
+        trigger: 'agent',
+        reasonCode: 'judged_ended',
+        storedFactId,
+        supersession: { kind: 'retraction' },
+        newFact: null,
+        source: note('It was never so.'),
+      },
+    );
+    if (!proposed.ok) throw new Error(proposed.error.message);
+
+    const decided = await approveProposedChange(
+      { ...deps, caller: approver },
+      { namespace: NAMESPACE, proposalId: proposed.value.proposalId, trigger: 'person' },
+    );
+
+    expect(decided.ok ? null : decided.error.code).toBe('not_found');
+  });
+
+  it('refuses a merge with forbidden when the approver may not read every fact of the two entities', async () => {
+    const deps = await createTwoPatientMemory();
+    const approver = await storeCaller(deps, MERGE_NAMESPACE, 'c-ward', true, ['ward:cardiology']);
+    const labelled = await recordFacts(deps, {
+      namespace: MERGE_NAMESPACE,
+      trigger: 'person',
+      reasonCode: 'stated',
+      source: {
+        kind: 'agent_note',
+        locator: null,
+        version: null,
+        content: 'An invented psychiatry note.',
+        observedAt: deps.now(),
+        accessLabel: 'ward:psychiatry',
+      },
+      drafts: [
+        {
+          fact: {
+            subjectEntityId: 'e-patient-a2',
+            predicate: 'depends_on',
+            object: { kind: 'value', value: 'an invented medication' },
+            statement: 'Invented Patient A. takes an invented medication.',
+            confidence: 1,
+            validFrom: null,
+            validTo: null,
+          },
+          newEntities: [],
+        },
+      ],
+      restatedFactIds: [],
+    });
+    if (!labelled.ok) throw new Error(labelled.error.message);
+    const proposalId = await proposedMergeId(deps);
+
+    const decided = await approveEntityMergeProposal(
+      { ...deps, caller: approver },
+      { namespace: MERGE_NAMESPACE, proposalId, trigger: 'person' },
+    );
+    const listed = await deps.store.listEntityMergeProposals({ namespace: MERGE_NAMESPACE });
+
+    expect(decided.ok ? null : decided.error.code).toBe('forbidden');
+    expect(listed.ok && listed.value.map((proposal) => proposal.state)).toEqual(['pending']);
   });
 });
