@@ -65,6 +65,25 @@ A patient's letters and scanned pages become memory in the healthcare domain, as
 | Whether every fact from a patient document waits for a person | Q-95: new facts are recorded at once today; OCR misread a word in the spike |
 | How a document longer than 20,000 characters is remembered | Q-97 |
 
+## Review
+
+On 2026-12-22, after FL-145, the `code-review` skill reviewed everything since `2d81092` on two axes, standards and spec, each by an agent with a fresh context. The spec review found the route, its body schema, the no-key answer, the 409 on a second approval and the worker's four functional requirements as asked.
+
+- **Fixed:**
+  - the lint sections of `llm` and `embedder` did not forbid each other, which SYSTEM-BOUNDARIES says they must not import; an import each way now fails the lint (`d2b6532`);
+  - a text PDF downloaded the OCR data it never uses, where ADR 0044, 2 says it is downloaded once, for OCR; the data is now fetched only when a page needs OCR, with a test that refuses the fetch for a text layer (`de8e772`);
+  - the documents route and the MCP `remember` tool each wrote the 20,000-character limit and the shape of a skipped fact; `transport-json` now holds `toRememberOutput`, its schema and `REMEMBER_TEXT_LIMIT` for both (`99b8e69`, `d05b72d`);
+  - for the two scans, the end-to-end test checked the stored hash against the stored text only; it now asks the worker's own reader for each fixture's text and compares the stored content and hash with it, and a text changed by one character fails all three (`84db389`);
+  - several tests checked two or three behaviours, and the read-log test of `remember` passed silently if the read log could not be listed; each now checks one, and the worker's usage errors assert exit code 2 (`993e78d`, `de8e772`);
+  - the worker's function names were nouns, and its `run` did five things; they are verbs, and `run` calls a parser and a usage check (`de8e772`);
+  - pillow, a third runtime dependency, contradicted ADR 0044, 4, which now records it; ADR 0045 said the owner had accepted it, which the owner has not seen, and now says it is the author's, for the owner's review; Q-96 now names the risk that a model names one medication use two ways (`929e7b9`).
+- **Not pursued, with the reason:**
+  - the scenario of FL-143 reads memory with `listFacts` at a valid and a known time rather than asking `recall`, since testing.md asks a scenario to read memory that way; `recall` is tested on its own;
+  - `judge` stays optional in `ApiDeps`: the route's tests leave it out, and then a conflict is skipped, as `remember` documents;
+  - the glossary gains no entry for a medication use or a dose, since it holds no term of one domain, not even a measurement series;
+  - FL-141 said the package imports core and the SDK only; it also imports `zod`, as a type, which SYSTEM-BOUNDARIES lists.
+- **CI:** run 336 (`d152dbb`), with FL-143, passed every job on Linux and macOS arm64. Runs 333 to 335 passed every job that got a runner; their other macOS jobs were cancelled with no runner assigned and no step run. The spikes run 332 was cancelled the same way before it began, and was started again as run 340.
+
 ## Work items
 
 | ID | Title | Phase | Depends on | Status |
