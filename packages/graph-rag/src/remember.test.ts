@@ -728,24 +728,9 @@ describe('remember with a conflict judge', () => {
 });
 
 describe('remember for a caller', () => {
-  it("records the caller's remembering in the read log with the facts it answered with, and nothing for no caller", async () => {
-    const deps = createTestDeps({
-      now: '2026-06-01',
-      llmResponses: [{ facts: [dependsOn('zod')] }, { facts: [dependsOn('vitest')] }],
-    });
-    const caller = await createTestCaller(deps.store, { namespace: NAMESPACE, accessLabels: [] });
-
-    const byCaller = await remember(
-      { ...deps, caller },
-      { namespace: NAMESPACE, text: 'shop-api depends on zod.', source: SOURCE, trigger: 'agent' },
-    );
-    await remember(deps, {
-      namespace: NAMESPACE,
-      text: 'shop-api depends on vitest.',
-      source: SOURCE,
-      trigger: 'agent',
-    });
-    const records = await deps.store.listReadRecords({
+  /** Every read record of the namespace, oldest first; a failed read fails the test. */
+  async function listAllReads(store: MemoryStore) {
+    const records = await store.listReadRecords({
       namespace: NAMESPACE,
       callerId: null,
       factId: null,
@@ -753,18 +738,46 @@ describe('remember for a caller', () => {
       readUntil: null,
       limit: 10,
     });
+    if (!records.ok) throw new Error(records.error.message);
+    return records.value.map(({ callerId, kind, outcome, factIds }) => ({
+      callerId,
+      kind,
+      outcome,
+      factIds,
+    }));
+  }
 
-    expect(byCaller.ok).toBe(true);
-    if (!byCaller.ok || !records.ok) return;
-    expect(
-      records.value.map(({ callerId, kind, outcome, factIds }) => ({ callerId, kind, outcome, factIds })),
-    ).toEqual([
+  it("records the caller's remembering in the read log with the facts it answered with", async () => {
+    const deps = createTestDeps({ now: '2026-06-01', llmResponses: [{ facts: [dependsOn('zod')] }] });
+    const caller = await createTestCaller(deps.store, { namespace: NAMESPACE, accessLabels: [] });
+
+    const remembered = await remember(
+      { ...deps, caller },
+      { namespace: NAMESPACE, text: 'shop-api depends on zod.', source: SOURCE, trigger: 'agent' },
+    );
+
+    if (!remembered.ok) throw new Error(remembered.error.message);
+    expect(await listAllReads(deps.store)).toEqual([
       {
         callerId: caller.id,
         kind: 'record_fact',
         outcome: 'ok',
-        factIds: byCaller.value.facts.map((found) => found.fact.id),
+        factIds: remembered.value.facts.map((recorded) => recorded.fact.id),
       },
     ]);
+  });
+
+  it('records no read when it remembers for no caller', async () => {
+    const deps = createTestDeps({ now: '2026-06-01', llmResponses: [{ facts: [dependsOn('vitest')] }] });
+
+    const remembered = await remember(deps, {
+      namespace: NAMESPACE,
+      text: 'shop-api depends on vitest.',
+      source: SOURCE,
+      trigger: 'agent',
+    });
+
+    expect(remembered.ok).toBe(true);
+    expect(await listAllReads(deps.store)).toEqual([]);
   });
 });

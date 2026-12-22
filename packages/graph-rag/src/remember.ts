@@ -273,7 +273,7 @@ export async function remember(deps: RememberDeps, input: RememberInput): Promis
     namespace: input.namespace,
     kind: 'record_fact',
     result: remembered,
-    factIdsOf: (value) => value.facts.map((found) => found.fact.id),
+    factIdsOf: (value) => value.facts.map((remembered) => remembered.fact.id),
   });
 }
 
