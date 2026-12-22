@@ -2,13 +2,11 @@ import { join } from 'node:path';
 import { err, ok, type Result, toTimestamp } from '@kronomind/core';
 import pg from 'pg';
 import { describeEmbeddingModelMismatch, type EmbeddingModel } from './embedding-model.ts';
+import { isPostgresSchemaName } from './is-postgres-schema-name.ts';
 import { createPostgresTypes, sessionOptions } from './postgres-types.ts';
 import { runPostgresMigrations } from './run-postgres-migrations.ts';
 
 const MIGRATIONS_DIRECTORY = join(import.meta.dirname, '..', 'migrations-postgres');
-
-/** A schema name the store accepts: it is written into SQL, so it must be a plain identifier. */
-const SCHEMA_NAME = /^[a-z_][a-z0-9_]{0,62}$/u;
 
 export type PostgresDatabaseOptions = {
   /** The database's address. The user and the password may come from `PGUSER` and `PGPASSWORD`. */
@@ -39,7 +37,7 @@ export async function openPostgresDatabase(
   options: PostgresDatabaseOptions,
 ): Promise<Result<PostgresDatabase>> {
   const { schema } = options;
-  if (!SCHEMA_NAME.test(schema)) {
+  if (!isPostgresSchemaName(schema)) {
     return err(
       'invalid_input',
       'The schema name must be lower-case letters, digits and underscores, starting with a letter or underscore.',

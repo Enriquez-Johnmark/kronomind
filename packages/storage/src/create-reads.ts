@@ -13,6 +13,7 @@ import {
 } from '@kronomind/core';
 import type { Database, Statement } from 'better-sqlite3';
 import { buildKeywordQuery } from './build-keyword-query.ts';
+import { invalidLimit } from './invalid-limit.ts';
 import { CONFIDENCE_AT_KNOWN_AT, LATEST_CONFIDENCE } from './confidence-columns.ts';
 import { resolveEntityIdsOfArray, sameEntityIds, sameEntityIdsOfArray } from './entity-resolution-sql.ts';
 import { type EmbeddingModel, toBlob } from './embedding-model.ts';
@@ -105,10 +106,6 @@ export function buildListFactsSql(shape: ListFactsShape): string {
     select(`\n  AND f.${column} IN (${sameEntityIdsOfArray('@touchingEntityIds')})`);
   return `SELECT * FROM (${touching('subject_entity_id')} UNION ${touching('object_entity_id')})
     ORDER BY created_at DESC, row_order DESC LIMIT @limit`;
-}
-
-function invalidLimit(): Result<never> {
-  return err('invalid_input', 'The limit must be a whole number of at least 1.');
 }
 
 /** The read methods of a SQLite store, as synchronous functions. None of them writes. */

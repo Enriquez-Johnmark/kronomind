@@ -1,6 +1,5 @@
 import {
   type Caller,
-  CallerSchema,
   type CallerToken,
   err,
   type MemoryStore,
@@ -9,26 +8,7 @@ import {
   TimestampSchema,
 } from '@kronomind/core';
 import type { Database } from 'better-sqlite3';
-
-type CallerRow = {
-  readonly id: string;
-  readonly namespace: string;
-  readonly name: string;
-  readonly access_labels: string;
-  readonly created_at: string;
-  readonly revoked_at: string | null;
-};
-
-function toCaller(row: CallerRow): Caller {
-  return CallerSchema.parse({
-    id: row.id,
-    namespace: row.namespace,
-    name: row.name,
-    accessLabels: JSON.parse(row.access_labels),
-    createdAt: row.created_at,
-    revokedAt: row.revoked_at,
-  });
-}
+import { type CallerRow, toCaller } from './row-mappers.ts';
 
 /**
  * The caller methods of a SQLite store (FL-106, ADR 0030). Callers are not memory: they are

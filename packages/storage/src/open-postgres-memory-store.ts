@@ -2,17 +2,12 @@ import { err, type MemoryStore, ok, type Result } from '@kronomind/core';
 import { createPostgresBookkeeping } from './create-postgres-bookkeeping.ts';
 import { createPostgresCommit } from './create-postgres-commit.ts';
 import { createPostgresReads } from './create-postgres-reads.ts';
-import { openPostgresDatabase } from './open-postgres-database.ts';
+import { isUniqueViolation } from './is-unique-violation.ts';
+import { openPostgresDatabase, type PostgresDatabaseOptions } from './open-postgres-database.ts';
 
-export type PostgresMemoryStoreOptions = {
-  /** The database's address. The user and the password may come from `PGUSER` and `PGPASSWORD`. */
-  readonly connectionString: string;
-  /** The schema the store works in, created if it does not exist. `public` when left out (ADR 0039, 5). */
+/** The options of `openPostgresDatabase`, with the schema `public` when it is left out (ADR 0039, 5). */
+export type PostgresMemoryStoreOptions = Omit<PostgresDatabaseOptions, 'schema'> & {
   readonly schema?: string;
-  /** The name of the embedding model whose vectors this schema holds. */
-  readonly embeddingModel: string;
-  /** The size of that model's vectors. */
-  readonly embeddingDimensions: number;
 };
 
 /** Runs a store method and turns what the driver or a row mapper throws into `storage_failed`. */
@@ -21,6 +16,8 @@ async function guarded<Value>(what: string, run: () => Promise<Result<Value>>): 
     return await run();
   } catch (cause) {
     const reason = cause instanceof Error ? cause.message : String(cause);
+    // Another connection wrote the same identifier between the check and the insert.
+    if (isUniqueViolation(cause)) return err('already_exists', `The ${what} was refused: ${reason}`);
     return err('storage_failed', `The ${what} failed. ${reason}`, { cause });
   }
 }

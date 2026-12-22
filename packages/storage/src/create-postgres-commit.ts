@@ -12,8 +12,10 @@ import {
   type Result,
 } from '@kronomind/core';
 import type pg from 'pg';
-import { actionOf, Refusal, refuse, targetOf } from './change-audit.ts';
+import { auditEntryOf } from './audit-entry-of-change.ts';
+import { Refusal, refuse } from './refusal.ts';
 import type { EmbeddingModel } from './embedding-model.ts';
+import { isUniqueViolation } from './is-unique-violation.ts';
 import { LATEST_CONFIDENCE, resolvedEntityId, sameEntityIds } from './postgres-sql-fragments.ts';
 import { postgresStatement, queryRows, runStatement, toVectorText } from './postgres-statement.ts';
 
@@ -31,75 +33,76 @@ type ObjectRow = {
   readonly object_unit: string | null;
 };
 
-/** The error code Postgres gives a duplicate primary key or unique value. */
-const UNIQUE_VIOLATION = '23505';
-
-const exists = (name: string, sql: string) => postgresStatement(`c_${name}`, sql);
+/** A statement of the commit, named with the prefix that keeps its name apart from the reads'. */
+const commitStatement = (name: string, sql: string) => postgresStatement(`c_${name}`, sql);
 
 const STATEMENTS = {
-  lockNamespace: exists('lock_namespace', 'SELECT pg_advisory_xact_lock(hashtextextended(@namespace, 0))'),
-  insertEntity: exists(
+  lockNamespace: commitStatement(
+    'lock_namespace',
+    'SELECT pg_advisory_xact_lock(hashtextextended(@namespace, 0))',
+  ),
+  insertEntity: commitStatement(
     'insert_entity',
     `INSERT INTO entity (id, namespace, type, name, name_key, created_at)
      VALUES (@id, @namespace, @type, @name, @nameKey, @createdAt)`,
   ),
-  insertSource: exists(
+  insertSource: commitStatement(
     'insert_source',
     `INSERT INTO source (id, namespace, kind, locator, version, content, content_hash, observed_at, created_at,
                          access_label)
      VALUES (@id, @namespace, @kind, @locator, @version, @content, @contentHash, @observedAt, @createdAt,
              @accessLabel)`,
   ),
-  insertFact: exists(
+  insertFact: commitStatement(
     'insert_fact',
     `INSERT INTO fact (id, namespace, subject_entity_id, predicate, object_entity_id, object_value,
                        object_unit, statement, confidence, valid_from, valid_to, created_at)
      VALUES (@id, @namespace, @subjectEntityId, @predicate, @objectEntityId, @objectValue,
              @objectUnit, @statement, @confidence, @validFrom, @validTo, @createdAt)`,
   ),
-  insertFactSource: exists(
+  insertFactSource: commitStatement(
     'insert_fact_source',
     'INSERT INTO fact_source (fact_id, source_id) VALUES (@factId, @sourceId)',
   ),
-  insertEmbedding: exists(
+  insertEmbedding: commitStatement(
     'insert_embedding',
     `INSERT INTO fact_embedding (fact_id, model, dimensions, embedding)
      VALUES (@factId, @model, @dimensions, @embedding::vector)`,
   ),
-  copyEmbedding: exists(
+  copyEmbedding: commitStatement(
     'copy_embedding',
     `INSERT INTO fact_embedding (fact_id, model, dimensions, embedding)
      SELECT @factId, e.model, e.dimensions, e.embedding
      FROM fact_embedding e JOIN fact f ON f.id = e.fact_id
      WHERE f.id = @copyFromFactId AND f.namespace = @namespace`,
   ),
-  invalidateFact: exists(
+  invalidateFact: commitStatement(
     'invalidate_fact',
     `UPDATE fact SET invalidated_at = @invalidatedAt, superseded_by_fact_id = @supersededByFactId
      WHERE id = @id AND namespace = @namespace AND invalidated_at IS NULL`,
   ),
   // Each lookup filters on the namespace, except those that ask whether an identifier is used at
   // all: identifiers are unique across namespaces.
-  isEntityIdUsed: exists('is_entity_id_used', 'SELECT 1 FROM entity WHERE id = @id'),
-  isSourceIdUsed: exists('is_source_id_used', 'SELECT 1 FROM source WHERE id = @id'),
-  isFactIdUsed: exists('is_fact_id_used', 'SELECT 1 FROM fact WHERE id = @id'),
-  hasEntityNamed: exists(
+  isEntityIdUsed: commitStatement('is_entity_id_used', 'SELECT 1 FROM entity WHERE id = @id'),
+  isSourceIdUsed: commitStatement('is_source_id_used', 'SELECT 1 FROM source WHERE id = @id'),
+  isFactIdUsed: commitStatement('is_fact_id_used', 'SELECT 1 FROM fact WHERE id = @id'),
+  hasEntityNamed: commitStatement(
     'has_entity_named',
     'SELECT 1 FROM entity WHERE namespace = @namespace AND type = @type AND name_key = @nameKey',
   ),
-  hasEntity: exists('has_entity', 'SELECT 1 FROM entity WHERE id = @id AND namespace = @namespace'),
-  hasSource: exists('has_source', 'SELECT 1 FROM source WHERE id = @id AND namespace = @namespace'),
-  hasFactSource: exists(
+  hasEntity: commitStatement('has_entity', 'SELECT 1 FROM entity WHERE id = @id AND namespace = @namespace'),
+  hasSource: commitStatement('has_source', 'SELECT 1 FROM source WHERE id = @id AND namespace = @namespace'),
+  hasFactSource: commitStatement(
     'has_fact_source',
     'SELECT 1 FROM fact_source WHERE fact_id = @factId AND source_id = @sourceId',
   ),
-  factState: exists(
+  factState: commitStatement(
     'fact_state',
     'SELECT created_at, invalidated_at, superseded_by_fact_id FROM fact WHERE id = @id AND namespace = @namespace',
   ),
   // The single-value rule: other live facts with the same subject and predicate whose valid
   // period overlaps. A missing bound is open, and periods that only touch do not overlap.
-  overlapping: exists(
+  overlapping: commitStatement(
     'overlapping',
     `SELECT o.id FROM fact o
      WHERE o.namespace = @namespace AND o.subject_entity_id IN (${sameEntityIds('@subject')}) AND o.predicate = @predicate
@@ -108,62 +111,65 @@ const STATEMENTS = {
        AND (@validFrom::timestamptz IS NULL OR o.valid_to IS NULL OR @validFrom::timestamptz < o.valid_to)
      ORDER BY o.id COLLATE "C"`,
   ),
-  object: exists(
+  object: commitStatement(
     'object_of_fact',
     `SELECT subject_entity_id, predicate, object_entity_id, object_value, object_unit
      FROM fact WHERE id = @id AND namespace = @namespace`,
   ),
-  insertConfidence: exists(
+  insertConfidence: commitStatement(
     'insert_confidence',
     'INSERT INTO fact_confidence (fact_id, confidence, adjusted_at) VALUES (@factId, @confidence, @adjustedAt)',
   ),
-  latestConfidence: exists(
+  latestConfidence: commitStatement(
     'latest_confidence',
     `SELECT ${LATEST_CONFIDENCE} AS confidence FROM fact f WHERE f.id = @id AND f.namespace = @namespace`,
   ),
-  insertFeedback: exists(
+  insertFeedback: commitStatement(
     'insert_feedback',
     `INSERT INTO feedback (id, namespace, fact_id, signal, trigger, source_id, recorded_at)
      VALUES (@id, @namespace, @factId, @signal, @trigger, @sourceId, @recordedAt)`,
   ),
-  isFeedbackIdUsed: exists('is_feedback_id_used', 'SELECT 1 FROM feedback WHERE id = @id'),
-  insertVerification: exists(
+  isFeedbackIdUsed: commitStatement('is_feedback_id_used', 'SELECT 1 FROM feedback WHERE id = @id'),
+  insertVerification: commitStatement(
     'insert_verification',
     `INSERT INTO fact_verification (id, namespace, fact_id, outcome, method, verified_at)
      VALUES (@id, @namespace, @factId, @outcome, @method, @verifiedAt)`,
   ),
-  isVerificationIdUsed: exists('is_verification_id_used', 'SELECT 1 FROM fact_verification WHERE id = @id'),
-  insertArchive: exists(
+  isVerificationIdUsed: commitStatement(
+    'is_verification_id_used',
+    'SELECT 1 FROM fact_verification WHERE id = @id',
+  ),
+  insertArchive: commitStatement(
     'insert_archive',
     'INSERT INTO fact_archive (id, namespace, fact_id, archived_at) VALUES (@id, @namespace, @factId, @archivedAt)',
   ),
-  isArchiveIdUsed: exists('is_archive_id_used', 'SELECT 1 FROM fact_archive WHERE id = @id'),
-  openArchive: exists(
+  isArchiveIdUsed: commitStatement('is_archive_id_used', 'SELECT 1 FROM fact_archive WHERE id = @id'),
+  openArchive: commitStatement(
     'open_archive',
-    'SELECT id FROM fact_archive WHERE fact_id = @factId AND unarchived_at IS NULL',
+    'SELECT id FROM fact_archive WHERE fact_id = @factId AND namespace = @namespace AND unarchived_at IS NULL',
   ),
-  closeArchive: exists(
+  closeArchive: commitStatement(
     'close_archive',
-    'UPDATE fact_archive SET unarchived_at = @unarchivedAt WHERE id = @id',
+    'UPDATE fact_archive SET unarchived_at = @unarchivedAt WHERE id = @id AND namespace = @namespace',
   ),
-  factPurgedAt: exists(
+  factPurgedAt: commitStatement(
     'fact_purged_at',
     'SELECT purged_at FROM fact WHERE id = @id AND namespace = @namespace',
   ),
-  sourcePurgedAt: exists(
+  sourcePurgedAt: commitStatement(
     'source_purged_at',
     'SELECT purged_at FROM source WHERE id = @id AND namespace = @namespace',
   ),
   // The triggers of the baseline permit exactly these two updates; the keyword column empties itself.
-  purgeFact: exists(
+  purgeFact: commitStatement(
     'purge_fact',
     `UPDATE fact SET statement = @marker,
        object_value = CASE WHEN object_value IS NULL THEN NULL ELSE @marker END, object_unit = NULL,
        purged_at = @purgedAt
      WHERE id = @id AND namespace = @namespace AND purged_at IS NULL`,
   ),
-  removeVector: exists('remove_vector', 'DELETE FROM fact_embedding WHERE fact_id = @id'),
-  purgeSource: exists(
+  removeVector: commitStatement('remove_vector', 'DELETE FROM fact_embedding WHERE fact_id = @id'),
+  purgeSource: commitStatement(
     'purge_source',
     `UPDATE source SET content = CASE WHEN content IS NULL THEN NULL ELSE @marker END,
        content_hash = NULL, locator = NULL, purged_at = @purgedAt
@@ -171,7 +177,7 @@ const STATEMENTS = {
   ),
   // A proposal's new fact quotes its source: its statement, and its value when the object is a
   // value, become the marker when that source is purged (Q-85).
-  purgeProposalsOfSource: exists(
+  purgeProposalsOfSource: commitStatement(
     'purge_proposals_of_source',
     `UPDATE proposed_change SET new_fact = CASE
        WHEN new_fact #>> '{fact,object,kind}' = 'value'
@@ -180,20 +186,20 @@ const STATEMENTS = {
        ELSE jsonb_set(new_fact, '{fact,statement}', to_jsonb(@marker::text)) END
      WHERE source_id = @id AND namespace = @namespace AND new_fact IS NOT NULL`,
   ),
-  insertMerge: exists(
+  insertMerge: commitStatement(
     'insert_merge',
     `INSERT INTO entity_merge (id, namespace, from_entity_id, into_entity_id, merged_at, undone_at)
      VALUES (@id, @namespace, @fromEntityId, @intoEntityId, @mergedAt, @undoneAt)`,
   ),
-  isMergeIdUsed: exists('is_merge_id_used', 'SELECT 1 FROM entity_merge WHERE id = @id'),
-  isMergedFrom: exists(
+  isMergeIdUsed: commitStatement('is_merge_id_used', 'SELECT 1 FROM entity_merge WHERE id = @id'),
+  isMergedFrom: commitStatement(
     'is_merged_from',
     'SELECT 1 FROM entity_merge WHERE namespace = @namespace AND from_entity_id = @fromEntityId AND undone_at IS NULL',
   ),
-  resolved: exists('resolved_entity', `SELECT ${resolvedEntityId('@id')} AS id`),
+  resolved: commitStatement('resolved_entity', `SELECT ${resolvedEntityId('@id')} AS id`),
   // Live facts of the two entities, each with everything merged into it, that disagree for a
   // single-valued predicate: different objects as stored, overlapping valid periods.
-  mergeConflicts: exists(
+  mergeConflicts: commitStatement(
     'merge_conflicts',
     `SELECT a.id AS a, b.id AS b FROM fact a JOIN fact b ON b.predicate = a.predicate
      WHERE a.namespace = @namespace AND b.namespace = @namespace
@@ -207,71 +213,71 @@ const STATEMENTS = {
        AND (a.valid_from IS NULL OR b.valid_to IS NULL OR a.valid_from < b.valid_to)
        AND (b.valid_from IS NULL OR a.valid_to IS NULL OR b.valid_from < a.valid_to)`,
   ),
-  merge: exists(
+  merge: commitStatement(
     'merge_by_id',
     'SELECT from_entity_id, undone_at FROM entity_merge WHERE id = @id AND namespace = @namespace',
   ),
-  undoMerge: exists(
+  undoMerge: commitStatement(
     'undo_merge',
     'UPDATE entity_merge SET undone_at = @undoneAt WHERE id = @id AND namespace = @namespace AND undone_at IS NULL',
   ),
-  insertProposal: exists(
+  insertProposal: commitStatement(
     'insert_proposal',
     `INSERT INTO proposed_change (id, namespace, stored_fact_id, kind, changed_at, new_fact, source_id,
                                   reason_code, proposed_at, state, decided_at)
      VALUES (@id, @namespace, @storedFactId, @kind, @changedAt, @newFact::jsonb, @sourceId,
              @reasonCode, @proposedAt, 'pending', NULL)`,
   ),
-  isProposalIdUsed: exists('is_proposal_id_used', 'SELECT 1 FROM proposed_change WHERE id = @id'),
-  insertAnnotation: exists(
+  isProposalIdUsed: commitStatement('is_proposal_id_used', 'SELECT 1 FROM proposed_change WHERE id = @id'),
+  insertAnnotation: commitStatement(
     'insert_annotation',
     `INSERT INTO annotation (id, namespace, fact_id, kind, source_id, created_at)
      VALUES (@id, @namespace, @factId, @kind, @sourceId, @createdAt)`,
   ),
-  isAnnotationIdUsed: exists('is_annotation_id_used', 'SELECT 1 FROM annotation WHERE id = @id'),
-  insertMergeProposal: exists(
+  isAnnotationIdUsed: commitStatement('is_annotation_id_used', 'SELECT 1 FROM annotation WHERE id = @id'),
+  insertMergeProposal: commitStatement(
     'insert_merge_proposal',
     `INSERT INTO proposed_entity_merge (id, namespace, from_entity_id, into_entity_id, reason_code, proposed_at,
                                         state, decided_at)
      VALUES (@id, @namespace, @fromEntityId, @intoEntityId, @reasonCode, @proposedAt, 'pending', NULL)`,
   ),
-  isMergeProposalIdUsed: exists(
+  isMergeProposalIdUsed: commitStatement(
     'is_merge_proposal_id_used',
     'SELECT 1 FROM proposed_entity_merge WHERE id = @id',
   ),
-  isPairProposed: exists(
+  isPairProposed: commitStatement(
     'is_pair_proposed',
     `SELECT 1 FROM proposed_entity_merge WHERE namespace = @namespace
        AND ((from_entity_id = @first AND into_entity_id = @second) OR (from_entity_id = @second AND into_entity_id = @first))`,
   ),
-  mergeProposalState: exists(
+  mergeProposalState: commitStatement(
     'merge_proposal_state',
     'SELECT state, proposed_at FROM proposed_entity_merge WHERE id = @id AND namespace = @namespace',
   ),
-  decideMergeProposal: exists(
+  decideMergeProposal: commitStatement(
     'decide_merge_proposal',
     `UPDATE proposed_entity_merge SET state = @state, decided_at = @decidedAt
      WHERE id = @id AND namespace = @namespace AND state = 'pending'`,
   ),
-  proposalState: exists(
+  proposalState: commitStatement(
     'proposal_state',
     'SELECT state, proposed_at FROM proposed_change WHERE id = @id AND namespace = @namespace',
   ),
-  decideProposal: exists(
+  decideProposal: commitStatement(
     'decide_proposal',
     `UPDATE proposed_change SET state = @state, decided_at = @decidedAt
      WHERE id = @id AND namespace = @namespace AND state = 'pending'`,
   ),
-  callerOfNamespace: exists(
+  callerOfNamespace: commitStatement(
     'caller_of_namespace',
     'SELECT 1 FROM caller WHERE id = @callerId AND namespace = @namespace',
   ),
-  insertChangeSetCaller: exists(
+  insertChangeSetCaller: commitStatement(
     'insert_change_set_caller',
     `INSERT INTO change_set_caller (operation_id, namespace, caller_id)
      VALUES (@operationId, @namespace, @callerId)`,
   ),
-  insertAuditEntry: exists(
+  insertAuditEntry: commitStatement(
     'insert_audit_entry',
     `INSERT INTO audit_log (namespace, operation_id, operation, action, target_kind, target_id,
                             trigger, reason_code, source_id, detail, occurred_at)
@@ -306,7 +312,7 @@ export function createPostgresCommit(
     try {
       await client.query('BEGIN');
       await queryRows(client, STATEMENTS.lockNamespace, { namespace: changeSet.namespace });
-      await applyChangeSet(client, changeSet, embeddingModel);
+      await applyChangeSet({ client, changeSet, embeddingModel });
       await client.query('COMMIT');
       return ok({ operationId: changeSet.operationId, auditEntryCount: changeSet.changes.length });
     } catch (cause) {
@@ -326,10 +332,6 @@ export function createPostgresCommit(
   };
 }
 
-function isUniqueViolation(cause: unknown): boolean {
-  return typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === UNIQUE_VIOLATION;
-}
-
 /** Whether a lookup statement finds a row. */
 async function found(
   client: pg.PoolClient,
@@ -339,15 +341,18 @@ async function found(
   return (await queryRows(client, statement, values)).length > 0;
 }
 
+/** What one commit works with: its client, inside its transaction, its change set, and the model of its vectors. */
+type CommitScope = {
+  readonly client: pg.PoolClient;
+  readonly changeSet: ChangeSet;
+  readonly embeddingModel: EmbeddingModel;
+};
+
 /** Applies every change, checks the rules made on the result, and writes the caller and the audit entries. */
-async function applyChangeSet(
-  client: pg.PoolClient,
-  changeSet: ChangeSet,
-  embeddingModel: EmbeddingModel,
-): Promise<void> {
+async function applyChangeSet(scope: CommitScope): Promise<void> {
+  const { client, changeSet } = scope;
   const details: AuditEntry['detail'][] = [];
-  for (const change of changeSet.changes)
-    details.push(await applyChange(client, change, changeSet, embeddingModel));
+  for (const change of changeSet.changes) details.push(await applyChange(scope, change));
   await refuseSingleValueConflict(client, changeSet);
   await recordCaller(client, changeSet);
   // The audit entries are written after the rows, in the order of the changes: an entry points to
@@ -358,8 +363,7 @@ async function applyChangeSet(
       namespace: changeSet.namespace,
       operationId: changeSet.operationId,
       operation: changeSet.operation,
-      action: actionOf(change),
-      ...targetOf(change),
+      ...auditEntryOf(change),
       trigger: changeSet.trigger,
       reasonCode: changeSet.reasonCode,
       sourceId: changeSet.explainedBySourceId,
@@ -419,11 +423,7 @@ async function refuseSingleValueConflict(client: pg.PoolClient, changeSet: Chang
  * that a change of the same change set invalidates with a supersession link to the recorded one,
  * and that has the same subject, predicate and object. The same rule as the other two stores.
  */
-async function findRevisedFactId(
-  client: pg.PoolClient,
-  recorded: Fact,
-  changeSet: ChangeSet,
-): Promise<string | null> {
+async function findRevisedFactId({ client, changeSet }: CommitScope, recorded: Fact): Promise<string | null> {
   const recordedHere = new Set(
     changeSet.changes.flatMap((change) => (change.kind === 'record_fact' ? [change.fact.id] : [])),
   );
@@ -449,11 +449,8 @@ async function findRevisedFactId(
 }
 
 /** Reads a fact that a change is about to touch, refusing one that is missing or not live. */
-async function requireLiveFact(
-  client: pg.PoolClient,
-  factId: string,
-  namespace: string,
-): Promise<FactStateRow> {
+async function requireLiveFact({ client, changeSet }: CommitScope, factId: string): Promise<FactStateRow> {
+  const { namespace } = changeSet;
   const [state] = await queryRows<FactStateRow>(client, STATEMENTS.factState, { id: factId, namespace });
   if (state === undefined) return refuse('not_found', `The fact ${factId} does not exist.`);
   if (state.invalidated_at !== null) {
@@ -470,12 +467,8 @@ async function requireLiveFact(
 }
 
 /** Writes the rows of one change and returns the detail of its audit entry. */
-async function applyChange(
-  client: pg.PoolClient,
-  change: Change,
-  changeSet: ChangeSet,
-  embeddingModel: EmbeddingModel,
-): Promise<AuditEntry['detail']> {
+async function applyChange(scope: CommitScope, change: Change): Promise<AuditEntry['detail']> {
+  const { client, changeSet, embeddingModel } = scope;
   const { namespace } = changeSet;
   const factExists = async (id: string) => found(client, STATEMENTS.factState, { id, namespace });
   const sourceExists = async (id: string) => found(client, STATEMENTS.hasSource, { id, namespace });
@@ -519,7 +512,7 @@ async function applyChange(
         }
       }
       // Read before the fact is written, while the fact it revises is still as it was.
-      const revisesFactId = await findRevisedFactId(client, fact, changeSet);
+      const revisesFactId = await findRevisedFactId(scope, fact);
       await runStatement(client, STATEMENTS.insertFact, {
         id: fact.id,
         namespace: fact.namespace,
@@ -564,7 +557,7 @@ async function applyChange(
       return revisesFactId === null ? null : { revisesFactId };
     }
     case 'attach_source':
-      await requireLiveFact(client, change.factId, namespace);
+      await requireLiveFact(scope, change.factId);
       if (!(await sourceExists(change.sourceId)))
         refuse('not_found', `The source ${change.sourceId} does not exist.`);
       if (
@@ -581,7 +574,7 @@ async function applyChange(
       });
       return { sourceId: change.sourceId };
     case 'invalidate_fact': {
-      const state = await requireLiveFact(client, change.factId, namespace);
+      const state = await requireLiveFact(scope, change.factId);
       if (change.supersededByFactId === change.factId) {
         refuse('invalid_input', `The fact ${change.factId} cannot supersede itself.`);
       }
@@ -600,7 +593,7 @@ async function applyChange(
       return { supersededByFactId: change.supersededByFactId };
     }
     case 'adjust_confidence': {
-      await requireLiveFact(client, change.factId, namespace);
+      await requireLiveFact(scope, change.factId);
       const [previous] = await queryRows<{ confidence: number }>(client, STATEMENTS.latestConfidence, {
         id: change.factId,
         namespace,
@@ -689,11 +682,11 @@ async function applyChange(
       return { mergeId: change.mergeId };
     }
     case 'archive_fact': {
-      await requireLiveFact(client, change.factId, namespace);
+      await requireLiveFact(scope, change.factId);
       if (await found(client, STATEMENTS.isArchiveIdUsed, { id: change.archiveId })) {
         refuse('already_exists', `The identifier ${change.archiveId} is already used by an archiving.`);
       }
-      if (await found(client, STATEMENTS.openArchive, { factId: change.factId })) {
+      if (await found(client, STATEMENTS.openArchive, { factId: change.factId, namespace })) {
         refuse('already_exists', `The fact ${change.factId} is already archived.`);
       }
       await runStatement(client, STATEMENTS.insertArchive, {
@@ -709,10 +702,12 @@ async function applyChange(
         refuse('not_found', `The fact ${change.factId} does not exist.`);
       const [open] = await queryRows<{ id: string }>(client, STATEMENTS.openArchive, {
         factId: change.factId,
+        namespace,
       });
       if (open === undefined) refuse('already_exists', `The fact ${change.factId} is not archived.`);
       await runStatement(client, STATEMENTS.closeArchive, {
         id: open.id,
+        namespace,
         unarchivedAt: changeSet.occurredAt,
       });
       return { archiveId: open.id };
@@ -722,7 +717,7 @@ async function applyChange(
       if (await found(client, STATEMENTS.isVerificationIdUsed, { id: verification.id })) {
         refuse('already_exists', `The identifier ${verification.id} is already used by a verification.`);
       }
-      await requireLiveFact(client, verification.factId, namespace);
+      await requireLiveFact(scope, verification.factId);
       await runStatement(client, STATEMENTS.insertVerification, { ...verification });
       return { verificationId: verification.id };
     }

@@ -12,6 +12,7 @@ import {
   TimestampSchema,
 } from '@kronomind/core';
 import { splitKeywordTerms } from './build-keyword-query.ts';
+import { invalidLimit } from './invalid-limit.ts';
 import type { EmbeddingModel } from './embedding-model.ts';
 import type { ListFactsShape } from './create-reads.ts';
 import {
@@ -72,7 +73,7 @@ const SOURCE_COLUMNS =
  * The SQL of `listFacts` for one combination of filters, as the SQLite store builds it. Every
  * value is a bound parameter. Ties are ordered by `seq`, which orders rows as SQLite's rowid does.
  */
-export function buildPostgresListFactsSql(shape: ListFactsShape): string {
+function buildPostgresListFactsSql(shape: ListFactsShape): string {
   const conditions = ['f.namespace = @namespace'];
   if (shape.hasSubject) conditions.push(`f.subject_entity_id IN (${sameEntityIds('@subjectEntityId')})`);
   if (shape.hasPredicate) conditions.push('f.predicate = @predicate');
@@ -104,10 +105,6 @@ function listFactsStatementName(shape: ListFactsShape): string {
     .map((flag) => (flag ? '1' : '0'))
     .join('');
   return `list_facts_${flags}_${shape.time}`;
-}
-
-function invalidLimit(): Result<never> {
-  return err('invalid_input', 'The limit must be a whole number of at least 1.');
 }
 
 /** The value bound to `@access`: null with no caller, else the caller's labels. */
@@ -265,7 +262,7 @@ const STATEMENTS = {
   openArchives: postgresStatement(
     'open_archives',
     `SELECT fact_id, archived_at FROM fact_archive
-     WHERE unarchived_at IS NULL AND fact_id = ANY (@factIds::text[])`,
+     WHERE namespace = @namespace AND unarchived_at IS NULL AND fact_id = ANY (@factIds::text[])`,
   ),
 } as const;
 
@@ -328,6 +325,7 @@ export function createPostgresReads(db: PostgresQueryable, embeddingModel: Embed
       annotationsOf.set(row.fact_id, linked);
     }
     const archives = await queryRows<{ fact_id: string; archived_at: string }>(db, STATEMENTS.openArchives, {
+      namespace,
       factIds,
     });
     const archivedAt = new Map(archives.map((row) => [row.fact_id, TimestampSchema.parse(row.archived_at)]));

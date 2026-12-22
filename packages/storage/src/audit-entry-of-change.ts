@@ -1,6 +1,5 @@
-// What both stores' commits share: the audit action and target of each change, and the refusal
-// that a commit throws to roll its transaction back.
-import { type AuditAction, type AuditEntry, type Change, err, type Failure } from '@kronomind/core';
+// The audit entry that each change of a change set writes, as both stores' commits write it.
+import type { AuditAction, AuditEntry, Change } from '@kronomind/core';
 
 const ACTION_OF_CHANGE: {
   readonly [Kind in Exclude<
@@ -26,7 +25,7 @@ const ACTION_OF_CHANGE: {
 };
 
 /** What happened to the target of a change. A purge's action depends on what it purged. */
-export function actionOf(change: Change): AuditAction {
+function actionOf(change: Change): AuditAction {
   if (change.kind === 'purge_content')
     return change.targetKind === 'source' ? 'source.purged' : 'fact.purged';
   if (change.kind === 'decide_proposal' || change.kind === 'decide_merge_proposal')
@@ -35,7 +34,7 @@ export function actionOf(change: Change): AuditAction {
 }
 
 /** The row an audit entry of a change is about. */
-export function targetOf(change: Change): {
+function targetOf(change: Change): {
   readonly targetKind: AuditEntry['targetKind'];
   readonly targetId: string;
 } {
@@ -80,16 +79,11 @@ export function targetOf(change: Change): {
   }
 }
 
-/** A refusal of one change. Thrown inside the transaction to roll it back, then returned. */
-export class Refusal extends Error {
-  readonly failure: Failure;
-  constructor(failure: Failure) {
-    super(failure.error.message);
-    this.failure = failure;
-  }
-}
-
-/** Refuses a change: throws inside the transaction, which rolls it back. */
-export function refuse(...args: Parameters<typeof err>): never {
-  throw new Refusal(err(...args));
+/** What an audit entry says of one change: what happened, and to which row. */
+export function auditEntryOf(change: Change): {
+  readonly action: AuditAction;
+  readonly targetKind: AuditEntry['targetKind'];
+  readonly targetId: string;
+} {
+  return { action: actionOf(change), ...targetOf(change) };
 }

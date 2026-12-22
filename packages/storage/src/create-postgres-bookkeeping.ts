@@ -1,6 +1,4 @@
 import {
-  type Caller,
-  CallerSchema,
   type CallerToken,
   err,
   FactUsageSchema,
@@ -13,52 +11,11 @@ import {
 } from '@kronomind/core';
 import type pg from 'pg';
 import { postgresStatement, queryRows, runStatement } from './postgres-statement.ts';
+import { type CallerRow, type ReadRecordRow, toCaller, toReadRecord } from './row-mappers.ts';
 
 // What a Postgres store writes outside `commit`, as the SQLite store does: callers and their
 // tokens (FL-106), the read log (FL-109) and fact usage (FL-055). None of it is memory, so none of
 // it builds a change set or writes an audit entry.
-
-type CallerRow = {
-  readonly id: string;
-  readonly namespace: string;
-  readonly name: string;
-  readonly access_labels: string;
-  readonly created_at: string;
-  readonly revoked_at: string | null;
-};
-
-type ReadRecordRow = {
-  readonly id: string;
-  readonly namespace: string;
-  readonly caller_id: string | null;
-  readonly read_at: string;
-  readonly kind: string;
-  readonly outcome: string;
-  readonly fact_ids: string;
-};
-
-function toCaller(row: CallerRow): Caller {
-  return CallerSchema.parse({
-    id: row.id,
-    namespace: row.namespace,
-    name: row.name,
-    accessLabels: JSON.parse(row.access_labels),
-    createdAt: row.created_at,
-    revokedAt: row.revoked_at,
-  });
-}
-
-function toReadRecord(row: ReadRecordRow): ReadRecord {
-  return ReadRecordSchema.parse({
-    id: row.id,
-    namespace: row.namespace,
-    callerId: row.caller_id,
-    readAt: row.read_at,
-    kind: row.kind,
-    outcome: row.outcome,
-    factIds: JSON.parse(row.fact_ids),
-  });
-}
 
 const STATEMENTS = {
   insertCaller: postgresStatement(
@@ -106,7 +63,8 @@ const STATEMENTS = {
   ),
   tokensOf: postgresStatement(
     'b_tokens_of',
-    'SELECT id, created_at, revoked_at FROM caller_token WHERE caller_id = @callerId ORDER BY created_at, id COLLATE "C"',
+    `SELECT id, created_at, revoked_at FROM caller_token WHERE caller_id = @callerId AND namespace = @namespace
+     ORDER BY created_at, id COLLATE "C"`,
   ),
   insertRead: postgresStatement(
     'b_insert_read',
@@ -176,12 +134,17 @@ const isFound = async (rows: Promise<unknown[]>) => (await rows).length > 0;
  * driver throws; the caller turns that into `storage_failed`.
  */
 export function createPostgresBookkeeping(pool: pg.Pool) {
-  const revoke = async (
-    statement: (typeof STATEMENTS)['caller'],
-    query: { id: string; namespace: string },
-    what: string,
-    run: () => Promise<unknown>,
-  ): Promise<Result<null>> => {
+  const revoke = async ({
+    statement,
+    query,
+    what,
+    run,
+  }: {
+    readonly statement: (typeof STATEMENTS)['caller'];
+    readonly query: { id: string; namespace: string };
+    readonly what: string;
+    readonly run: () => Promise<unknown>;
+  }): Promise<Result<null>> => {
     const [found] = await queryRows<{ revoked_at: string | null }>(pool, statement, query);
     if (found === undefined) return err('not_found', `No ${what} in this namespace.`);
     if (found.revoked_at !== null) return err('already_invalidated', `The ${what} is already revoked.`);
@@ -233,21 +196,21 @@ export function createPostgresBookkeeping(pool: pg.Pool) {
     },
 
     revokeCaller(input: Parameters<MemoryStore['revokeCaller']>[0]) {
-      return revoke(
-        STATEMENTS.caller,
-        { id: input.callerId, namespace: input.namespace },
-        `caller ${input.callerId}`,
-        () => runStatement(pool, STATEMENTS.revokeCaller, { ...input }),
-      );
+      return revoke({
+        statement: STATEMENTS.caller,
+        query: { id: input.callerId, namespace: input.namespace },
+        what: `caller ${input.callerId}`,
+        run: () => runStatement(pool, STATEMENTS.revokeCaller, { ...input }),
+      });
     },
 
     revokeCallerToken(input: Parameters<MemoryStore['revokeCallerToken']>[0]) {
-      return revoke(
-        STATEMENTS.token,
-        { id: input.tokenId, namespace: input.namespace },
-        `caller token ${input.tokenId}`,
-        () => runStatement(pool, STATEMENTS.revokeToken, { ...input }),
-      );
+      return revoke({
+        statement: STATEMENTS.token,
+        query: { id: input.tokenId, namespace: input.namespace },
+        what: `caller token ${input.tokenId}`,
+        run: () => runStatement(pool, STATEMENTS.revokeToken, { ...input }),
+      });
     },
 
     async listCallers(query: Parameters<MemoryStore['listCallers']>[0]) {
@@ -258,7 +221,7 @@ export function createPostgresBookkeeping(pool: pg.Pool) {
         const tokens = await queryRows<{ id: string; created_at: string; revoked_at: string | null }>(
           pool,
           STATEMENTS.tokensOf,
-          { callerId: row.id },
+          { callerId: row.id, namespace: query.namespace },
         );
         listed.push({
           caller: toCaller(row),

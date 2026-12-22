@@ -1,27 +1,6 @@
 import { err, type MemoryStore, ok, type ReadRecord, ReadRecordSchema, type Result } from '@kronomind/core';
 import type { Database } from 'better-sqlite3';
-
-type ReadRecordRow = {
-  readonly id: string;
-  readonly namespace: string;
-  readonly caller_id: string | null;
-  readonly read_at: string;
-  readonly kind: string;
-  readonly outcome: string;
-  readonly fact_ids: string;
-};
-
-function toReadRecord(row: ReadRecordRow): ReadRecord {
-  return ReadRecordSchema.parse({
-    id: row.id,
-    namespace: row.namespace,
-    callerId: row.caller_id,
-    readAt: row.read_at,
-    kind: row.kind,
-    outcome: row.outcome,
-    factIds: JSON.parse(row.fact_ids),
-  });
-}
+import { type ReadRecordRow, toReadRecord } from './row-mappers.ts';
 
 type ListQuery = Parameters<MemoryStore['listReadRecords']>[0];
 

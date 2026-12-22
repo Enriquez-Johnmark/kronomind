@@ -12,7 +12,8 @@ import {
   type Result,
 } from '@kronomind/core';
 import type { Database } from 'better-sqlite3';
-import { actionOf, Refusal, refuse, targetOf } from './change-audit.ts';
+import { auditEntryOf } from './audit-entry-of-change.ts';
+import { Refusal, refuse } from './refusal.ts';
 import { LATEST_CONFIDENCE } from './confidence-columns.ts';
 import { resolvedEntityId, sameEntityIds } from './entity-resolution-sql.ts';
 import { type EmbeddingModel, toBlob } from './embedding-model.ts';
@@ -709,8 +710,7 @@ export function createCommit(
         namespace: changeSet.namespace,
         operationId: changeSet.operationId,
         operation: changeSet.operation,
-        action: actionOf(change),
-        ...targetOf(change),
+        ...auditEntryOf(change),
         trigger: changeSet.trigger,
         reasonCode: changeSet.reasonCode,
         sourceId: changeSet.explainedBySourceId,

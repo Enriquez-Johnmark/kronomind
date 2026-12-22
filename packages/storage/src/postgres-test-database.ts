@@ -1,6 +1,7 @@
 // Helpers for the Postgres tests (ADR 0039, 6): the database to test on, and a new schema for each
 // store, dropped after the test. Not a test file, and not exported by the package.
 import pg from 'pg';
+import { dropPostgresSchema } from './drop-postgres-schema.ts';
 
 /**
  * The database the Postgres tests run on, from `KRONOMIND_TEST_POSTGRES_URL`, or null when none is
@@ -36,7 +37,8 @@ export async function queryTestDatabase(
 
 /** Drops every schema the helpers named so far. Call after each test, once its stores are closed. */
 export async function dropTestSchemas(): Promise<void> {
-  for (const name of createdSchemas.splice(0)) {
-    await queryTestDatabase(`DROP SCHEMA IF EXISTS "${name}" CASCADE`);
+  if (POSTGRES_TEST_URL === null) return;
+  for (const schema of createdSchemas.splice(0)) {
+    await dropPostgresSchema({ connectionString: POSTGRES_TEST_URL, schema });
   }
 }

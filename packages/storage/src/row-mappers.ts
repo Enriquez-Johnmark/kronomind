@@ -5,6 +5,8 @@ import {
   AnnotationSchema,
   type AuditEntry,
   AuditEntrySchema,
+  type Caller,
+  CallerSchema,
   type Entity,
   type EntityMerge,
   EntityMergeSchema,
@@ -17,6 +19,8 @@ import {
   FeedbackSchema,
   type ProposedChange,
   ProposedChangeSchema,
+  type ReadRecord,
+  ReadRecordSchema,
   type Source,
   SourceSchema,
 } from '@kronomind/core';
@@ -321,5 +325,51 @@ export function toEntityMergeProposal(row: EntityMergeProposalRow): EntityMergeP
     proposedAt: row.proposed_at,
     state: row.state,
     decidedAt: row.decided_at,
+  });
+}
+
+/** A row of `caller`, as both stores read it. */
+export type CallerRow = {
+  readonly id: string;
+  readonly namespace: string;
+  readonly name: string;
+  readonly access_labels: string;
+  readonly created_at: string;
+  readonly revoked_at: string | null;
+};
+
+/** A caller from its row; its access labels are a JSON array. */
+export function toCaller(row: CallerRow): Caller {
+  return CallerSchema.parse({
+    id: row.id,
+    namespace: row.namespace,
+    name: row.name,
+    accessLabels: JSON.parse(row.access_labels),
+    createdAt: row.created_at,
+    revokedAt: row.revoked_at,
+  });
+}
+
+/** A row of `read_record`, as both stores read it. */
+export type ReadRecordRow = {
+  readonly id: string;
+  readonly namespace: string;
+  readonly caller_id: string | null;
+  readonly read_at: string;
+  readonly kind: string;
+  readonly outcome: string;
+  readonly fact_ids: string;
+};
+
+/** A read record from its row; its fact identifiers are a JSON array. */
+export function toReadRecord(row: ReadRecordRow): ReadRecord {
+  return ReadRecordSchema.parse({
+    id: row.id,
+    namespace: row.namespace,
+    callerId: row.caller_id,
+    readAt: row.read_at,
+    kind: row.kind,
+    outcome: row.outcome,
+    factIds: JSON.parse(row.fact_ids),
   });
 }
