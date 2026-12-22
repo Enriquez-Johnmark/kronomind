@@ -15,3 +15,5 @@ export {
   PATH_VALUED_PREDICATES,
   softwareDevelopmentDomain,
 } from './software-development-domain.ts';
+export type { DependencyVersion } from './read-dependency-version.ts';
+export { describeDependencyVersion, readDependencyVersion } from './read-dependency-version.ts';

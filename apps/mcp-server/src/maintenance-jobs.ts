@@ -4,9 +4,11 @@ import {
   findSymbolNames,
   PATH_VALUED_PREDICATES,
   recordCodebaseMap,
+  describeDependencyVersion,
+  readDependencyVersion,
 } from '@kronomind/adapters';
 import { type LlmClient, ok, type Result } from '@kronomind/core';
-import { checkForSecrets, describeDependencyVersion, readDependencyVersion } from '@kronomind/graph-rag';
+import { checkForSecrets } from '@kronomind/graph-rag';
 import {
   archiveUnusedFacts,
   createLlmVerificationRung,
