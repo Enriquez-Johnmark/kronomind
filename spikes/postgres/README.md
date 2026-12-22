@@ -1,6 +1,6 @@
 # Spike: the Postgres facts of EPIC-10
 
-Throwaway checks for [EPIC-10](../../docs/roadmap/epics/EPIC-10.md). It is not the implementation.
+Throwaway checks for [EPIC-10](../../docs/roadmap/epics/EPIC-10.md) (`spike.mjs`) and [EPIC-18](../../docs/roadmap/epics/EPIC-18.md) (`recall.mjs`, `keyword.mjs`). They are not the implementation.
 
 ## Question
 
@@ -49,3 +49,57 @@ What follows from it:
 - **P5:** `pg_advisory_xact_lock(hashtextextended(namespace, 0))` makes a second commit on the same namespace wait until the first ends, and leaves other namespaces alone. Two namespaces can share a hash; they then take turns, which is slower, never wrong.
 - **P6:** with the `simple` configuration, one `phraseto_tsquery` per term, joined with `|`, and empty phrases left out, the lane matches as the FTS5 query does: any term, a hyphenated term as a phrase, case folded, and no character read as syntax. It does not remove diacritics, as FTS5's default tokeniser does. Ranking uses `ts_rank_cd`, not BM25.
 - **P7:** `<=>` is the cosine distance, in single precision, as `vec_distance_cosine` is. A `vector` column without a size takes vectors of any size, and comparing two sizes is an error, so the store refuses a vector whose size differs before it queries, as SQLite does.
+
+## Recall at 100,000 facts (EPIC-18, FL-131)
+
+### Question
+
+On 2026-12-22 the benchmark measured recall on Postgres at a p95 of 815 ms at 100,000 facts, against REQ-35's 500 ms (Q-93). What makes it fast enough, keeping exact results if possible?
+
+### How to run
+
+`recall.mjs` builds 100,000 invented rows of the vector lane's tables in a schema of its own, with random vectors of length 1 and one fact in ten no longer believed, times the lane's query shape with each option over 30 questions, three runs each, and drops the schema:
+
+```sh
+PGUSER=kronomind PGPASSWORD=... KRONOMIND_TEST_POSTGRES_URL=postgres://127.0.0.1:5433/db node recall.mjs
+```
+
+`keyword.mjs` times the keyword lane's ranking on a schema that the benchmark's own generator loaded through the store, named as its argument, with the benchmark's five questions, best of three each.
+
+### Results
+
+Same machine and versions as above, 2026-12-22. `recall.mjs`, in milliseconds, three runs:
+
+```
+exact cosine, tie broken by seq (the store today)          p50 194.2 p95 206.9 | p50 181.0 p95 195.3 | p50 196.6 p95 220.7
+exact cosine, no workers                                   p50 431.4 p95 620.6 | p50 342.0 p95 468.8 | p50 339.8 p95 473.2
+exact cosine, 4 workers                                    p50 184.1 p95 197.6 | p50 180.1 p95 196.1 | p50 167.0 p95 175.9
+exact inner product, tie broken by seq                     p50 173.9 p95 203.2 | p50 175.7 p95 187.8 | p50 174.5 p95 228.9
+exact inner product, 4 workers                             p50 182.5 p95 216.1 | p50 197.5 p95 203.7 | p50 189.2 p95 204.4
+exact inner product on halfvec, tie broken by seq          p50 139.3 p95 187.8 | p50 168.9 p95 176.5 | p50 167.8 p95 212.5
+Inner product ranks as cosine does, on all 30 questions: true
+HNSW index built in 139.6 s.
+HNSW plan uses the index: true
+HNSW, iterative strict_order, ef_search 40                 p50 12.5 p95 28.9 | p50 11.1 p95 27.3 | p50 10.2 p95 24.3
+  of the exact nearest 50: 5.8%; every answer has 50: true
+HNSW, iterative strict_order, ef_search 100                p50 9.7 p95 10.9 | p50 10.5 p95 14.3 | p50 11.3 p95 13.6
+  of the exact nearest 50: 11.6%; every answer has 50: true
+HNSW, iterative relaxed_order, ef_search 100               p50 11.3 p95 13.7 | p50 9.8 p95 12.0 | p50 10.3 p95 12.9
+  of the exact nearest 50: 11.6%; every answer has 50: true
+```
+
+A profile of the store's recall on the benchmark's own five questions, with the real embedder and statistics gathered, gave as medians: the vector lane 370 ms, the keyword lane 309 ms (up to 567), the graph lane 44 ms, the embedding 11 ms. Both lanes also computed every column of every row they sorted, the per-row confidence subquery included, before keeping their 50. Choosing the 50 first and reading their columns after, with no change to the results (the contract suite passed), gave 147 ms and 217 ms (up to 440).
+
+`keyword.mjs`, best of three, in milliseconds, for the five questions; three of them match 35,000 to 45,000 of the 100,000 facts:
+
+```
+rank_cd    8 352 541 86 255
+rank       7 39 54 23 37
+```
+
+What follows from it:
+
+- **The lane's query, not the distance, was most of the cost:** choosing the facts before reading their columns took the vector lane from 370 to 147 ms with the same results.
+- **`ts_rank_cd` is the keyword lane's cost** when common words match most facts; `ts_rank` is about ten times faster there. It ranks differently, so the retrieval eval decides (FL-134).
+- **No exact option gains much more:** inner product ranks as cosine does but saves little; Postgres already scans with its default two workers, since none is twice as slow and four no faster on 4 cores; half precision saves little and changes distances.
+- **HNSW is fast but, on random vectors, returns only 6 to 12% of the exact nearest 50.** Random vectors are its worst case, so this says little about real embeddings; but it is not needed, and its results would differ from SQLite's.
