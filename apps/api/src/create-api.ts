@@ -1,5 +1,7 @@
 import {
   ANNOTATION_KINDS,
+  approveEntityMergeProposal,
+  approveProposedChange,
   type Caller,
   digestToken,
   type ErrorCode,
@@ -7,10 +9,13 @@ import {
   type Namespace,
   NamespaceSchema,
   type OperationDeps,
+  rejectEntityMergeProposal,
+  rejectProposedChange,
 } from '@kronomind/core';
 import {
   annotateFact,
   getFactHistory,
+  listPendingMergeProposals,
   listPendingProposals,
   recall,
   recordStructuredFacts,
@@ -272,6 +277,65 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
       },
       200,
     );
+  });
+
+  // ADR 0042: a person decides through the API as through the command, with the trigger `person`;
+  // core refuses a caller that is not an approver, or whose request made the proposal.
+  const decision = (c: Context<ApiEnv>) => ({
+    namespace: c.get('namespace'),
+    proposalId: c.req.param('proposalId') ?? '',
+    trigger: 'person' as const,
+  });
+
+  app.post('/n/:namespace/proposals/:proposalId/approve', async (c) => {
+    const approved = await approveProposedChange(forCaller(deps, c.get('caller')), decision(c));
+    if (!approved.ok) return answerError(c, approved.error);
+    return c.json(
+      { changed_fact_id: approved.value.changedFactId, new_fact_id: approved.value.newFactId },
+      200,
+    );
+  });
+
+  app.post('/n/:namespace/proposals/:proposalId/reject', async (c) => {
+    const rejected = await rejectProposedChange(forCaller(deps, c.get('caller')), decision(c));
+    if (!rejected.ok) return answerError(c, rejected.error);
+    return c.json({ proposal_id: rejected.value.proposalId, decision: 'rejected' }, 200);
+  });
+
+  app.get('/n/:namespace/merge-proposals', async (c) => {
+    const pending = await listPendingMergeProposals(forCaller(deps, c.get('caller')), {
+      namespace: c.get('namespace'),
+    });
+    if (!pending.ok) return answerError(c, pending.error);
+    const entityOutput = ({ id, type, name }: { id: string; type: string; name: string }) => ({
+      id,
+      type,
+      name,
+    });
+    return c.json(
+      {
+        merge_proposals: pending.value.proposals.map(({ proposal, fromEntity, intoEntity }) => ({
+          proposal_id: proposal.id,
+          proposed_at: proposal.proposedAt,
+          reason_code: proposal.reasonCode,
+          from_entity: entityOutput(fromEntity),
+          into_entity: entityOutput(intoEntity),
+        })),
+      },
+      200,
+    );
+  });
+
+  app.post('/n/:namespace/merge-proposals/:proposalId/approve', async (c) => {
+    const approved = await approveEntityMergeProposal(forCaller(deps, c.get('caller')), decision(c));
+    if (!approved.ok) return answerError(c, approved.error);
+    return c.json({ merge_id: approved.value.mergeId }, 200);
+  });
+
+  app.post('/n/:namespace/merge-proposals/:proposalId/reject', async (c) => {
+    const rejected = await rejectEntityMergeProposal(forCaller(deps, c.get('caller')), decision(c));
+    if (!rejected.ok) return answerError(c, rejected.error);
+    return c.json({ proposal_id: rejected.value.proposalId, decision: 'rejected' }, 200);
   });
 
   return app;
