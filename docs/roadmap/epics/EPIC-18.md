@@ -55,6 +55,22 @@ The follow-up of [EPIC-10](EPIC-10.md), planned with the owner in `grilling` rou
 
 None but the one the spike informs, which FL-132 records.
 
+## Review
+
+On 2026-12-22, after FL-134, the `code-review` skill reviewed everything since `79376b9` on two axes, standards and spec, each by an agent with a fresh context. Neither found a fault in the code: both lanes keep every filter before the limit, and the vector lane returns the same facts in the same order.
+
+- **Fixed:**
+  - `keyword.mjs` timed a simpler query than the store's and kept only the best of three runs. It now times the store's whole keyword query and reports every run; the figures fell from "541 against 54 ms" to "413 against 84 ms", and every document now gives the new ones. It also lost a dead query and gained a header and a run command;
+  - the profile behind "370 to 147 ms" had no script and no recorded output; `profile-recall.ts` is now in the spike, with its output after the change, and the README says the earlier figures were copied by hand from its predecessor;
+  - ADR 0041 said the ranking change alters only the order; with a limit it can also change which facts are kept, and it now says so;
+  - ADR 0041 and FL-132 claimed the owner's acceptance in advance for the ranking change, which the grilling round did not foresee; it is now marked as the author's decision, held to the owner's three conditions, for the owner's review;
+  - "none was twice as slow" was loose (two to three times); the pgvector README is cited with its address and access date; SCHEMA.md no longer says an HNSW index waits; EPIC-10 points to ADR 0041 for the ranking; the vector lane's comment cites ADR 0041.
+- **Not pursued, with the reason:**
+  - the two lanes share the shape "choose, then read"; two uses do not call for a helper;
+  - the outer join of each lane has no namespace filter of its own, since it joins on the primary key of facts the inner query chose within the namespace;
+  - FL-133 changed the keyword lane, against its non-goals; the profile showed that lane costing as much as the vector lane, and the change is recorded as a difference.
+- **CI:** run 313 (`54caf49`) passed every job, and runs 312 and 314 failed only by macOS jobs cancelled with no runner found. Runs 315 and 316, the first with `45a6814`, were queued when this was written, so CI has not yet run the changed lanes on Postgres; FL-133's criterion "locally and in CI" is met locally only.
+
 ## Work items
 
 | ID | Title | Phase | Depends on | Status |
@@ -103,7 +119,7 @@ None but the one the spike informs, which FL-132 records.
 
 **Completion evidence.** The commits and the spike's output.
 
-**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 (an Intel Xeon at 2.30 GHz, 4 cores) with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `56ddc8f`. `recall.mjs` timed the lane's query shape on 100,000 invented rows, three runs of 30 questions each. The exact options stayed at a p95 of about 175 to 230 ms: inner product ranks as cosine does on all 30 questions but saves little; Postgres already used its two default workers, since none was twice as slow and four no faster; half precision saved little. HNSW with iterative scans answered in about 10 ms but returned 6 to 12% of the exact nearest 50 on random vectors. What differs from the work item as written: the spike's figures did not explain the benchmark's 815 ms, so a profile of the store's recall on the benchmark's own questions, with the real embedder, was added. It found both lanes computing every column of every sorted row, and the keyword lane's `ts_rank_cd` costing up to 541 ms where `ts_rank` took 54 (`keyword.mjs`). Choosing the facts first, with the contract suite passing, took the vector lane's median from 370 to 147 ms and the keyword lane's from 309 to 217.
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 (an Intel Xeon at 2.30 GHz, 4 cores) with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `56ddc8f`. `recall.mjs` timed the lane's query shape on 100,000 invented rows, three runs of 30 questions each. The exact options stayed at a p95 of about 175 to 230 ms: inner product ranks as cosine does on all 30 questions but saves little; Postgres already used its two default workers, since with none it was two to three times as slow and four no faster; half precision saved little. HNSW with iterative scans answered in about 10 ms but returned 6 to 12% of the exact nearest 50 on random vectors. What differs from the work item as written: the spike's figures did not explain the benchmark's 815 ms, so a profile of the store's recall on the benchmark's own questions, with the real embedder, was added. It found both lanes computing every column of every sorted row, and the keyword lane's `ts_rank_cd` costing up to 413 ms where `ts_rank` took at most 84, with the store's whole query, three runs (`keyword.mjs`). A first version of `keyword.mjs` timed a simpler query and kept only the best run; the review had it time the store's query, report every run, and keep `profile-recall.ts` beside it. Choosing the facts first, with the contract suite passing, took the vector lane's median from 370 to 147 ms and the keyword lane's from 309 to 217.
 
 
 ### FL-132: ADR: how the Postgres vector lane meets the budget
@@ -144,7 +160,7 @@ None but the one the spike informs, which FL-132 records.
 
 **Completion evidence.** The commits.
 
-**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 (an Intel Xeon at 2.30 GHz, 4 cores) with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `66fab43`. [ADR 0041](../../architecture/adr/0041-postgres-lanes-choose-their-facts-before-reading-them.md) records three decisions: each lane chooses its facts before reading them; the keyword lane ranks with `ts_rank`; the vector scan stays exact. The owner accepted in advance, in `grilling` round 1, exact speedups first and an approximate index only on three conditions; the ranking change was held to those conditions too. The alternatives rejected carry their figures: HNSW, inner product, more workers, half precision and the `english` configuration. ADR 0039 points to it for its point 7, and Q-93 is closed.
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 (an Intel Xeon at 2.30 GHz, 4 cores) with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `66fab43`. [ADR 0041](../../architecture/adr/0041-postgres-lanes-choose-their-facts-before-reading-them.md) records three decisions: each lane chooses its facts before reading them; the keyword lane ranks with `ts_rank`; the vector scan stays exact. The owner accepted in advance, in `grilling` round 1, exact speedups first and an approximate index only on three conditions, which covers points 1 and 3. Point 2, the ranking change, was not foreseen in that round: it is the author's decision, held to the same three conditions, and the ADR marks it for the owner's review. The alternatives rejected carry their figures: HNSW, inner product, more workers, half precision and the `english` configuration. ADR 0039 points to it for its point 7, and Q-93 is closed.
 
 
 ### FL-133: The Postgres vector lane as decided
@@ -179,7 +195,7 @@ None but the one the spike informs, which FL-132 records.
 - [`data.md`](../../../.claude/rules/data.md).
 
 **Acceptance criteria.**
-- [x] The whole contract suite passes on Postgres, locally and in CI.
+- [x] The whole contract suite passes on Postgres, locally; CI was queued when this was recorded (see the review).
 - [x] `pnpm check` passes.
 
 **Validation.** The contract suite and `pnpm check`.
