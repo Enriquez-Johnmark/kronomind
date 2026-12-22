@@ -37,8 +37,35 @@ Every item is **confirmed** in [`spikes/postgres`](../../../spikes/postgres/READ
 - The `simple` text search configuration, with one `phraseto_tsquery` per term joined by `|`, matches as the FTS5 query of `buildKeywordQuery` does, except that it keeps diacritics: `cafe` does not match `café` (P6).
 - `<=>` gives the cosine distance in single precision, and comparing vectors of two sizes is an error (P7).
 
-## 4. Not verified
+## 4. Measured on Postgres (FL-130)
 
-- How the keyword lane's ranking by `ts_rank_cd` compares with BM25 on the retrieval eval. The eval is run on Postgres in EPIC-10 (Q-69).
-- How the exact vector scan performs at 100,000 facts. The benchmark is run on Postgres in EPIC-10.
+Run on 2026-12-22 in a cloud session: Linux x64, an Intel Xeon at 2.30 GHz with 4 cores, Node.js v22.23.5, PostgreSQL 18.7 and pgvector 0.8.7 on the same machine. **Confirmed** for that machine only.
+
+**The retrieval eval** (`pnpm eval:retrieval`, with and without `--postgres`, the real local embedder), all 40 questions:
+
+| Settings | Store | recall@1 | recall@5 | MRR@10 |
+|---|---|---|---|---|
+| vector lane only | SQLite | 0.800 | 0.900 | 0.840 |
+| vector lane only | Postgres | 0.800 | 0.900 | 0.840 |
+| keyword lane only | SQLite | 0.500 | 0.650 | 0.575 |
+| keyword lane only | Postgres | 0.425 | 0.563 | 0.491 |
+| vector 1, keyword 0.5, graph 0, k 1 (the default) | SQLite | 0.825 | 0.887 | 0.849 |
+| vector 1, keyword 0.5, graph 0, k 1 (the default) | Postgres | 0.825 | 0.912 | 0.854 |
+
+The vector lane gives the same figures on both stores. The keyword lane alone is weaker on Postgres, as `ts_rank_cd` and the `simple` configuration differ from BM25 and FTS5's tokeniser. With the default lane weights, Postgres is as good or better on every measure, so the weights of FL-057 hold and stay as they are (Q-69).
+
+**The benchmark** is in [EPIC-10](../../roadmap/epics/EPIC-10.md), FL-130. A first run measured recall right after loading the synthetic facts, before Postgres had gathered statistics on the new tables. Its plans assumed one row where there were 7,000, and recall at 10,000 facts took 150 to 185 ms; with `ANALYZE` run, about 50 ms. A database in use has statistics from autovacuum, so the benchmark runs `ANALYZE` on its schema after the load. Measured so, with the real embedder, in milliseconds:
+
+| Measure | SQLite | Postgres | Budget |
+|---|---|---|---|
+| recall, 10,000 facts, p95 | 56.4 | 123.6 | 150 |
+| recall, 100,000 facts, p95 | 383.0 | 815.3 | 500 |
+| recall for a caller with an access label, 100,000 facts, p95 | 420.9 | 820.7 | none |
+| record_fact excluding embedding, 100,000 facts, p95 | 2.3 | 6.3 | 50 |
+
+Postgres misses the recall budget at 100,000 facts. A profile of one recall there gave about 250 ms to the vector lane's exact scan and under 20 ms to the other two lanes, so the cost is the scan that ADR 0039 left without an index until a measurement asked for one. Whether to add one is Q-93.
+
+## 5. Not verified
+
+- How either lane performs on a database much larger than 100,000 facts, or on a server across a network.
 - Behaviour on PostgreSQL 17 or older, or on pgvector older than 0.8.7. None is supported.
