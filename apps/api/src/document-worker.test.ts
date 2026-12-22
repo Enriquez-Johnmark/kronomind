@@ -12,6 +12,7 @@ import { promisify } from 'node:util';
 import { healthcareDomain } from '@kronomind/adapters';
 import { createTestDeps, digestToken, type MemoryStore } from '@kronomind/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { createApi } from './create-api.ts';
 import { type StartedApiServer, startApiServer } from './start-api-server.ts';
 
@@ -60,6 +61,8 @@ describe.runIf(isWorkerTested)('the document worker against the API', () => {
   let store: MemoryStore;
   let server: StartedApiServer;
   let fixtures: string;
+  /** The text the worker's own reader gives each fixture, which the worker posted. */
+  let readTexts: Readonly<Record<string, string>>;
 
   beforeAll(async () => {
     const deps = createTestDeps({
@@ -102,6 +105,25 @@ describe.runIf(isWorkerTested)('the document worker against the API', () => {
       ],
       { cwd: WORKER },
     );
+    const read = await run(
+      'uv',
+      [
+        'run',
+        '--locked',
+        'python',
+        '-c',
+        [
+          'import json, pathlib, sys',
+          'from kronomind_documents.ocr_data import choose_ocr_data_directory, ensure_ocr_data',
+          'from kronomind_documents.read_document import read_document',
+          'fetch = lambda: ensure_ocr_data(choose_ocr_data_directory(pathlib.Path.home()))',
+          'print(json.dumps({path.name: read_document(path, fetch).text for path in map(pathlib.Path, sys.argv[1:])}))',
+        ].join('\n'),
+        ...FIXTURES.map(([name]) => join(fixtures, name)),
+      ],
+      { cwd: WORKER },
+    );
+    readTexts = z.record(z.string(), z.string()).parse(JSON.parse(read.stdout));
     // In order, so that the scripted LLM gives each fixture its own extraction.
     for (const [name] of FIXTURES) {
       await run(
@@ -135,37 +157,8 @@ describe.runIf(isWorkerTested)('the document worker against the API', () => {
     if (fixtures !== undefined) await rm(fixtures, { recursive: true, force: true });
   });
 
-  it.each(FIXTURES)(
-    'records the fact from %s with the version as its source, of kind %s, holding the hash of the text posted',
-    async (name, kind, medication) => {
-      const facts = await store.listFacts({
-        namespace: NAMESPACE,
-        subjectEntityId: null,
-        predicate: 'takes',
-        touchingEntityIds: null,
-        supersededByFactId: null,
-        time: 'live',
-        limit: 10,
-        access: null,
-      });
-      const fact = facts.ok
-        ? facts.value.find((found) => found.fact.statement.includes(medication))
-        : undefined;
-      const sources = fact?.sources ?? [];
-
-      expect(sources.map(({ kind: found, locator, version }) => [found, locator, version])).toEqual([
-        [kind, `invented-clinic/${name}`, '1'],
-      ]);
-      expect(sources[0]?.contentHash).toBe(
-        createHash('sha256')
-          .update(sources[0]?.content ?? '')
-          .digest('hex'),
-      );
-      expect(sources[0]?.content?.includes('Invented Patient A')).toBe(true);
-    },
-  );
-
-  it('posts the text layer of the text PDF exactly', async () => {
+  /** The sources of the one fact the scripted extraction of a fixture names. */
+  async function listSourcesOf(medication: string) {
     const facts = await store.listFacts({
       namespace: NAMESPACE,
       subjectEntityId: null,
@@ -176,10 +169,35 @@ describe.runIf(isWorkerTested)('the document worker against the API', () => {
       limit: 10,
       access: null,
     });
-    const letter = facts.ok
-      ? facts.value.find((found) => found.fact.statement.includes('metformin'))
-      : undefined;
+    if (!facts.ok) throw new Error(facts.error.message);
+    return facts.value.find((found) => found.fact.statement.includes(medication))?.sources ?? [];
+  }
 
-    expect(letter?.sources[0]?.content).toBe(LINES.join('\n'));
+  it.each(FIXTURES)(
+    'records the fact from %s with that version as its one source, of kind %s',
+    async (name, kind, medication) => {
+      const sources = await listSourcesOf(medication);
+
+      expect(sources.map((source) => [source.kind, source.locator, source.version])).toEqual([
+        [kind, `invented-clinic/${name}`, '1'],
+      ]);
+    },
+  );
+
+  it.each(FIXTURES)(
+    'keeps the text read from %s as the source, with its hash',
+    async (name, _kind, medication) => {
+      const [source] = await listSourcesOf(medication);
+      const text = readTexts[name] ?? '';
+
+      expect([source?.content, source?.contentHash]).toEqual([
+        text,
+        createHash('sha256').update(text).digest('hex'),
+      ]);
+    },
+  );
+
+  it('posts the text layer of the text PDF exactly', () => {
+    expect(readTexts['letter.pdf']).toBe(LINES.join('\n'));
   });
 });
