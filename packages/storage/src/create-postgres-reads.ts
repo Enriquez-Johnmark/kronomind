@@ -161,26 +161,34 @@ const STATEMENTS = {
      WHERE a.namespace = @namespace AND a.target_kind = @targetKind AND a.target_id = @targetId ORDER BY a.id`,
   ),
   // The keyword lane (ADR 0039, 7): one phrase per term, joined with OR, empty phrases left out;
-  // the best match first by ts_rank_cd. The time predicate is in the same query, before the limit.
+  // the best match first by ts_rank (ADR 0041). The time predicate is in the same query, before the limit.
   byKeyword: postgresStatement(
     'facts_by_keyword',
     `WITH q AS (
        SELECT string_agg(phraseto_tsquery('simple', term)::text, ' | ')::tsquery AS query
        FROM unnest(@terms::text[]) AS term
        WHERE numnode(phraseto_tsquery('simple', term)) > 0)
+     , chosen AS MATERIALIZED (
+       SELECT f.id, f.seq, ts_rank(f.statement_tsv, q.query) AS rank
+       FROM fact f, q
+       WHERE f.statement_tsv @@ q.query AND f.namespace = @namespace AND ${TIME_PREDICATE} AND ${ARCHIVE_FILTER}
+         AND ${ACCESS_PREDICATE}
+       ORDER BY rank DESC, f.seq DESC LIMIT @limit)
      SELECT ${FACT_COLUMNS_AT_KNOWN_AT}
-     FROM fact f, q
-     WHERE f.statement_tsv @@ q.query AND f.namespace = @namespace AND ${TIME_PREDICATE} AND ${ARCHIVE_FILTER}
-       AND ${ACCESS_PREDICATE}
-     ORDER BY ts_rank_cd(f.statement_tsv, q.query) DESC, f.seq DESC LIMIT @limit`,
+     FROM chosen JOIN fact f ON f.id = chosen.id
+     ORDER BY chosen.rank DESC, chosen.seq DESC`,
   ),
   // The vector lane: an exact scan, nearest first, with the filters in the same query.
   byVector: postgresStatement(
     'facts_by_vector',
-    `SELECT ${FACT_COLUMNS_AT_KNOWN_AT}
-     FROM fact f JOIN fact_embedding e ON e.fact_id = f.id
-     WHERE f.namespace = @namespace AND ${TIME_PREDICATE} AND ${ARCHIVE_FILTER} AND ${ACCESS_PREDICATE}
-     ORDER BY e.embedding <=> @vector::vector, f.seq LIMIT @limit`,
+    `WITH chosen AS MATERIALIZED (
+       SELECT f.id, f.seq, e.embedding <=> @vector::vector AS distance
+       FROM fact f JOIN fact_embedding e ON e.fact_id = f.id
+       WHERE f.namespace = @namespace AND ${TIME_PREDICATE} AND ${ARCHIVE_FILTER} AND ${ACCESS_PREDICATE}
+       ORDER BY distance, f.seq LIMIT @limit)
+     SELECT ${FACT_COLUMNS_AT_KNOWN_AT}
+     FROM chosen JOIN fact f ON f.id = chosen.id
+     ORDER BY chosen.distance, chosen.seq`,
   ),
   factsOfSources: postgresStatement(
     'facts_of_sources',
