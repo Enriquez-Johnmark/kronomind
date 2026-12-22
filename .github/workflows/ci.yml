@@ -3,7 +3,7 @@ name: CI
 # Runs `pnpm check` on every push to main, on Linux and on macOS arm64, runs the tests again on
 # Linux with a Postgres database (the postgres job), and installs the packed server into an
 # empty directory on both and checks it (the clean-install job).
-# Two further jobs are started by hand from the Actions tab: the SQLite spikes on macOS arm64,
+# Two further jobs are started by hand from the Actions tab: the spikes on macOS arm64,
 # and `pnpm eval`, which runs the tests that need the real embedding model and the
 # performance benchmark. The eval job also runs once a week on a schedule, never on a push.
 on:
@@ -164,6 +164,13 @@ jobs:
       - name: Fact schema
         working-directory: spikes/fact-schema
         run: npm ci && node check.mjs
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.14.0
+          enable-cache: false
+      - name: Documents worker libraries (EPIC-19)
+        working-directory: spikes/documents
+        run: uv run --locked spike.py
 
   eval:
     name: eval
