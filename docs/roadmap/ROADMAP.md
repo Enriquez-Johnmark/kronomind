@@ -2,7 +2,7 @@
 
 The index of Kronomind's delivery plan: its phases, epics and work items, their dependencies and their status. Details of each work item are in its epic file. How to read and maintain this index is in [`README.md`](README.md); the requirements it traces to are in [`docs/product/REQUIREMENTS.md`](../product/REQUIREMENTS.md).
 
-**Status on 2026-12-22:** the first feature code exists. 134 of 134 work items are `Completed`: FL-001, FL-002, FL-003, FL-004, FL-005, FL-006, FL-007, FL-008, FL-009, FL-010, FL-011, FL-012, FL-013, FL-014, FL-015, FL-016, FL-017, FL-018, FL-019, FL-020, FL-021, FL-022, FL-023, FL-024, FL-025, FL-026, FL-027, FL-028, FL-029, FL-030, FL-031, FL-032, FL-033, FL-034, FL-035, FL-036, FL-037, FL-038, FL-039, FL-040, FL-041, FL-042, FL-043, FL-044, FL-045, FL-046, FL-047, FL-048, FL-049, FL-050, FL-051, FL-052, FL-053, FL-054, FL-055, FL-056, FL-057, FL-058, FL-059, FL-060, FL-061, FL-062, FL-063, FL-064, FL-065, FL-066, FL-067, FL-068, FL-069, FL-070, FL-071, FL-072, FL-073, FL-074, FL-075, FL-076, FL-077, FL-078, FL-079, FL-080, FL-081, FL-082, FL-083, FL-084, FL-085, FL-086, FL-087, FL-088, FL-089, FL-090, FL-091, FL-092, FL-093, FL-094, FL-095, FL-096, FL-097, FL-098, FL-099, FL-100, FL-101, FL-102, FL-103, FL-104, FL-105, FL-106, FL-107, FL-108, FL-109, FL-110, FL-111, FL-112, FL-113, FL-114, FL-115, FL-116, FL-117, FL-118, FL-119, FL-120, FL-121, FL-122, FL-123, FL-124, FL-125, FL-126, FL-127, FL-128, FL-129, FL-130, FL-131, FL-132, FL-133, FL-134. The rest are `Pending`. There are no dates in this plan.
+**Status on 2026-12-22:** the first feature code exists. 134 of 139 work items are `Completed`: FL-001, FL-002, FL-003, FL-004, FL-005, FL-006, FL-007, FL-008, FL-009, FL-010, FL-011, FL-012, FL-013, FL-014, FL-015, FL-016, FL-017, FL-018, FL-019, FL-020, FL-021, FL-022, FL-023, FL-024, FL-025, FL-026, FL-027, FL-028, FL-029, FL-030, FL-031, FL-032, FL-033, FL-034, FL-035, FL-036, FL-037, FL-038, FL-039, FL-040, FL-041, FL-042, FL-043, FL-044, FL-045, FL-046, FL-047, FL-048, FL-049, FL-050, FL-051, FL-052, FL-053, FL-054, FL-055, FL-056, FL-057, FL-058, FL-059, FL-060, FL-061, FL-062, FL-063, FL-064, FL-065, FL-066, FL-067, FL-068, FL-069, FL-070, FL-071, FL-072, FL-073, FL-074, FL-075, FL-076, FL-077, FL-078, FL-079, FL-080, FL-081, FL-082, FL-083, FL-084, FL-085, FL-086, FL-087, FL-088, FL-089, FL-090, FL-091, FL-092, FL-093, FL-094, FL-095, FL-096, FL-097, FL-098, FL-099, FL-100, FL-101, FL-102, FL-103, FL-104, FL-105, FL-106, FL-107, FL-108, FL-109, FL-110, FL-111, FL-112, FL-113, FL-114, FL-115, FL-116, FL-117, FL-118, FL-119, FL-120, FL-121, FL-122, FL-123, FL-124, FL-125, FL-126, FL-127, FL-128, FL-129, FL-130, FL-131, FL-132, FL-133, FL-134. The rest are `Pending`. There are no dates in this plan.
 
 ## Delivery phases
 
@@ -15,7 +15,7 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 | 2. Self-correction | New information that conflicts with a stored fact is resolved, or proposed for approval, at write time. Feedback is recorded and acted on. Content can be purged. | On the timeline scenarios in replay, the staleness rate and the false invalidation rate are 0 (FL-042). After a purge, the content cannot be read through any read method or query of the database (FL-061). Under the human-approval policy a change waits as a proposal until a person approves it with a command (FL-070). | 14 |
 | 3. Self-healing | A maintenance run verifies code facts against the repository without an LLM, merges duplicate entities, repairs anchors and archives unused facts. | On fixture repositories, with an LLM client that fails if called, a changed manifest version supersedes the stored fact (FL-062), and a deleted file or a missing function name flags it (FL-050, FL-071). A merge can be undone (FL-063). An archived fact is left out of recall and can be restored (FL-065, FL-073). | 17 |
 | 4. Generic core, Postgres and HTTP API | See [EPIC-10](epics/EPIC-10.md) | Defined when the phase is near | 26 |
-| 5. Document management | See [EPIC-11](epics/EPIC-11.md) | Defined when the phase is near | Not yet written |
+| 5. Approvals, organisations and documents | See [EPIC-11](epics/EPIC-11.md) | Defined when the phase is near | 5 |
 | 6. Domain adapters | See [EPIC-12](epics/EPIC-12.md) | Defined when the phase is near | 21 |
 
 ## Epics
@@ -32,7 +32,7 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 | [EPIC-08](epics/EPIC-08.md) | Self-correction | 2 | 13 | Completed |
 | [EPIC-09](epics/EPIC-09.md) | Self-healing | 3 | 14 | Completed |
 | [EPIC-10](epics/EPIC-10.md) | Generic core and Postgres | 4 | 9 | Completed |
-| [EPIC-11](epics/EPIC-11.md) | Document management | 5 | Written when the phase is near | Pending |
+| [EPIC-11](epics/EPIC-11.md) | Approvals and organisations | 5 | 5 | Pending |
 | [EPIC-12](epics/EPIC-12.md) | Domain adapters | 6 | Written when the phase is near | Pending |
 | [EPIC-13](epics/EPIC-13.md) | Healthcare proof on invented data | 6 | 8 | Completed |
 | [EPIC-14](epics/EPIC-14.md) | Clinical facts on invented data | 6 | 5 | Completed |
@@ -40,6 +40,7 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 | [EPIC-16](epics/EPIC-16.md) | Patient rights and patient identity on invented data | 6 | 8 | Completed |
 | [EPIC-17](epics/EPIC-17.md) | The caller of a change | 4 | 3 | Completed |
 | [EPIC-18](epics/EPIC-18.md) | Postgres recall within budget | 4 | 4 | Completed |
+| [EPIC-19](epics/EPIC-19.md) | Document management | 5 | Written when the phase is near | Pending |
 
 ## Work items
 
@@ -180,6 +181,16 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 | [FL-132](epics/EPIC-18.md#fl-132-adr-how-the-postgres-vector-lane-meets-the-budget) | ADR: how the Postgres vector lane meets the budget | EPIC-18 | FL-131 | Completed |
 | [FL-133](epics/EPIC-18.md#fl-133-the-postgres-vector-lane-as-decided) | The Postgres vector lane as decided | EPIC-18 | FL-132 | Completed |
 | [FL-134](epics/EPIC-18.md#fl-134-the-benchmark-the-eval-and-the-scenarios-on-postgres-again) | The benchmark, the eval and the scenarios on Postgres again | EPIC-18 | FL-133 | Completed |
+
+### Phase 5: Approvals, organisations and documents
+
+| ID | Title | Epic | Depends on | Status |
+|---|---|---|---|---|
+| [FL-135](epics/EPIC-11.md#fl-135-an-approver-caller-in-both-stores) | An approver caller in both stores | EPIC-11 | None | Pending |
+| [FL-136](epics/EPIC-11.md#fl-136-only-an-approver-decides-and-never-its-own-proposal) | Only an approver decides, and never its own proposal | EPIC-11 | FL-135 | Pending |
+| [FL-137](epics/EPIC-11.md#fl-137-routes-that-list-merge-proposals-and-decide-proposals) | Routes that list merge proposals and decide proposals | EPIC-11 | FL-136 | Pending |
+| [FL-138](epics/EPIC-11.md#fl-138-a-rejected-merge-is-never-merged-by-the-duplicate-job) | A rejected merge is never merged by the duplicate job | EPIC-11 | None | Pending |
+| [FL-139](epics/EPIC-11.md#fl-139-two-invented-organisations-and-a-second-clinicians-approval-through-the-api) | Two invented organisations and a second clinician's approval through the API | EPIC-11 | FL-137, FL-138 | Pending |
 
 ### Phase 6: Domain adapters
 
@@ -631,6 +642,23 @@ flowchart LR
   FL133 --> FL134
 ```
 
+### Phase 5
+
+```mermaid
+flowchart LR
+  subgraph EPIC11["EPIC-11 Approvals and organisations"]
+    FL135["FL-135"]
+    FL136["FL-136"]
+    FL137["FL-137"]
+    FL138["FL-138"]
+    FL139["FL-139"]
+  end
+  FL135 --> FL136
+  FL136 --> FL137
+  FL137 --> FL139
+  FL138 --> FL139
+```
+
 ### Phase 6
 
 ```mermaid
@@ -696,10 +724,10 @@ Work items grouped by how many steps of prerequisites lie behind them. Every ite
 
 | Step | Work items |
 |---|---|
-| 1 | FL-001, FL-088, FL-101, FL-102, FL-111, FL-113, FL-114, FL-119, FL-122, FL-124, FL-131 |
-| 2 | FL-002, FL-004, FL-040, FL-089, FL-103, FL-104, FL-105, FL-112, FL-117, FL-120, FL-123, FL-132 |
-| 3 | FL-005, FL-022, FL-030, FL-091, FL-106, FL-115, FL-121, FL-125, FL-133 |
-| 4 | FL-006, FL-013, FL-107, FL-116, FL-126, FL-134 |
+| 1 | FL-001, FL-088, FL-101, FL-102, FL-111, FL-113, FL-114, FL-119, FL-122, FL-124, FL-131, FL-135, FL-138 |
+| 2 | FL-002, FL-004, FL-040, FL-089, FL-103, FL-104, FL-105, FL-112, FL-117, FL-120, FL-123, FL-132, FL-136 |
+| 3 | FL-005, FL-022, FL-030, FL-091, FL-106, FL-115, FL-121, FL-125, FL-133, FL-137 |
+| 4 | FL-006, FL-013, FL-107, FL-116, FL-126, FL-134, FL-139 |
 | 5 | FL-007, FL-018, FL-019, FL-026, FL-108, FL-109, FL-118, FL-127 |
 | 6 | FL-012, FL-027, FL-056, FL-110, FL-128 |
 | 7 | FL-008, FL-011, FL-014, FL-020, FL-028, FL-029, FL-031, FL-032, FL-067, FL-129, FL-130 |
