@@ -40,6 +40,10 @@ _Avoid_: text, summary, content
 
 **Source**:
 The place a fact came from: a note from an agent, a conversation, a file at a given version, a document. Every fact has at least one.
+
+**Document version**:
+One version of a document, such as a letter or a scanned page, recorded as one source. Every fact taken from it points to that version, so a later version that changes a value is a change to memory, not an edit of the earlier one.
+_Avoid_: file (for a document), attachment, upload, revision
 _Avoid_: episode, provenance, origin, reference
 
 **Anchor**:
