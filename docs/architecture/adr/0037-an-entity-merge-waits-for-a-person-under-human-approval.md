@@ -1,6 +1,6 @@
 # Under human approval, an entity merge waits for a person as a proposal
 
-Status: accepted, by the owner on 2026-11-29, in the grilling rounds that planned [EPIC-16](../../roadmap/epics/EPIC-16.md).
+Status: accepted, by the owner on 2026-11-29, in the grilling rounds that planned [EPIC-16](../../roadmap/epics/EPIC-16.md). Its point that only the command decides a merge is changed by [ADR 0042](0042-an-approver-who-did-not-propose-decides-over-the-api.md): an approver decides it over the API too.
 
 Under the correction policy `human_approval`, the duplicate entity job no longer only reports a pair it finds to be the same entity: it stores a **merge proposal**, in a table of its own, naming the two entities and the stage that found them. A person decides it with the `proposals` command, beside the proposals that change a stored fact. Approving it runs the entity merge that exists, in one commit, which stays reversible with the undo of a merge. Rejecting it records the decision and changes nothing; a rejected pair is never proposed again, as a pair whose merge was undone is never merged again. Under `automatic` the job merges as it does today.
 
