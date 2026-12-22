@@ -1,7 +1,8 @@
 name: CI
 
-# Runs `pnpm check` on every push to main, on Linux and on macOS arm64, and installs the
-# packed server into an empty directory on both and checks it (the clean-install job).
+# Runs `pnpm check` on every push to main, on Linux and on macOS arm64, runs the tests again on
+# Linux with a Postgres database (the postgres job), and installs the packed server into an
+# empty directory on both and checks it (the clean-install job).
 # Two further jobs are started by hand from the Actions tab: the SQLite spikes on macOS arm64,
 # and `pnpm eval`, which runs the tests that need the real embedding model and the
 # performance benchmark. The eval job also runs once a week on a schedule, never on a push.
@@ -21,7 +22,8 @@ on:
           - spikes
           - eval
 
-# The workflow reads the repository and nothing else. It uses no secret.
+# The workflow reads the repository and nothing else. It uses no secret: the postgres job's
+# password belongs to a container that lives for that job only.
 permissions:
   contents: read
 
@@ -68,6 +70,47 @@ jobs:
         env:
           KRONOMIND_DB: ${{ runner.temp }}/kronomind.db
           KRONOMIND_NAMESPACE: repo:ci
+
+  # Runs the tests again with a Postgres database, so that the Postgres store is tested (ADR 0039, 6).
+  # Service containers run only on Linux runners, so the check job above, which also runs on macOS,
+  # skips the Postgres tests. The password is the service container's own, for this job only.
+  postgres:
+    name: check on Postgres (ubuntu-24.04, Node 22)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        # PostgreSQL 18 with pgvector 0.8.7, published 2026-11-12, pinned by its index digest (Docker Hub).
+        image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+        ports:
+          - 5432:5432
+    env:
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      KRONOMIND_TEST_POSTGRES_URL: postgres://localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with:
+          run_install: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # The vector extension is not trusted, so the image's superuser creates it once (ADR 0039, 3).
+      - name: Create the vector extension
+        run: docker exec ${{ job.services.postgres.id }} psql -U postgres -c "CREATE EXTENSION IF NOT EXISTS vector"
+      - name: Test on Postgres
+        run: pnpm test
 
   # Installs the packed server into an empty directory and checks it over stdio (FL-003).
   # The first start downloads the embedding model from huggingface.co, so the job needs the
