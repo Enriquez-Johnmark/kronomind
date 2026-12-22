@@ -162,7 +162,8 @@ describe.each(OPERATIONS)('%s for a caller', (_name, decide, makeSetting) => {
 });
 
 describe('a decision by a caller over facts it may not read (ADR 0042)', () => {
-  it('answers not_found for a proposed change whose stored fact the approver may not read, as the list hides it', async () => {
+  /** A proposal, made for c-proposer, to retract a fact from a psychiatry note, and an approver of cardiology. */
+  async function proposeOverPsychiatry() {
     const memory = await createProposalMemory();
     const deps = memory.on('2026-04-02');
     const proposer = await storeCaller(deps, NAMESPACE, 'c-proposer', true);
@@ -193,10 +194,27 @@ describe('a decision by a caller over facts it may not read (ADR 0042)', () => {
       },
     );
     if (!proposed.ok) throw new Error(proposed.error.message);
+    return { deps, approver, proposalId: proposed.value.proposalId };
+  }
+
+  it('answers not_found for a proposed change whose stored fact the approver may not read, as the list hides it', async () => {
+    const { deps, approver, proposalId } = await proposeOverPsychiatry();
 
     const decided = await approveProposedChange(
       { ...deps, caller: approver },
-      { namespace: NAMESPACE, proposalId: proposed.value.proposalId, trigger: 'person' },
+      { namespace: NAMESPACE, proposalId, trigger: 'person' },
+    );
+
+    expect(decided.ok ? null : decided.error.code).toBe('not_found');
+  });
+
+  it('answers not_found, not already_exists, for a decided proposal whose stored fact the approver may not read', async () => {
+    const { deps, approver, proposalId } = await proposeOverPsychiatry();
+    await rejectProposedChange(deps, { namespace: NAMESPACE, proposalId, trigger: 'person' });
+
+    const decided = await approveProposedChange(
+      { ...deps, caller: approver },
+      { namespace: NAMESPACE, proposalId, trigger: 'person' },
     );
 
     expect(decided.ok ? null : decided.error.code).toBe('not_found');
