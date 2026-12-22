@@ -102,7 +102,22 @@ export type ScenarioRunOptions = {
   readonly judge?: ConflictJudge;
   /** Wraps the store before use, so that a test can make some of its methods fail. */
   readonly wrapStore?: (store: MemoryStore) => MemoryStore;
+  /**
+   * Opens a new, empty store for the scenario, for the fake embedder's model (FL-130). A new SQLite
+   * database in memory when left out.
+   */
+  readonly openStore?: (model: {
+    embeddingModel: string;
+    embeddingDimensions: number;
+  }) => Promise<MemoryStore>;
 };
+
+/** A new SQLite database in memory, the store a scenario runs on unless it is given another. */
+async function openSqliteInMemory(model: { embeddingModel: string; embeddingDimensions: number }) {
+  const opened = openSqliteMemoryStore({ path: ':memory:', ...model });
+  if (!opened.ok) throw new Error(opened.error.message);
+  return opened.value;
+}
 
 type Deps = {
   readonly store: MemoryStore;
@@ -366,22 +381,18 @@ async function checkEntities(deps: Deps, entry: Entities): Promise<Result<Entiti
 }
 
 /**
- * Runs one scenario on a new SQLite database and checks every expectation after the last
+ * Runs one scenario on a new store, a SQLite database unless another is given, and checks every expectation after the last
  * step, at the moment just after it. A step whose use case fails is recorded and ends the
  * steps; the expectations are still checked against memory as it then is.
  */
 export async function runScenario(scenario: Scenario, options: ScenarioRunOptions): Promise<ScenarioResult> {
   const embedder = createFakeEmbedder();
-  const opened = openSqliteMemoryStore({
-    path: ':memory:',
-    embeddingModel: embedder.model,
-    embeddingDimensions: embedder.dimensions,
-  });
-  if (!opened.ok) throw new Error(opened.error.message);
+  const openStore = options.openStore ?? openSqliteInMemory;
+  const store = await openStore({ embeddingModel: embedder.model, embeddingDimensions: embedder.dimensions });
   let count = 0;
   const deps: Deps = {
     caller: null,
-    store: options.wrapStore === undefined ? opened.value : options.wrapStore(opened.value),
+    store: options.wrapStore === undefined ? store : options.wrapStore(store),
     domain: options.domain,
     embedder,
     llm: options.llm,
@@ -421,6 +432,6 @@ export async function runScenario(scenario: Scenario, options: ScenarioRunOption
     const passed = stepFailure === null && expectations.every((result) => result.passed);
     return { name: scenario.name, stepFailure, expectations, passed };
   } finally {
-    await opened.value.close();
+    await store.close();
   }
 }

@@ -28,8 +28,10 @@
   "devDependencies": {
     "@modelcontextprotocol/client": "catalog:",
     "@types/better-sqlite3": "catalog:",
+    "@types/pg": "catalog:",
     "better-sqlite3": "catalog:",
     "fast-check": "catalog:",
+    "pg": "catalog:",
     "yaml": "catalog:"
   },
   "files": [
