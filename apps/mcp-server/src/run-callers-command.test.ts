@@ -75,7 +75,7 @@ describe('the callers command', () => {
       digest: await digestToken(printed),
     });
     expect(found.ok && found.value?.canApprove).toBe(true);
-    expect(session.lines[0]).toContain('approver');
+    expect(session.lines[0]?.split('\t')[3]).toBe('approver');
   });
 
   it('issues a second token, and after revoking the caller neither token finds it', async () => {

@@ -4,6 +4,7 @@ import {
   approveProposedChange,
   type Caller,
   digestToken,
+  type Entity,
   type ErrorCode,
   type KronomindError,
   type Namespace,
@@ -307,7 +308,7 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
       namespace: c.get('namespace'),
     });
     if (!pending.ok) return answerError(c, pending.error);
-    const entityOutput = ({ id, type, name }: { id: string; type: string; name: string }) => ({
+    const entityOutput = ({ id, type, name }: Pick<Entity, 'id' | 'type' | 'name'>) => ({
       id,
       type,
       name,

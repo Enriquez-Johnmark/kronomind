@@ -118,8 +118,9 @@ async function importInto(deps: OperationDeps, document: readonly unknown[]) {
 
 /**
  * Both clinics on one store and one app. In clinic A, the first clinician's import marks the
- * invented allergy entered in error, which under human_approval waits as a proposal, and the
- * duplicate job's merge of the patient's two references waits as a merge proposal.
+ * invented allergy entered in error, which under human_approval waits as a proposal, and a merge
+ * of the patient's two references waits as a merge proposal, made with the trigger `maintenance`
+ * as the duplicate job makes it; no route makes either.
  */
 async function createDeployment(openStore: () => Promise<MemoryStore>) {
   const store = await openStore();
@@ -221,19 +222,28 @@ describe.each(STORES)('two invented organisations on one deployment, on %s', (_n
     expect(statuses).toEqual(Array(10).fill(401));
   });
 
-  it('refuses the clerk and the clinician whose import made the proposal, and lets the second clinician approve', async () => {
+  it.each(['clerk', 'firstClinician'] as const)(
+    'refuses the %s with 403, since only another approver decides',
+    async (who) => {
+      const { send, proposalId } = await createDeployment(openStore);
+
+      const response = await send(who, 'POST', `proposals/${proposalId}/approve`);
+
+      expect(response.status).toBe(403);
+    },
+  );
+
+  it('lets the second clinician approve, and names that clinician in the fact history', async () => {
     const { send, allergyFactId, proposalId } = await createDeployment(openStore);
 
-    const byClerk = await send('clerk', 'POST', `proposals/${proposalId}/approve`);
-    const byProposer = await send('firstClinician', 'POST', `proposals/${proposalId}/approve`);
-    const bySecond = await send('secondClinician', 'POST', `proposals/${proposalId}/approve`);
+    const approved = await send('secondClinician', 'POST', `proposals/${proposalId}/approve`);
     const history = FactHistoryOutputSchema.parse(
       await (
         await send('secondClinician', 'GET', `facts/${encodeURIComponent(allergyFactId)}/history`)
       ).json(),
     );
 
-    expect([byClerk.status, byProposer.status, bySecond.status]).toEqual([403, 403, 200]);
+    expect(approved.status).toBe(200);
     expect(history.entries[0]?.changes.map((change) => [change.action, change.caller_id])).toEqual([
       ['fact.recorded', null],
       ['fact.invalidated', 'c-second'],
@@ -256,15 +266,21 @@ describe.each(STORES)('two invented organisations on one deployment, on %s', (_n
     ]);
   });
 
-  it('lists the merge proposal to the clerk, and lets the second clinician approve it', async () => {
+  it('lists the merge proposal to the clerk', async () => {
     const { send, mergeProposalId } = await createDeployment(openStore);
 
     const listed = z
       .object({ merge_proposals: z.array(z.object({ proposal_id: z.string() })) })
       .parse(await (await send('clerk', 'GET', 'merge-proposals')).json());
-    const approved = await send('secondClinician', 'POST', `merge-proposals/${mergeProposalId}/approve`);
 
     expect(listed.merge_proposals.map((proposal) => proposal.proposal_id)).toEqual([mergeProposalId]);
+  });
+
+  it('lets the second clinician approve the merge', async () => {
+    const { send, mergeProposalId } = await createDeployment(openStore);
+
+    const approved = await send('secondClinician', 'POST', `merge-proposals/${mergeProposalId}/approve`);
+
     expect(approved.status).toBe(200);
   });
 });

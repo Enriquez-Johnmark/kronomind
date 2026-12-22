@@ -185,30 +185,6 @@ describe('the routes that decide a proposed change', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ proposal_id: proposalId, decision: 'rejected' });
   });
-
-  it.each([
-    ['approve', 'other'],
-    ['approve', 'proposer'],
-    ['reject', 'other'],
-    ['reject', 'proposer'],
-  ] as const)('answers %s by the %s caller with 403 forbidden', async (decision, who) => {
-    const { send, proposalId } = await createSession();
-
-    const response = await send('POST', `proposals/${proposalId}/${decision}`, who);
-
-    expect(response.status).toBe(403);
-    expect(await codeOf(response)).toBe('forbidden');
-  });
-
-  it('answers 404 for a proposal that does not exist, and 409 for one already decided', async () => {
-    const { send, proposalId } = await createSession();
-    await send('POST', `proposals/${proposalId}/reject`, 'approver');
-
-    const missing = await send('POST', 'proposals/no-such-proposal/approve', 'approver');
-    const decided = await send('POST', `proposals/${proposalId}/approve`, 'approver');
-
-    expect([missing.status, decided.status]).toEqual([404, 409]);
-  });
 });
 
 describe('the routes that decide a merge proposal', () => {
@@ -232,23 +208,57 @@ describe('the routes that decide a merge proposal', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ proposal_id: mergeProposalId, decision: 'rejected' });
   });
+});
 
+/** Each decision route, by the kind of proposal it decides and the decision. */
+const DECISIONS = [
+  ['proposals', 'approve'],
+  ['proposals', 'reject'],
+  ['merge-proposals', 'approve'],
+  ['merge-proposals', 'reject'],
+] as const;
+type Kind = (typeof DECISIONS)[number][0];
+const idOf = (session: Awaited<ReturnType<typeof createSession>>, kind: Kind) =>
+  kind === 'proposals' ? session.proposalId : session.mergeProposalId;
+
+describe.each(DECISIONS)('POST %s/<id>/%s', (kind, decision) => {
   it('answers a caller that is not an approver with 403 forbidden', async () => {
-    const { send, mergeProposalId } = await createSession();
+    const session = await createSession();
 
-    const response = await send('POST', `merge-proposals/${mergeProposalId}/approve`, 'other');
+    const response = await session.send('POST', `${kind}/${idOf(session, kind)}/${decision}`, 'other');
 
     expect(response.status).toBe(403);
     expect(await codeOf(response)).toBe('forbidden');
   });
 
-  it('answers 404 for a merge proposal that does not exist, and 409 for one already decided', async () => {
-    const { send, mergeProposalId } = await createSession();
-    await send('POST', `merge-proposals/${mergeProposalId}/reject`, 'approver');
+  it('answers 404 for a proposal that does not exist', async () => {
+    const session = await createSession();
 
-    const missing = await send('POST', 'merge-proposals/no-such-proposal/approve', 'approver');
-    const decided = await send('POST', `merge-proposals/${mergeProposalId}/reject`, 'approver');
+    const response = await session.send('POST', `${kind}/no-such-proposal/${decision}`, 'approver');
 
-    expect([missing.status, decided.status]).toEqual([404, 409]);
+    expect(response.status).toBe(404);
   });
+
+  it('answers 409 for a proposal already decided', async () => {
+    const session = await createSession();
+    await session.send('POST', `${kind}/${idOf(session, kind)}/reject`, 'approver');
+
+    const response = await session.send('POST', `${kind}/${idOf(session, kind)}/${decision}`, 'approver');
+
+    expect(response.status).toBe(409);
+  });
+});
+
+describe('POST proposals/<id>/approve and reject by the proposer', () => {
+  it.each(['approve', 'reject'] as const)(
+    'answers %s by the approver whose request made the proposal with 403',
+    async (decision) => {
+      const session = await createSession();
+
+      const response = await session.send('POST', `proposals/${session.proposalId}/${decision}`, 'proposer');
+
+      expect(response.status).toBe(403);
+      expect(await codeOf(response)).toBe('forbidden');
+    },
+  );
 });
