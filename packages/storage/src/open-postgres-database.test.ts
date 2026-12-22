@@ -41,6 +41,30 @@ const FIXTURE = `
   INSERT INTO fact_embedding (fact_id, model, dimensions, embedding) VALUES ('f-1', 'fixture-model', 4, '[1,0,0,0]');
   INSERT INTO audit_log (namespace, operation_id, operation, action, target_kind, target_id, trigger, reason_code, occurred_at)
     VALUES ('repo:example', 'op-1', 'remember', 'fact.recorded', 'fact', 'f-1', 'agent', 'stated', '2026-06-01T00:00:00.000Z');
+  INSERT INTO entity (id, namespace, type, name, name_key, created_at)
+    VALUES ('e-2', 'repo:example', 'repository', 'shop-web', 'shop-web', '2026-06-01T00:00:00.000Z');
+  INSERT INTO fact_confidence (fact_id, confidence, adjusted_at) VALUES ('f-1', 0.5, '2026-06-02T00:00:00.000Z');
+  INSERT INTO feedback (id, namespace, fact_id, signal, trigger, recorded_at)
+    VALUES ('fb-1', 'repo:example', 'f-1', 'right', 'agent', '2026-06-02T00:00:00.000Z');
+  INSERT INTO entity_merge (id, namespace, from_entity_id, into_entity_id, merged_at)
+    VALUES ('m-1', 'repo:example', 'e-2', 'e-1', '2026-06-02T00:00:00.000Z');
+  INSERT INTO fact_verification (id, namespace, fact_id, outcome, method, verified_at)
+    VALUES ('v-1', 'repo:example', 'f-1', 'confirmed', 'deterministic', '2026-06-02T00:00:00.000Z');
+  INSERT INTO fact_archive (id, namespace, fact_id, archived_at)
+    VALUES ('ar-1', 'repo:example', 'f-1', '2026-06-02T00:00:00.000Z');
+  INSERT INTO proposed_change (id, namespace, stored_fact_id, kind, source_id, reason_code, proposed_at, state)
+    VALUES ('p-1', 'repo:example', 'f-1', 'retraction', 's-1', 'reported_wrong', '2026-06-02T00:00:00.000Z', 'pending');
+  INSERT INTO caller (id, namespace, name, access_labels, created_at)
+    VALUES ('c-1', 'repo:example', 'Invented caller', '[]', '2026-06-01T00:00:00.000Z');
+  INSERT INTO caller_token (id, caller_id, namespace, digest, created_at)
+    VALUES ('t-1', 'c-1', 'repo:example', repeat('a', 64), '2026-06-01T00:00:00.000Z');
+  INSERT INTO read_record (id, namespace, caller_id, read_at, kind, outcome, fact_ids)
+    VALUES ('r-1', 'repo:example', 'c-1', '2026-06-02T00:00:00.000Z', 'recall', 'ok', '["f-1"]');
+  INSERT INTO annotation (id, namespace, fact_id, kind, source_id, created_at)
+    VALUES ('a-1', 'repo:example', 'f-1', 'amendment_request', 's-1', '2026-06-02T00:00:00.000Z');
+  INSERT INTO proposed_entity_merge (id, namespace, from_entity_id, into_entity_id, reason_code, proposed_at, state)
+    VALUES ('mp-1', 'repo:example', 'e-2', 'e-1', 'same_entity', '2026-06-02T00:00:00.000Z', 'pending');
+  INSERT INTO change_set_caller (operation_id, namespace, caller_id) VALUES ('op-1', 'repo:example', 'c-1');
 `;
 
 describe.skipIf(POSTGRES_TEST_URL === null)('openPostgresDatabase', () => {
@@ -112,6 +136,39 @@ describe.skipIf(POSTGRES_TEST_URL === null)('openPostgresDatabase', () => {
     ['DELETE FROM fact_embedding', 'a vector is removed only when its fact is purged'],
     ['DELETE FROM audit_log', 'audit entries are never deleted'],
     ["UPDATE audit_log SET action = 'fact.invalidated'", 'audit entries are never changed'],
+    ['DELETE FROM fact_confidence', 'confidence adjustments are never deleted'],
+    ['UPDATE fact_confidence SET confidence = 0.4', 'confidence adjustments are never changed'],
+    ['DELETE FROM feedback', 'feedback is never deleted'],
+    ["UPDATE feedback SET signal = 'wrong'", 'feedback is never changed'],
+    ['DELETE FROM entity_merge', 'entity merges are never deleted'],
+    ["UPDATE entity_merge SET into_entity_id = 'e-2'", 'a merge changes only by being undone once'],
+    ['DELETE FROM fact_verification', 'verifications are never deleted'],
+    ["UPDATE fact_verification SET outcome = 'contradicted'", 'verifications are never changed'],
+    ['DELETE FROM fact_archive', 'archivings are never deleted'],
+    [
+      "UPDATE fact_archive SET archived_at = '2026-06-03T00:00:00.000Z'",
+      'an archiving changes only by setting unarchived_at once',
+    ],
+    ['DELETE FROM proposed_change', 'proposed changes are never deleted'],
+    [
+      "UPDATE proposed_change SET reason_code = 'requested'",
+      'a proposed change changes only by being decided once, or purged with its source',
+    ],
+    ['DELETE FROM caller', 'callers are never deleted'],
+    ["UPDATE caller SET name = 'Other'", 'a caller changes only by being revoked once'],
+    ['DELETE FROM caller_token', 'caller tokens are never deleted'],
+    ["UPDATE caller_token SET digest = repeat('b', 64)", 'a caller token changes only by being revoked once'],
+    ['DELETE FROM read_record', 'read records are never deleted'],
+    ["UPDATE read_record SET outcome = 'not_found'", 'read records are never updated'],
+    ['DELETE FROM annotation', 'annotations are never deleted'],
+    ["UPDATE annotation SET kind = 'rebuttal'", 'annotations are never updated'],
+    ['DELETE FROM proposed_entity_merge', 'merge proposals are never deleted'],
+    [
+      "UPDATE proposed_entity_merge SET reason_code = 'requested'",
+      'a merge proposal changes only by being decided once',
+    ],
+    ['DELETE FROM change_set_caller', 'the caller of a change set is never deleted'],
+    ["UPDATE change_set_caller SET caller_id = 'c-1'", 'the caller of a change set is never changed'],
   ])('refuses "%s" with "%s", as the SQLite schema does', async (statement, message) => {
     const schema = nextTestSchema();
     await openOrThrow(schema);
