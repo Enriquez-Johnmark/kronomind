@@ -150,13 +150,16 @@ export type EntityMerge = {
 
 /**
  * EPIC-15, ADR 0030. A person or a program that uses memory through the API, in one namespace,
- * with the access labels it was created with (ADR 0031). Never edited; revoking records when.
+ * with the access labels it was created with (ADR 0031) and, if so, as an approver (ADR 0042).
+ * Never edited; revoking records when.
  */
 export type Caller = {
   readonly id: string;
   readonly namespace: Namespace;
   readonly name: string;
   readonly accessLabels: readonly string[];
+  /** EPIC-11, ADR 0042. May approve or reject proposals through the API, never its own. */
+  readonly canApprove: boolean;
   readonly createdAt: Timestamp;
   readonly revokedAt: Timestamp | null;
 };

@@ -352,6 +352,10 @@ One row per succession, correction or retraction held for a person to decide, un
 
 [ADR 0038](adr/0038-a-change-names-the-caller-it-was-made-for.md): one row per change set made for a caller: `operation_id`, the identifier its audit entries share, as the primary key; the namespace; and `caller_id`, a reference to `caller`. The commit writes it after applying the changes and checking the single-value rule, before the audit entries, in the same transaction, only when `ChangeSet.callerId` is not null, and refuses with `not_found` a caller that is not of the change set's namespace. `listAuditEntries` reads it with a left join on the operation identifier and the namespace, so an entry of a change set with no caller, or committed before this migration, has `callerId` null. Triggers refuse every update and every delete. It holds no text, so purge never reaches it.
 
+### `caller.can_approve`, migration `0020_add_caller_can_approve.sql` (FL-135)
+
+[ADR 0042](adr/0042-an-approver-who-did-not-propose-decides-over-the-api.md): whether a caller is an **approver**, `0` or `1` in SQLite and a boolean in Postgres, false for every caller written before the migration. The trigger that lets a caller change only by its revocation is replaced to cover the column, so the mark never changes after the caller is created. Postgres has the same migration as `migrations-postgres/0020_add_caller_can_approve.sql`.
+
 ## Planned additions
 
 None remain. Every addition planned for phases 2 and 3 is now a migration, described under "Added by later migrations". An alias table was planned and is left out by [ADR 0021](adr/0021-no-alias-table-merges-serve-as-aliases.md).
