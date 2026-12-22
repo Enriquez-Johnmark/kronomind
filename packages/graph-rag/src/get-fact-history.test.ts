@@ -1,6 +1,9 @@
 import {
+  approveProposedChange,
+  type Caller,
   createTestCaller,
   createTestDeps,
+  digestToken,
   endFact,
   err,
   type FactDraft,
@@ -12,7 +15,9 @@ import {
   ok,
   type OperationDeps,
   parseDateInput,
+  proposeChange,
   recordFacts,
+  rejectProposedChange,
   type Timestamp,
 } from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
@@ -166,6 +171,59 @@ async function recordRetraction(memory: ReturnType<typeof createMemory>) {
   });
   if (!invalidated.ok) throw new Error(invalidated.error.message);
   return retracted;
+}
+
+/** Stores an invented approver of the namespace, for a test that decides a proposal (ADR 0042). */
+async function storeApprover(store: MemoryStore): Promise<Caller> {
+  const caller: Caller = {
+    id: 'c-approver',
+    namespace: NAMESPACE,
+    name: 'Invented approver',
+    accessLabels: [],
+    canApprove: true,
+    createdAt: at('2026-01-01'),
+    revokedAt: null,
+  };
+  const token = {
+    id: 't-approver',
+    callerId: caller.id,
+    namespace: NAMESPACE,
+    digest: await digestToken('c-approver'),
+    createdAt: caller.createdAt,
+    revokedAt: null,
+  };
+  const created = await store.createCaller({ caller, token });
+  if (!created.ok) throw new Error(created.error.message);
+  return caller;
+}
+
+/** A fact that a caller proposes, on 2026-02-01, to retract. */
+async function proposeRetraction(memory: ReturnType<typeof createMemory>) {
+  const factId = await recordOne(
+    memory.on('2026-01-10'),
+    'The shop API depends on lodash.',
+    draft({ predicate: 'depends_on', value: 'lodash', validFrom: null, createsShop: true }),
+  );
+  const proposer = await createTestCaller(memory.store, { namespace: NAMESPACE, accessLabels: [] });
+  const proposed = await proposeChange(
+    { ...memory.on('2026-02-01'), caller: proposer },
+    {
+      namespace: NAMESPACE,
+      trigger: 'agent',
+      reasonCode: 'judged_wrong',
+      storedFactId: factId,
+      supersession: { kind: 'retraction' },
+      newFact: null,
+      source: note('Nothing in the shop API imports lodash.', '2026-02-01'),
+    },
+  );
+  if (!proposed.ok) throw new Error(proposed.error.message);
+  return { factId, proposer, proposalId: proposed.value.proposalId };
+}
+
+/** Each audit entry of one fact's history as its action and the caller it was made for. */
+function changesOf(entries: readonly FactHistoryEntry[], factId: FactId) {
+  return entryOf(entries, factId).auditEntries.map((entry) => [entry.action, entry.callerId]);
 }
 
 /** Everything a history read could change: every fact, with its sources and audit entries. */
@@ -525,6 +583,57 @@ describe('getFactHistory', () => {
     );
 
     expect(history.ok ? history.value : history.error.code).toBe('storage_failed');
+  });
+
+  it('names the caller a proposal was made for and the approver who decided it, in the order they were committed', async () => {
+    const memory = createMemory();
+    const { factId, proposer, proposalId } = await proposeRetraction(memory);
+    const approver = await storeApprover(memory.store);
+    const approved = await approveProposedChange(
+      { ...memory.on('2026-03-01'), caller: approver },
+      { namespace: NAMESPACE, proposalId, trigger: 'person' },
+    );
+    if (!approved.ok) throw new Error(approved.error.message);
+
+    const entries = await historyOf(memory.on('2026-04-01'), factId);
+
+    expect(changesOf(entries, factId)).toEqual([
+      ['fact.recorded', null],
+      ['proposal.recorded', proposer.id],
+      ['fact.invalidated', approver.id],
+      ['proposal.approved', approver.id],
+    ]);
+  });
+
+  it('keeps a rejected proposal in the history of the fact it would have changed', async () => {
+    const memory = createMemory();
+    const { factId, proposalId } = await proposeRetraction(memory);
+    const rejected = await rejectProposedChange(memory.on('2026-03-01'), {
+      namespace: NAMESPACE,
+      proposalId,
+      trigger: 'person',
+    });
+    if (!rejected.ok) throw new Error(rejected.error.message);
+
+    const entries = await historyOf(memory.on('2026-04-01'), factId);
+
+    expect(entryOf(entries, factId).auditEntries.map((entry) => entry.action)).toEqual([
+      'fact.recorded',
+      'proposal.recorded',
+      'proposal.rejected',
+    ]);
+  });
+
+  it('gives a pending proposal the explanation its source holds', async () => {
+    const memory = createMemory();
+    const { factId } = await proposeRetraction(memory);
+
+    const entries = await historyOf(memory.on('2026-04-01'), factId);
+
+    const recorded = entryOf(entries, factId).auditEntries.find(
+      (entry) => entry.action === 'proposal.recorded',
+    );
+    expect(recorded?.explanation).toBe('Nothing in the shop API imports lodash.');
   });
 
   it('returns the explanation of a retraction although its source is linked to no fact', async () => {

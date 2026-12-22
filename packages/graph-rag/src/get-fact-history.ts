@@ -18,7 +18,7 @@ import { recordReadOfCaller } from './record-read-of-caller.ts';
 /** An audit entry with the content of the source that explains it, or null if there is none or it was purged. */
 export type ExplainedAuditEntry = AuditEntry & { readonly explanation: string | null };
 
-/** One fact of a history, with its sources and the audit entries whose target it is, oldest first. */
+/** One fact of a history, with its sources and the audit entries of it and of the proposals over it, oldest first. */
 export type FactHistoryEntry = FactWithSources & { readonly auditEntries: readonly ExplainedAuditEntry[] };
 
 export type GetFactHistoryInput = { readonly namespace: Namespace; readonly factId: FactId };
@@ -91,7 +91,37 @@ async function listValueTimeline(
 }
 
 /**
- * Reads the audit entries of one fact, oldest first, each with the content of the source that
+ * The audit entries of one fact and of every proposal over it (FL-140), so that the history
+ * names the caller each proposal was made for and the one who decided it, as well as the
+ * caller of each change to the fact.
+ */
+async function listChangesOfFact(
+  deps: HistoryReadDeps,
+  factId: FactId,
+): Promise<Result<readonly AuditEntry[]>> {
+  const ofFact = await deps.store.listAuditEntries({
+    namespace: deps.namespace,
+    targetKind: 'fact',
+    targetId: factId,
+  });
+  if (!ofFact.ok) return ofFact;
+  const proposals = await deps.store.listProposalsOfFact({ namespace: deps.namespace, factId });
+  if (!proposals.ok) return proposals;
+  const changes = [...ofFact.value];
+  for (const proposal of proposals.value) {
+    const ofProposal = await deps.store.listAuditEntries({
+      namespace: deps.namespace,
+      targetKind: 'proposal',
+      targetId: proposal.id,
+    });
+    if (!ofProposal.ok) return ofProposal;
+    changes.push(...ofProposal.value);
+  }
+  return ok(changes);
+}
+
+/**
+ * Reads the changes of one fact, oldest first, each with the content of the source that
  * explains it. That source is read with `getSource` because it need not be linked to any fact:
  * the note that explains a retraction is not. `explanations` holds the sources already read.
  */
@@ -100,13 +130,10 @@ async function explainAuditEntries(
   factId: FactId,
   explanations: Map<SourceId, string | null>,
 ): Promise<Result<readonly ExplainedAuditEntry[]>> {
-  const listed = await deps.store.listAuditEntries({
-    namespace: deps.namespace,
-    targetKind: 'fact',
-    targetId: factId,
-  });
+  const listed = await listChangesOfFact(deps, factId);
   if (!listed.ok) return listed;
-  // MemoryStore does not promise an order, so the order of occurrence is set here.
+  // MemoryStore does not promise an order, so the order of occurrence is set here; the identifier
+  // keeps the order of the commit within one moment.
   const entries = [...listed.value].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id - b.id);
 
   const explained: ExplainedAuditEntry[] = [];
@@ -142,8 +169,8 @@ function compareHistoryEntries(a: FactWithSources, b: FactWithSources): number {
 /**
  * Returns the history of a fact, live or not: the facts linked to it by supersession in both
  * directions and, for a single-valued predicate, every fact for the same subject and
- * predicate. Each comes with its sources and its audit entries, and each audit entry with the
- * explanation of the change. Ordered by valid time, then by recorded time. For a caller, it
+ * predicate. Each comes with its sources and its audit entries, those of the proposals over it
+ * included, and each audit entry with the explanation of the change. Ordered by valid time, then by recorded time. For a caller, it
  * reads only what the caller may read and records the read (FL-108, FL-109); it writes nothing else.
  */
 export async function getFactHistory(

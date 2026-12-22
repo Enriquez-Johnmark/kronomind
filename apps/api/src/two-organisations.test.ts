@@ -233,7 +233,7 @@ describe.each(STORES)('two invented organisations on one deployment, on %s', (_n
     },
   );
 
-  it('lets the second clinician approve, and names that clinician in the fact history', async () => {
+  it('lets the second clinician approve, and names both clinicians in the fact history', async () => {
     const { send, allergyFactId, proposalId } = await createDeployment(openStore);
 
     const approved = await send('secondClinician', 'POST', `proposals/${proposalId}/approve`);
@@ -246,22 +246,8 @@ describe.each(STORES)('two invented organisations on one deployment, on %s', (_n
     expect(approved.status).toBe(200);
     expect(history.entries[0]?.changes.map((change) => [change.action, change.caller_id])).toEqual([
       ['fact.recorded', null],
-      ['fact.invalidated', 'c-second'],
-    ]);
-  });
-
-  it('names the proposing clinician on the proposal and the approving one on the decision', async () => {
-    const { store, send, proposalId } = await createDeployment(openStore);
-    await send('secondClinician', 'POST', `proposals/${proposalId}/approve`);
-
-    const entries = await store.listAuditEntries({
-      namespace: CLINIC_A,
-      targetKind: 'proposal',
-      targetId: proposalId,
-    });
-
-    expect(entries.ok && entries.value.map((entry) => [entry.action, entry.callerId])).toEqual([
       ['proposal.recorded', 'c-first'],
+      ['fact.invalidated', 'c-second'],
       ['proposal.approved', 'c-second'],
     ]);
   });
