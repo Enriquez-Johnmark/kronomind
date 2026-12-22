@@ -78,7 +78,12 @@ Each route sits under `/n/<namespace>/`, with the namespace URL-encoded (`patien
 | `GET facts/<fact-id>/history` | A fact's history, as the `get_fact_history` tool does. Each change names the caller it was made for in `caller_id`, or `null` for none (ADR 0038) | 200 with `{ entries }` |
 | `POST facts/<fact-id>/annotations` | Links an annotation to a fact the caller may read (FL-116, ADR 0036). Body: `{ kind, text }`, the kind one of `amendment_request`, `amendment_denial`, `statement_of_disagreement` and `rebuttal`, in that order on a fact | 201 with `{ annotation_id }`; 404 for a fact the caller may not read |
 | `GET proposals` | The pending proposals | 200 with `{ proposals }` |
+| `POST proposals/<proposal-id>/approve` | An approver applies a pending proposal that another caller's request made, or that no caller made (ADR 0042) | 200 with `{ changed_fact_id, new_fact_id }`; 403 for a caller that is not an approver or proposed it; 404 for a proposal it may not see; 409 for one decided |
+| `POST proposals/<proposal-id>/reject` | An approver rejects it, under the same rules | 200 with `{ proposal_id, decision }` |
+| `GET merge-proposals` | The pending merge proposals, each with both entities, to any caller of the namespace (FL-137) | 200 with `{ merge_proposals }` |
+| `POST merge-proposals/<proposal-id>/approve` | An approver merges the two entities, when it may read every fact of both (ADR 0042, 8) | 200 with `{ merge_id }`; 403, 404 and 409 as above |
+| `POST merge-proposals/<proposal-id>/reject` | An approver rejects the merge, which the duplicate job then never makes | 200 with `{ proposal_id, decision }` |
 
-A request with no `Authorization` header gets 401 with `WWW-Authenticate: Bearer realm="kronomind"`. A token that is malformed, unknown, revoked or for another namespace gets 401 with `error="invalid_token"` (RFC 6750 §3). Any other error is `{ error: { code, message } }`: 400 for invalid input, 404 for not found, 409 for a conflict, 500 otherwise.
+A request with no `Authorization` header gets 401 with `WWW-Authenticate: Bearer realm="kronomind"`. A token that is malformed, unknown, revoked or for another namespace gets 401 with `error="invalid_token"` (RFC 6750 §3). Any other error is `{ error: { code, message } }`: 400 for invalid input, 403 when the caller may not do it, 404 for not found, 409 for a conflict, 500 otherwise.
 
 The server stops waiting for headers after 20 seconds and for a whole request after 30, closes an idle connection after 5, and takes at most 100 headers. Node's defaults differ by version ([`http-and-identity.md`](../../docs/research/technical/http-and-identity.md), 2).
