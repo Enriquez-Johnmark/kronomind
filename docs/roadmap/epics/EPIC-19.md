@@ -71,8 +71,8 @@ A patient's letters and scanned pages become memory in the healthcare domain, as
 |---|---|---|---|---|
 | FL-141 | The Anthropic LLM client in a package both apps import | 5 | None | Completed |
 | FL-142 | A route that remembers a document version | 5 | FL-141 | Completed |
-| FL-143 | An invented discharge letter amended through the API | 5 | FL-142 | Pending |
-| FL-144 | A Python worker that reads PDF files and scans | 5 | FL-142 | Pending |
+| FL-143 | An invented discharge letter amended through the API | 5 | FL-142 | Completed |
+| FL-144 | A Python worker that reads PDF files and scans | 5 | FL-142 | Completed |
 | FL-145 | The worker's check in CI, and the worker against the API | 5 | FL-143, FL-144 | Pending |
 
 ### FL-141: The Anthropic LLM client in a package both apps import
@@ -166,7 +166,7 @@ A patient's letters and scanned pages become memory in the healthcare domain, as
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 5 |
 | Depends on | FL-142 |
 | Requirements | REQ-33 |
@@ -197,17 +197,19 @@ A patient's letters and scanned pages become memory in the healthcare domain, as
 - Nothing in the test may read as a claim of compliance.
 
 **Acceptance criteria.**
-- [ ] The test passes on both stores, locally and in CI.
+- [x] The test passes on both stores, locally and in CI.
 
 **Validation.** `pnpm check`, with and without a database, and CI.
 
 **Completion evidence.** The commits, the `pnpm check` output and the CI run.
 
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 with Node.js 22.23.5, PostgreSQL 18.7 and pgvector 0.8.7. In `668efed`, `84d7e2a` and `d152dbb`. `amended-discharge-letter.test.ts` posts versions of an invented discharge letter as the document worker's caller and decides as an invented clinician, an approver, on SQLite and on Postgres. Before approval the dose for now is version 1's 500 mg, with one proposal pending; after approval the dose on 1 March is 500 mg and for now 1000 mg, with version 2 as its source; after a rejection the dose stays, and its history reads `fact.recorded`, `proposal.recorded` by the worker, `proposal.rejected` by the clinician; with versions 2 and 3 both proposed, the first approval answers 200 and the second 409 `already_invalidated`. Memory is read with `listFacts` at a valid and a known time, as testing.md asks of a scenario, not with a question to `recall`. What differs from the work item as written: (1) the plan had not foreseen that `takes` holds many values, so a changed dose would be a second live dose with no conflict and no proposal. ADR 0045, accepted by the author for the owner's review, makes a dose a single-valued fact about one patient's use of one medication, and the domain gained `medication_use`, `dosed_as` and `medication_use_of`; with `dosed_as` multi-valued by hand, five tests fail. (2) After approval the ended dose cites version 1, which stated it, and version 2, which ended it: a succession ends a fact with the source that reported the change, so "with version 1 as its source" holds, but not alone. (3) The extraction instructions also name a measured value, which the domain already had. `pnpm check` with a database: `Tests  2005 passed (2005)`; without one: `Tests  1752 passed | 57 skipped`. CI run 336, on `d152dbb`, passed every job on Linux and macOS arm64.
+
 ### FL-144: A Python worker that reads PDF files and scans
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 5 |
 | Depends on | FL-142 |
 | Requirements | REQ-33 |
@@ -241,11 +243,13 @@ A patient's letters and scanned pages become memory in the healthcare domain, as
 - No database access, no rule about facts (ADR 0044).
 
 **Acceptance criteria.**
-- [ ] The worker's tests and ruff pass locally.
+- [x] The worker's tests and ruff pass locally.
 
 **Validation.** `uv run python -m unittest` and `uv run ruff check` in `workers/documents`.
 
 **Completion evidence.** The commits and the test output.
+
+**Recorded evidence.** On 2026-12-22 in a cloud session on Linux x64 with CPython 3.14.6 and uv 0.11.32. In `f9f6e8a`, and after the review in `de8e772`. `workers/documents` pins pypdf 7.4.2, tesserocr 2.13.0 and pillow 13.0.0, with ruff 0.17.6 for development, the newest release older than two weeks; `uv.lock` holds 55 SHA-256 hashes, and the build backend is `uv_build>=0.14.0,<0.15`, as uv's documentation gives it. `uv run --locked python -m unittest`: `Ran 15 tests … OK`; `ruff format --check` and `ruff check` pass. The tests post invented fixtures, written by `tests/fixtures.py`, to a fake API on a local port: the text PDF goes as `document` with its text exactly; the PNG scan and the image-only PDF go as `scanned_document`; a missing token, address or file exits 2 with no request; the token is sent as `Authorization: Bearer` and is in no output, body or path. Printing the token was tried by hand and its test failed. What differs from the work item as written: (1) pillow is a third runtime dependency, which ADR 0044, 4 now records. (2) An address that is not http or https is refused before any request, since `urllib` would open `file://`; ruff's security lint pointed at it. (3) After the review, the OCR data is fetched only when a page needs OCR, so a text PDF reads with no download; a test refuses the fetch for a text PDF, and it failed when the fetch was made eager by hand. The repository's own secret scan matched the test's placeholder token at first; it is now joined at run time.
 
 ### FL-145: The worker's check in CI, and the worker against the API
 
