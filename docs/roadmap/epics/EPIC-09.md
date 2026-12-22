@@ -28,7 +28,7 @@ One command runs a maintenance pass over a namespace and reports what it did. Th
 - A syntax-aware symbol check: parsing with tree-sitter, the TypeScript compiler or a language server (the [verification ladder](../../research/industries/software-development.md), section E, rung 6). A function is checked by a word search for its name (FL-071). Parsing is considered only if text search proves too weak; see "Open decisions".
 - A recency term in ranking, forgetting curves, summaries that replace facts, and removal of archived rows. The [research on decay](../../research/technical/memory-decay-and-consolidation.md) lists each under "Do not build yet". No work item covers them.
 - Splitting an entity that was wrongly recorded as one, and merging across namespaces. No work item covers them. Two entities of different types can be merged ([`INTERFACES.md`](../../architecture/INTERFACES.md), "Phase 3").
-- Verification of facts from documents. [EPIC-11](EPIC-11.md).
+- Verification of facts from documents. [EPIC-19](EPIC-19.md), first planned in [EPIC-11](EPIC-11.md).
 - Human approval of merges. Regulated domains need it ([research](../../research/industries/other-industries.md)); it belongs to [EPIC-12](EPIC-12.md). In this epic a domain with policy `human_approval` gets a report, not a change.
 
 ## Boundaries and constraints

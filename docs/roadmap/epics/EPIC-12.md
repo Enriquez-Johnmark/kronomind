@@ -27,7 +27,7 @@ The generic core serves seven further domains, each through a domain adapter tha
 ## Out of scope
 
 - The generic core, Postgres and the HTTP API: [EPIC-10](EPIC-10.md).
-- Document versions as sources, the worker for PDF files and scans, the approval flow, and several client organisations on one deployment: [EPIC-11](EPIC-11.md).
+- Document versions as sources and the worker for PDF files and scans: [EPIC-19](EPIC-19.md). The approval routes and several client organisations on one deployment: [EPIC-11](EPIC-11.md).
 - Compliance of any deployment with any regulation. That is determined per deployment by a qualified professional.
 - Being the system of record. In every domain below Factloom holds knowledge taken from other systems and points at its sources ([`PRODUCT.md`](../../product/PRODUCT.md)).
 - Time series from sensors. The research excludes them: they are not knowledge taken from text.
@@ -48,7 +48,8 @@ The generic core serves seven further domains, each through a domain adapter tha
 | Epic | Why |
 |---|---|
 | [EPIC-10](EPIC-10.md) | The domain adapter package, Postgres, and the HTTP API. Private deployment depends on what that epic decides |
-| [EPIC-11](EPIC-11.md) | Document versions as sources, text derived from PDF files and scans, the approval flow, and several client organisations on one deployment. Every domain below uses document versions as sources, in all or some deployments |
+| [EPIC-11](EPIC-11.md) | The approval routes, approvers, and several client organisations on one deployment |
+| [EPIC-19](EPIC-19.md) | Document versions as sources, and text derived from PDF files and scans |
 | [EPIC-08](EPIC-08.md) | Correction policy per domain, proposals (FL-043, FL-070), feedback (FL-046, FL-059, FL-060) and purge (FL-047, FL-061, FL-072) |
 | [EPIC-09](EPIC-09.md) | Reversible entity merge (FL-052, FL-063) with duplicate detection (FL-053, FL-064), verification (FL-049, FL-050, FL-071, FL-062, FL-051) and archiving (FL-055, FL-065, FL-073) |
 | [EPIC-07](EPIC-07.md) | The scenario format and runner each adapter's eval set reuses |
@@ -309,9 +310,9 @@ Each must be decided, and recorded in an ADR where it is a design decision, befo
 | How legal hold and retention lock interact with purge, and who may set and lift them | The research says a flag checked by purge and archiving. Not designed |
 | Whether retention schedules, purge after a number of years, are built | Marked as needed in some deployments only |
 | How the audit log becomes tamper-evident | The research says a hash chain can be computed over existing rows at migration time |
-| How an approver and a signer are identified | See the open decisions of [EPIC-11](EPIC-11.md) |
+| How a signer is identified | An approver is a caller ([ADR 0042](../../architecture/adr/0042-an-approver-who-did-not-propose-decides-over-the-api.md)); signatures are not designed |
 | Which LLM provider a regulated deployment may use, and whether extraction can run without a hosted LLM | The `LlmClient` interface allows another implementation ([ADR 0013](../../architecture/adr/0013-claude-behind-a-one-method-interface.md)). No alternative has been evaluated for these domains |
 | How a refuted claim is recorded, for the healthcare mapping | The research says "a negated or retracted fact". Facts have no negation today |
-| Whether enterprise knowledge management extends the document domain of [EPIC-11](EPIC-11.md) or is the same adapter | See the open decisions of [EPIC-11](EPIC-11.md) |
+| Whether enterprise knowledge management extends the document domain of [EPIC-19](EPIC-19.md) or is the same adapter | See the open decisions of [EPIC-19](EPIC-19.md) |
 | Where transcription for personal business memory runs | The research places it with the Python worker |
 | The rules not read at all: bar confidentiality rules, information-barrier rules, call-recording laws, sector quality standards | Q-65. Read before the corresponding adapter is designed |
