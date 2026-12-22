@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 5 |
 | Packages | `packages/llm` (new), `packages/adapters`, `apps/api`, `apps/mcp-server`, `workers/documents` (new, Python) |
 | Requirements | REQ-33 |
@@ -82,7 +82,7 @@ On 2026-12-22, after FL-145, the `code-review` skill reviewed everything since `
   - `judge` stays optional in `ApiDeps`: the route's tests leave it out, and then a conflict is skipped, as `remember` documents;
   - the glossary gains no entry for a medication use or a dose, since it holds no term of one domain, not even a measurement series;
   - FL-141 said the package imports core and the SDK only; it also imports `zod`, as a type, which SYSTEM-BOUNDARIES lists.
-- **CI:** run 336 (`d152dbb`), with FL-143, passed every job on Linux and macOS arm64. Runs 333 to 335 passed every job that got a runner; their other macOS jobs were cancelled with no runner assigned and no step run. The spikes run 332 was cancelled the same way before it began, and was started again as run 340.
+- **CI:** run 336 (`d152dbb`), with FL-143, passed every job on Linux and macOS arm64. Runs 333 to 335 passed every job that got a runner; their other macOS jobs were cancelled with no runner assigned and no step run. The spikes run 332 was cancelled the same way before it began, and was started again as run 340, which passed on macOS arm64. Run 339 (`929e7b9`), after the review, passed both `worker` jobs.
 
 ## Work items
 
@@ -92,7 +92,7 @@ On 2026-12-22, after FL-145, the `code-review` skill reviewed everything since `
 | FL-142 | A route that remembers a document version | 5 | FL-141 | Completed |
 | FL-143 | An invented discharge letter amended through the API | 5 | FL-142 | Completed |
 | FL-144 | A Python worker that reads PDF files and scans | 5 | FL-142 | Completed |
-| FL-145 | The worker's check in CI, and the worker against the API | 5 | FL-143, FL-144 | Pending |
+| FL-145 | The worker's check in CI, and the worker against the API | 5 | FL-143, FL-144 | Completed |
 
 ### FL-141: The Anthropic LLM client in a package both apps import
 
@@ -274,7 +274,7 @@ On 2026-12-22, after FL-145, the `code-review` skill reviewed everything since `
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 5 |
 | Depends on | FL-143, FL-144 |
 | Requirements | REQ-33 |
@@ -303,8 +303,10 @@ On 2026-12-22, after FL-145, the `code-review` skill reviewed everything since `
 - No secret in the workflow ([git rules](../../../.claude/rules/git.md)).
 
 **Acceptance criteria.**
-- [ ] The job passes on both runners, and the end-to-end test passes in it.
+- [x] The job passes on both runners, and the end-to-end test passes in it.
 
 **Validation.** CI.
 
 **Completion evidence.** The commits and the CI run.
+
+**Recorded evidence.** On 2026-12-22. In `93d07d5`, `ac649e5` and `89e64a6`, and after the review in `84db389`. The `worker` job installs uv 0.14.0 with `astral-sh/setup-uv` pinned by commit, runs `ruff format --check`, `ruff check` and `unittest` in `workers/documents`, then `apps/api/src/document-worker.test.ts` with `KRONOMIND_TEST_WORKER=1`; it uses no secret. That test starts the API on a free port with a scripted LLM, writes the invented fixtures with the worker's `tests/fixtures.py`, runs `uv run --locked kronomind-documents` on each, and reads the sources back: each fact has its fixture's version as its one source, of kind `document` or `scanned_document`, and the stored text and hash are those of the text the worker's own reader gives. Posting a text changed by one character, by hand, failed all three content tests. CI run 339 (`929e7b9`): `worker (ubuntu-24.04)` and `worker (macos-26)` passed, the unittest check with `Ran 15 tests … OK` on CPython 3.14.11 and the end-to-end test with `Tests  7 passed (7)` on each. What differs from the work item as written: the end-to-end test runs when `KRONOMIND_TEST_WORKER` is `1`, not whenever uv is on the path, so that `pnpm check` on a machine with uv needs no Python packages and no network; TESTING.md says so.
