@@ -17,7 +17,11 @@ let schemaCount = 0;
 export async function openThrowawayPostgresStore(
   purpose: string,
   model: { readonly embeddingModel: string; readonly embeddingDimensions: number },
-): Promise<{ readonly store: MemoryStore; readonly dropSchema: () => Promise<void> }> {
+): Promise<{
+  readonly store: MemoryStore;
+  readonly analyzeSchema: () => Promise<void>;
+  readonly dropSchema: () => Promise<void>;
+}> {
   if (POSTGRES_TEST_URL === null) throw new Error('KRONOMIND_TEST_POSTGRES_URL names no database.');
   const connectionString = POSTGRES_TEST_URL;
   schemaCount += 1;
@@ -25,14 +29,26 @@ export async function openThrowawayPostgresStore(
   const opened = await openPostgresMemoryStore({ connectionString, schema, ...model });
   if (!opened.ok) throw new Error(opened.error.message);
   const store = opened.value;
-  const dropSchema = async () => {
+  const run = async (work: (client: pg.Client) => Promise<void>) => {
     const client = new pg.Client({ connectionString });
     await client.connect();
     try {
-      await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      await work(client);
     } finally {
       await client.end();
     }
   };
-  return { store, dropSchema };
+  // Gathers the planner's statistics on every table of the schema, as autovacuum does for a
+  // database in use; a measurement right after a bulk load would otherwise plan with none (FL-130).
+  const analyzeSchema = () =>
+    run(async (client) => {
+      const tables = await client.query<{ tablename: string }>(
+        'SELECT tablename FROM pg_tables WHERE schemaname = $1',
+        [schema],
+      );
+      for (const { tablename } of tables.rows) await client.query(`ANALYZE "${schema}"."${tablename}"`);
+    });
+  const dropSchema = () =>
+    run(async (client) => void (await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`)));
+  return { store, analyzeSchema, dropSchema };
 }

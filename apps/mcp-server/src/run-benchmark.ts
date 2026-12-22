@@ -282,7 +282,12 @@ const directory = mkdtempSync(join(tmpdir(), 'kronomind-bench-'));
  * Builds the synthetic namespace of one size in a store and measures what the store answers:
  * recall, for no caller and for a caller, and record_fact. The same for SQLite and Postgres (FL-130).
  */
-async function measureStore(store: MemoryStore, size: number, storeLabel: string): Promise<BenchmarkRow[]> {
+async function measureStore(
+  store: MemoryStore,
+  size: number,
+  storeLabel: string,
+  afterBuild: () => Promise<void> = async () => {},
+): Promise<BenchmarkRow[]> {
   const rows: BenchmarkRow[] = [];
   const buildStart = clock();
   const built = await buildSyntheticNamespace(store, {
@@ -296,6 +301,7 @@ async function measureStore(store: MemoryStore, size: number, storeLabel: string
   process.stderr.write(
     `Built ${size} facts${storeLabel} in ${((clock() - buildStart) / 1000).toFixed(1)} s.\n`,
   );
+  await afterBuild();
   const label = `${size === 10_000 ? '10,000' : '100,000'} facts${storeLabel}`;
   const recallDurations = await measureRecall(store, embedder, clock, null);
   rows.push(
@@ -358,12 +364,12 @@ try {
   // start are of the MCP server, which runs on SQLite only.
   if (process.argv.includes('--postgres')) {
     for (const size of [10_000, 100_000]) {
-      const { store, dropSchema } = await openThrowawayPostgresStore('benchmark', {
+      const { store, analyzeSchema, dropSchema } = await openThrowawayPostgresStore('benchmark', {
         embeddingModel: embedder.model,
         embeddingDimensions: embedder.dimensions,
       });
       try {
-        rows.push(...(await measureStore(store, size, ', on Postgres')));
+        rows.push(...(await measureStore(store, size, ', on Postgres', analyzeSchema)));
       } finally {
         await store.close();
         await dropSchema();
