@@ -30,4 +30,4 @@ On 2026-12-22 in a cloud session on Linux x64 (an Intel Xeon at 2.30 GHz), with 
 
 On both scans, OCR read "Not a real patient" as "Nota real patient". It read the dose, the dates and the allergy exactly. pypdf's `page.images` gave the image of the image-only PDF with no further library, so no renderer such as pypdfium2 is needed for a scan saved as PDF. A PDF whose page is drawn as vectors with no text layer would need one; none is expected from a scanner.
 
-On macOS arm64: not run yet. The `spikes` job of CI runs it on `macos-26`; its result is recorded here when the job has run.
+On macOS arm64, **confirmed** in CI's `spikes` job on `macos-26`, run 340 on 2026-12-22, with uv 0.14.0 and Tesseract 5.5.4 inside tesserocr 2.13.0: the text PDF read 4 of 4 lines exactly in 12 ms; the PNG scan and the image-only PDF each read 3 of 4 lines exactly, in 241 and 243 ms. The line missed is the same as on Linux, "Not a" read as "Nota"; the dose, the dates and the allergy were exact. Earlier, run 332 was cancelled before a runner took it, with no step run.
