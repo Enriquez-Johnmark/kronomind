@@ -37,9 +37,10 @@ Pure functions get direct tests with no fakes: rank fusion, name normalisation, 
 One suite, `describeMemoryStoreContract(createStore)`, defines what any `MemoryStore` must do. It lives in `@kronomind/storage`, which is where a test framework is already a development dependency, and that package runs it against:
 
 - the in-memory store from `@kronomind/core`, so it cannot drift from the real adapter;
-- the SQLite adapter.
+- the SQLite adapter;
+- the Postgres adapter, in a new schema for each case, when `KRONOMIND_TEST_POSTGRES_URL` names a database. CI's Linux job `check on Postgres` gives it PostgreSQL 18 with pgvector 0.8.7; without the variable these tests are skipped and the check says so ([ADR 0039](adr/0039-the-postgres-store-lives-in-packages-storage.md)).
 
-The suite moves to a shared place when a second adapter, Postgres, exists.
+The suite stays in `@kronomind/storage`, where both adapters live.
 
 The suite covers, as a minimum:
 
@@ -55,7 +56,9 @@ The suite covers, as a minimum:
 - no operation reducing the number of fact rows;
 - nothing read or linked across namespaces.
 
-The SQLite adapter has a few tests of its own for what the interface does not describe: migrations apply in order, an edited migration is refused, the triggers reject a direct `UPDATE` or `DELETE`, and the connection settings in [`SCHEMA.md`](SCHEMA.md) are in force.
+The SQLite adapter has a few tests of its own for what the interface does not describe: migrations apply in order, an edited migration is refused, the triggers reject a direct `UPDATE` or `DELETE`, and the connection settings in [`SCHEMA.md`](SCHEMA.md) are in force. The Postgres adapter has the same kind, and one more: ten pairs of conflicting commits sent at once, each pair on its own namespace, of which exactly one per pair succeeds ([ADR 0040](adr/0040-a-postgres-commit-holds-a-lock-on-its-namespace.md)). The contract case for two stores commits one after the other, so it cannot show the lock.
+
+On Postgres, the timeline scenarios run from their recordings and must give the same result as on SQLite, the retrieval eval runs with `pnpm eval:retrieval -- --postgres`, and the benchmark with `pnpm bench -- --postgres` (FL-130).
 
 ## Smoke test
 
