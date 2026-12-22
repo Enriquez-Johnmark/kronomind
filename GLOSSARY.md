@@ -228,6 +228,10 @@ _Avoid_: confidence, relevance
 A person or a program that uses memory through the API, having proved who it is. Every read it makes, and every change, is attributed to it.
 _Avoid_: user, client, principal, account
 
+**Approver**:
+A caller allowed to approve or reject proposals, merge proposals included, through the API, never one its own request made. Set when the caller is created.
+_Avoid_: admin, reviewer, moderator
+
 **Access label**:
 A mark on a source that limits which callers may see the facts taken from it. A source without one is open to every caller of its namespace. Always the full term, because "label" alone is avoided for entity types.
 _Avoid_: label (alone), permission, tag, role, security label
