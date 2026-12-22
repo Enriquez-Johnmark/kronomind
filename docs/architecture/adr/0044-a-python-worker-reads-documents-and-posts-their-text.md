@@ -7,7 +7,7 @@ REQ-33 asks for a Python worker that turns PDF files and scans into text. It liv
 1. **Python 3.14, managed by uv with a hashed lock.** 3.14 is in bugfix support and cached on both CI runners; `uv.lock` records a hash for every package, and `uv sync --locked` fails on a stale lock.
 2. **pypdf reads a text layer; tesserocr reads images.** pypdf is BSD-3-Clause and pure Python. tesserocr is MIT, and its wheels bundle Tesseract and Leptonica, so neither CI nor a developer installs a system package. The English data, `eng.traineddata` from tessdata_fast (Apache-2.0), is downloaded once and checked against a pinned SHA-256.
 3. **A PDF page with no text layer is read by OCR of its images**, which pypdf extracts; an image file is read by OCR directly. The kind of the source says which happened.
-4. **Standard library only beyond those two.** The request is sent with `urllib`, and the tests use `unittest`; ruff is the one development dependency, for format and lint.
+4. **Standard library only beyond those two, and pillow.** The request is sent with `urllib`, and the tests use `unittest`; ruff is the one development dependency, for format and lint. *Amended by the author in FL-144:* pillow is a third runtime dependency, pinned beside them. tesserocr takes a pillow image, and pypdf gives a PDF's images as pillow images, so neither reads an image without it; the spike already installed it.
 5. **Its own check, in its own CI job,** beside `pnpm check`, on Linux and macOS arm64. Nothing in the TypeScript packages imports from it.
 6. **The address and the token come from the environment**, never from arguments, so a token does not reach the shell history or a process listing.
 

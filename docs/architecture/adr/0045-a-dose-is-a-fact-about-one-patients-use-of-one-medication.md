@@ -1,6 +1,6 @@
 # A dose is a fact about one patient's use of one medication
 
-Status: accepted, by the owner on 2026-12-22, in advance: the owner asked for the author's recommendations to be taken while away ("yes to all"). Written by the author while building FL-143, which the plan had not foreseen, and marked for the owner's review.
+Status: accepted by the author on 2026-12-22, under the owner's standing instruction to take the author's recommendations while away ("yes to all"). The owner has not seen this decision: it was found while building FL-143, after the grilling rounds, and it is marked for the owner's review.
 
 A dose, such as "1000 mg twice daily", is a fact whose subject is one patient's use of one medication: an entity of type `medication_use`, named by the patient's reference and the medication, such as `Patient/invented-a metformin`. Its predicate is `dosed_as`, single-valued. Its object is the dose as the source writes it, amount, unit and frequency together, as one value with no unit column. Its valid time is when that dose was taken. One further fact, `medication_use_of`, links the use to the patient. The patient's `takes` fact stays as it is: it says the patient takes the medication, and the use says how much.
 
