@@ -110,6 +110,7 @@ async function createClinician(store: MemoryStore, ward: string): Promise<Caller
     namespace: WARDS_NAMESPACE,
     name: `Invented ${ward} clinician`,
     accessLabels: [`ward:${ward}`],
+    canApprove: false,
     createdAt: at(DEMO_NOW),
     revokedAt: null,
   };

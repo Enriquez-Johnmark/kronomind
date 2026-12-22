@@ -21,6 +21,7 @@ export async function createTestCaller(
     namespace: options.namespace,
     name: 'Invented caller',
     accessLabels: options.accessLabels,
+    canApprove: false,
     createdAt: createdAt.value,
     revokedAt: null,
   };

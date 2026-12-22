@@ -4,8 +4,8 @@ import { TimestampSchema } from './timestamp.ts';
 
 /**
  * EPIC-15, ADR 0030. A caller: a person or a program that uses memory through the API, in
- * one namespace (ADR 0011), with the access labels it was created with (ADR 0031). It is
- * never edited; revoking it records when.
+ * one namespace (ADR 0011), with the access labels it was created with (ADR 0031) and, if so,
+ * as an approver (ADR 0042). It is never edited; revoking it records when.
  */
 export const CallerSchema = z
   .strictObject({
@@ -14,6 +14,8 @@ export const CallerSchema = z
     /** For people: who or what this caller is. */
     name: z.string().min(1),
     accessLabels: z.array(AccessLabelSchema).readonly(),
+    /** Whether it may approve or reject proposals through the API, never its own (ADR 0042). */
+    canApprove: z.boolean(),
     createdAt: TimestampSchema,
     revokedAt: TimestampSchema.nullable(),
   })

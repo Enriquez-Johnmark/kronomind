@@ -1485,6 +1485,7 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     namespace: NAMESPACE,
     name: `Invented clinician ${id}`,
     accessLabels: ['ward:cardiology'],
+    canApprove: false,
     createdAt: at('2026-06-01'),
     revokedAt: null,
     ...fields,
@@ -1579,6 +1580,22 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
       'already_invalidated',
       'not_found',
       'already_invalidated',
+    ]);
+  });
+
+  test('I8: a caller created as an approver is an approver by its digest and in the list (ADR 0042)', async () => {
+    const approver = caller('c-1', { canApprove: true });
+    const created = await store.createCaller({ caller: approver, token: token('t-1', 'c-1', DIGEST_A) });
+    const other = await store.createCaller({ caller: caller('c-2'), token: token('t-2', 'c-2', DIGEST_B) });
+    if (!created.ok || !other.ok) throw new Error('The callers could not be created.');
+
+    const found = await store.findCallerByTokenDigest({ namespace: NAMESPACE, digest: DIGEST_A });
+    const listed = await store.listCallers({ namespace: NAMESPACE });
+
+    expect(found.ok && found.value).toEqual(approver);
+    expect(listed.ok && listed.value.map((entry) => [entry.caller.id, entry.caller.canApprove])).toEqual([
+      ['c-1', true],
+      ['c-2', false],
     ]);
   });
 

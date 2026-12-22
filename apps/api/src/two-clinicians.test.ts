@@ -108,6 +108,7 @@ async function createClinic(openStore: () => MemoryStore) {
         namespace: NAMESPACE,
         name: `Invented clinician of ${label}`,
         accessLabels: [label],
+        canApprove: false,
         createdAt: deps.now(),
         revokedAt: null,
       },

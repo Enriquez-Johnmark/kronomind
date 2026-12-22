@@ -22,6 +22,7 @@ async function createSession() {
     namespace: NAMESPACE,
     name: 'Invented caller',
     accessLabels: [],
+    canApprove: false,
     createdAt: deps.now(),
     revokedAt: null,
   } as const;
@@ -178,6 +179,7 @@ async function createWardSession() {
         namespace: NAMESPACE,
         name: `Invented caller of ${label}`,
         accessLabels: [label],
+        canApprove: false,
         createdAt: deps.now(),
         revokedAt: null,
       },

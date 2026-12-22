@@ -355,6 +355,7 @@ type RefCaller = {
   readonly namespace: RefNamespace;
   readonly name: string;
   readonly accessLabels: readonly string[];
+  readonly canApprove: boolean;
   readonly createdAt: Timestamp;
   readonly revokedAt: Timestamp | null;
 };

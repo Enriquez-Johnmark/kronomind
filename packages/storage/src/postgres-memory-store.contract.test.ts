@@ -31,7 +31,7 @@ const registered =
 
 describe.skipIf(registered === null)('the contract suite against Postgres', () => {
   it('registers every case of every group, with none turned off', () => {
-    expect(registered?.['time, reads, commit and refusals']).toBe(131);
+    expect(registered?.['time, reads, commit and refusals']).toBe(132);
     // The cases the in-memory store runs, and P1 and P2 for two stores on one schema.
     expect(registered?.['single-value rule and namespaces']).toBe(42);
     expect(registered?.['keyword lane']).toBe(5);

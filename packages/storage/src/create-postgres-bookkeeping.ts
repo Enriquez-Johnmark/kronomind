@@ -20,8 +20,8 @@ import { type CallerRow, type ReadRecordRow, toCaller, toReadRecord } from './ro
 const STATEMENTS = {
   insertCaller: postgresStatement(
     'b_insert_caller',
-    `INSERT INTO caller (id, namespace, name, access_labels, created_at, revoked_at)
-     VALUES (@id, @namespace, @name, @accessLabels::jsonb, @createdAt, @revokedAt)`,
+    `INSERT INTO caller (id, namespace, name, access_labels, can_approve, created_at, revoked_at)
+     VALUES (@id, @namespace, @name, @accessLabels::jsonb, @canApprove, @createdAt, @revokedAt)`,
   ),
   insertToken: postgresStatement(
     'b_insert_token',
@@ -35,7 +35,7 @@ const STATEMENTS = {
   ),
   byDigest: postgresStatement(
     'b_caller_by_digest',
-    `SELECT c.id, c.namespace, c.name, c.access_labels, c.created_at, c.revoked_at
+    `SELECT c.id, c.namespace, c.name, c.access_labels, c.can_approve, c.created_at, c.revoked_at
      FROM caller_token t JOIN caller c ON c.id = t.caller_id
      WHERE t.digest = @digest AND t.namespace = @namespace AND c.namespace = @namespace
        AND t.revoked_at IS NULL AND c.revoked_at IS NULL`,
@@ -58,7 +58,7 @@ const STATEMENTS = {
   ),
   callers: postgresStatement(
     'b_callers',
-    `SELECT id, namespace, name, access_labels, created_at, revoked_at FROM caller
+    `SELECT id, namespace, name, access_labels, can_approve, created_at, revoked_at FROM caller
      WHERE namespace = @namespace ORDER BY created_at, id COLLATE "C"`,
   ),
   tokensOf: postgresStatement(

@@ -68,7 +68,7 @@ const FIXTURE = `
 `;
 
 describe.skipIf(POSTGRES_TEST_URL === null)('openPostgresDatabase', () => {
-  it('applies the baseline to a new schema and nothing when the schema is opened again', async () => {
+  it('applies the baseline and every later migration to a new schema, and nothing when it is opened again', async () => {
     const schema = nextTestSchema();
 
     const first = await openOrThrow(schema);
@@ -77,9 +77,12 @@ describe.skipIf(POSTGRES_TEST_URL === null)('openPostgresDatabase', () => {
       `SELECT number, name FROM "${schema}".schema_migration ORDER BY number`,
     );
 
-    expect(first.applied).toEqual(['0019_baseline.sql']);
+    expect(first.applied).toEqual(['0019_baseline.sql', '0020_add_caller_can_approve.sql']);
     expect(second.applied).toEqual([]);
-    expect(recorded.rows).toEqual([{ number: 19, name: 'baseline' }]);
+    expect(recorded.rows).toEqual([
+      { number: 19, name: 'baseline' },
+      { number: 20, name: 'add_caller_can_approve' },
+    ]);
   });
 
   it('brings one new schema up to date when two stores open it at once', async () => {
@@ -88,7 +91,10 @@ describe.skipIf(POSTGRES_TEST_URL === null)('openPostgresDatabase', () => {
     const both = await Promise.all([open(schema), open(schema)]);
 
     expect(both.map((result) => result.ok)).toEqual([true, true]);
-    expect(both.flatMap((result) => (result.ok ? result.value.applied : []))).toEqual(['0019_baseline.sql']);
+    expect(both.flatMap((result) => (result.ok ? result.value.applied : []))).toEqual([
+      '0019_baseline.sql',
+      '0020_add_caller_can_approve.sql',
+    ]);
   });
 
   it('refuses a schema name that is not a plain lower-case identifier', async () => {
@@ -156,6 +162,7 @@ describe.skipIf(POSTGRES_TEST_URL === null)('openPostgresDatabase', () => {
     ],
     ['DELETE FROM caller', 'callers are never deleted'],
     ["UPDATE caller SET name = 'Other'", 'a caller changes only by being revoked once'],
+    ['UPDATE caller SET can_approve = true', 'a caller changes only by being revoked once'],
     ['DELETE FROM caller_token', 'caller tokens are never deleted'],
     ["UPDATE caller_token SET digest = repeat('b', 64)", 'a caller token changes only by being revoked once'],
     ['DELETE FROM read_record', 'read records are never deleted'],

@@ -17,6 +17,7 @@ async function openWithOneCallerRow() {
       namespace: 'repo:example',
       name: 'Invented clinician c-1',
       accessLabels: [],
+      canApprove: false,
       createdAt: at('2026-06-01'),
       revokedAt: null,
     },

@@ -61,6 +61,7 @@ describe('openSqliteMemoryStore', () => {
       { number: 17, name: 'add_annotation' },
       { number: 18, name: 'add_proposed_entity_merge' },
       { number: 19, name: 'add_change_set_caller' },
+      { number: 20, name: 'add_caller_can_approve' },
     ]);
   });
 

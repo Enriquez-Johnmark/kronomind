@@ -334,6 +334,8 @@ export type CallerRow = {
   readonly namespace: string;
   readonly name: string;
   readonly access_labels: string;
+  /** SQLite stores 0 or 1, Postgres a boolean. */
+  readonly can_approve: number | boolean;
   readonly created_at: string;
   readonly revoked_at: string | null;
 };
@@ -345,6 +347,7 @@ export function toCaller(row: CallerRow): Caller {
     namespace: row.namespace,
     name: row.name,
     accessLabels: JSON.parse(row.access_labels),
+    canApprove: row.can_approve === true || row.can_approve === 1,
     createdAt: row.created_at,
     revokedAt: row.revoked_at,
   });

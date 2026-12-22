@@ -18,8 +18,8 @@ import { type CallerRow, toCaller } from './row-mappers.ts';
  */
 export function createCallers(db: Database) {
   const insertCaller = db.prepare(
-    `INSERT INTO caller (id, namespace, name, access_labels, created_at, revoked_at)
-     VALUES (@id, @namespace, @name, @accessLabels, @createdAt, @revokedAt)`,
+    `INSERT INTO caller (id, namespace, name, access_labels, can_approve, created_at, revoked_at)
+     VALUES (@id, @namespace, @name, @accessLabels, @canApprove, @createdAt, @revokedAt)`,
   );
   const insertToken = db.prepare(
     `INSERT INTO caller_token (id, caller_id, namespace, digest, created_at, revoked_at)
@@ -30,7 +30,7 @@ export function createCallers(db: Database) {
      UNION ALL SELECT 1 FROM caller_token WHERE id = @tokenId OR digest = @digest`,
   );
   const selectByDigest = db.prepare<{ namespace: string; digest: string }, CallerRow>(
-    `SELECT c.id, c.namespace, c.name, c.access_labels, c.created_at, c.revoked_at
+    `SELECT c.id, c.namespace, c.name, c.access_labels, c.can_approve, c.created_at, c.revoked_at
      FROM caller_token t JOIN caller c ON c.id = t.caller_id
      WHERE t.digest = @digest AND t.namespace = @namespace AND c.namespace = @namespace
        AND t.revoked_at IS NULL AND c.revoked_at IS NULL`,
@@ -69,7 +69,7 @@ export function createCallers(db: Database) {
     return ok(null);
   };
   const selectCallers = db.prepare<[string], CallerRow>(
-    `SELECT id, namespace, name, access_labels, created_at, revoked_at FROM caller
+    `SELECT id, namespace, name, access_labels, can_approve, created_at, revoked_at FROM caller
      WHERE namespace = ? ORDER BY created_at, id`,
   );
   const selectTokensOf = db.prepare<[string], { id: string; created_at: string; revoked_at: string | null }>(
@@ -86,7 +86,11 @@ export function createCallers(db: Database) {
     if (isTaken.get({ callerId: caller.id, tokenId: token.id, digest: token.digest }) !== undefined) {
       return err('already_exists', `The caller ${caller.id} or its token is already recorded.`);
     }
-    insertCaller.run({ ...caller, accessLabels: JSON.stringify(caller.accessLabels) });
+    insertCaller.run({
+      ...caller,
+      accessLabels: JSON.stringify(caller.accessLabels),
+      canApprove: caller.canApprove ? 1 : 0,
+    });
     insertToken.run(token);
     return ok(null);
   });

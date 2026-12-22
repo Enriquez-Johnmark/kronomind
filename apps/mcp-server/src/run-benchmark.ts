@@ -123,6 +123,7 @@ async function createBenchmarkCaller(store: MemoryStore): Promise<Caller> {
     namespace: NAMESPACE,
     name: 'Benchmark caller',
     accessLabels: ['bench:label'],
+    canApprove: false,
     createdAt: now(),
     revokedAt: null,
   };

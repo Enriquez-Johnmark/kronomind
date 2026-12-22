@@ -55,6 +55,7 @@ describe.skipIf(POSTGRES_TEST_URL === null)('the HTTP API on Postgres', () => {
         namespace: NAMESPACE,
         name: 'Invented caller',
         accessLabels: [],
+        canApprove: false,
         createdAt: createTestDeps({ now: '2026-06-01' }).now(),
         revokedAt: null,
       },
