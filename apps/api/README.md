@@ -12,14 +12,26 @@ Node.js `^22.18.0 || >=24`, a clone of the repository, and `pnpm install` at its
 KRONOMIND_DOMAIN=healthcare node apps/api/src/main.ts
 ```
 
-It prints `listening on http://127.0.0.1:8787, domain healthcare. Not for patient data.` and stops on SIGINT or SIGTERM. The first request that embeds a text downloads the embedding model into `~/.kronomind/models`.
+It prints `listening on http://127.0.0.1:8787, domain healthcare, on SQLite. Not for patient data.` and stops on SIGINT or SIGTERM. The first request that embeds a text downloads the embedding model into `~/.kronomind/models`.
 
 | Variable | Meaning | Default |
 |---|---|---|
 | `KRONOMIND_DB` | Path of the SQLite file, shared with the MCP server | `~/.kronomind/kronomind.db` |
+| `KRONOMIND_POSTGRES_URL` | The address of a Postgres database to use in place of SQLite. Never set with `KRONOMIND_DB`. The user and the password may come from `PGUSER` and `PGPASSWORD` | None: SQLite |
+| `KRONOMIND_POSTGRES_SCHEMA` | The schema of that database the memory lives in, created if it does not exist | `public` |
 | `KRONOMIND_DOMAIN` | The domain facts are checked against: `software_development` or `healthcare` | `software_development` |
 | `KRONOMIND_API_HOST` | The address to listen on | `127.0.0.1`, this machine only |
 | `KRONOMIND_API_PORT` | The port, a whole number from 1 to 65535 | `8787` |
+
+### On Postgres
+
+With `KRONOMIND_POSTGRES_URL` set, the API keeps its memory in PostgreSQL 18 with pgvector 0.8.7, the only versions tested ([ADR 0039](../../docs/architecture/adr/0039-the-postgres-store-lives-in-packages-storage.md)). A superuser creates the `vector` extension once, before the first start, because it is not trusted:
+
+```sh
+psql -c "CREATE EXTENSION IF NOT EXISTS vector"
+```
+
+The first start brings the schema up to date. The MCP server still runs on SQLite only.
 
 The API serves plain HTTP. TLS is the deployment's ([ADR 0030](../../docs/architecture/adr/0030-a-caller-proves-who-they-are-with-a-hashed-bearer-token.md), Consequences).
 
