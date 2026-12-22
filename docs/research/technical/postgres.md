@@ -63,7 +63,19 @@ The vector lane gives the same figures on both stores. The keyword lane alone is
 | recall for a caller with an access label, 100,000 facts, p95 | 420.9 | 820.7 | none |
 | record_fact excluding embedding, 100,000 facts, p95 | 2.3 | 6.3 | 50 |
 
-Postgres misses the recall budget at 100,000 facts. A profile of single recalls there, with a stand-in embedder that answers at once, took about 290 ms each, of which about 250 ms was the vector lane's exact scan and under 20 ms the other two lanes. The benchmark's own 815 ms also holds the real model's embedding of each question and five different questions, and was not split by lane, so that the scan is most of its time is **likely**, not shown. ADR 0039 left the scan without an index until a measurement asked for one; whether to add one is Q-93.
+Postgres misses the recall budget at 100,000 facts. A profile of single recalls there, with a stand-in embedder that answers at once, took about 290 ms each, of which about 250 ms was the vector lane's exact scan and under 20 ms the other two lanes. The benchmark's own 815 ms also holds the real model's embedding of each question and five different questions, and was not split by lane, so that the scan is most of its time is **likely**, not shown. ADR 0039 left the scan without an index until a measurement asked for one; whether to add one was Q-93.
+
+**After EPIC-18** ([ADR 0041](../../architecture/adr/0041-postgres-lanes-choose-their-facts-before-reading-them.md)): each lane chooses its facts before reading their columns, and the keyword lane ranks with `ts_rank`. The benchmark, three runs on the same machine, p95 in milliseconds:
+
+| Measure | Run 1 | Run 2 | Run 3 | Budget |
+|---|---|---|---|---|
+| recall, 10,000 facts, on Postgres | 65.6 | 75.1 | 47.1 | 150 |
+| recall, 100,000 facts, on Postgres | 320.4 | 304.6 | 291.2 | 500 |
+| recall for a caller with an access label, 100,000 facts, on Postgres | 513.9 | 559.2 | 565.6 | none |
+| record_fact excluding embedding, 100,000 facts, on Postgres | 6.4 | 9.0 | 8.9 | 50 |
+| recall, 100,000 facts, on SQLite, same runs | 307.5 | 322.1 | 356.1 | 500 |
+
+Every budget is met in every run, with the scan still exact. The retrieval eval with the default weights is unchanged on Postgres: recall@1 0.825, recall@5 0.912, MRR@10 0.854; the keyword lane alone rose to 0.525, 0.588 and 0.564.
 
 ## 5. Not verified
 

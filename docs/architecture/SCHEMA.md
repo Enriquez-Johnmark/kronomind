@@ -365,8 +365,8 @@ The Postgres store is built in EPIC-10 ([ADR 0039](adr/0039-the-postgres-store-l
 | Timestamps as fixed-format text with a `CHECK` | `timestamptz`, written as `$n::timestamptz` and read back with `to_char(... AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`, which gives the same text in any session time zone (confirmed in `spikes/postgres`, P3) |
 | `rowid`, which orders ties | `seq bigint GENERATED ALWAYS AS IDENTITY` on every table with rows of its own |
 | `STRICT` tables | Ordinary typed columns |
-| `fact_embedding.embedding BLOB`, `vec_distance_cosine()` | `vector` from pgvector, of no fixed size, with the `<=>` operator and an exact scan. The store refuses another model or size before it writes. An HNSW index waits for the benchmark |
-| FTS5 virtual table with an insert trigger, `bm25()` | `fact.statement_tsv`, generated with the `simple` configuration and empty once the fact is purged, with a GIN index, and `ts_rank_cd()`. Ranking differs, which is one reason rank fusion works on ranks and not on scores. It keeps diacritics, which FTS5 removes |
+| `fact_embedding.embedding BLOB`, `vec_distance_cosine()` | `vector` from pgvector, of no fixed size, with the `<=>` operator and an exact scan. The store refuses another model or size before it writes. An HNSW index waits for the benchmark. Each lane chooses its facts, with their distance or rank, before reading their columns (ADR 0041) |
+| FTS5 virtual table with an insert trigger, `bm25()` | `fact.statement_tsv`, generated with the `simple` configuration and empty once the fact is purged, with a GIN index, and `ts_rank()` (ADR 0041). Ranking differs, which is one reason rank fusion works on ranks and not on scores. It keeps diacritics, which FTS5 removes |
 | `audit_log.detail`, `proposed_change.new_fact`, `caller.access_labels` and `read_record.fact_ids` as `TEXT` checked with `json_valid` | `jsonb` |
 | `audit_log.id INTEGER PRIMARY KEY AUTOINCREMENT` | `bigint GENERATED ALWAYS AS IDENTITY` |
 | Triggers with `RAISE(ABORT, ...)` | The same rules and messages as PL/pgSQL triggers: a `WHEN` condition where SQLite's needs no subquery, a function where it does |
