@@ -48,7 +48,7 @@ The index of architecture decision records. Each record is short: what was decid
 | [0042](adr/0042-an-approver-who-did-not-propose-decides-over-the-api.md) | A proposal is decided over the API by an approver who did not propose it, and a person's decision on a merge stands | Accepted |
 | [0043](adr/0043-a-document-version-is-one-source-remembered-over-the-api.md) | A patient document's version is one source, remembered over the API | Accepted |
 | [0044](adr/0044-a-python-worker-reads-documents-and-posts-their-text.md) | A Python worker reads documents and posts their text to the API | Accepted |
-| [0045](adr/0045-a-dose-is-a-fact-about-one-patients-use-of-one-medication.md) | A dose is a fact about one patient's use of one medication | Accepted by the author, for the owner's review |
+| [0045](adr/0045-a-dose-is-a-fact-about-one-patients-use-of-one-medication.md) | A dose is a fact about one patient's use of one medication | Accepted |
 
 ## How the research questions were settled
 
