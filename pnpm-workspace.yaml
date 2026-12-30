@@ -12,11 +12,12 @@ allowBuilds:
 # Versions forced on dependencies of Stryker, which is run by hand and never by `pnpm check`, to
 # clear advisories that its newest release (10.1.1) still pulls in: typed-rest-client pins qs 6.15.1
 # (GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx, GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw), and Stryker
-# asks for minimatch ~10.2.4 (GHSA-g3hv-75wg-m249, fixed only in 11.0.1). Stryker calls minimatch(),
+# asks for minimatch ~10.2.4 (GHSA-g3hv-75wg-m249, fixed only in 11.0.1, and GHSA-3924-r96c-gp9w and
+# GHSA-p9q2-3w37-w9wr, fixed in 11.0.25). Stryker calls minimatch(),
 # Minimatch#hasMagic and Minimatch#match, which version 11 keeps. Remove both once Stryker moves on.
 overrides:
   "typed-rest-client>qs": 6.17.1
-  "@stryker-mutator/core>minimatch": 11.0.9
+  "@stryker-mutator/core>minimatch": 11.0.25
 
 # Every shared version is pinned here, once, and exactly. A package.json refers to it with "catalog:".
 catalog:
@@ -24,7 +25,7 @@ catalog:
   "@anthropic-ai/sdk": 1.8.0
   # The HTTP layer of apps/api, and its Node.js server: no dependencies of their own (ADR 0030,
   # docs/research/technical/http-and-identity.md, read on the npm registry on 2026-11-28).
-  hono: 4.13.23
+  hono: 4.13.26
   "@hono/node-server": 2.1.11
   # The local embedding model runtime (Transformers.js), used only by packages/embedder for the Embedder. See ADR 0014.
   "@huggingface/transformers": 4.3.2
@@ -63,4 +64,4 @@ catalog:
   zod: 4.6.7
 
 minimumReleaseAgeExclude:
-  - minimatch@11.0.9
+  - minimatch@11.0.25
