@@ -1,4 +1,5 @@
 import {
+  chooseCorrectionPolicy,
   type Domain,
   type EntityId,
   endFact,
@@ -189,8 +190,8 @@ async function applyChange(
  * corrected when a replacement is given and retracted when not. A fact that is no longer true
  * ends at `endedAt`, or now, and a replacement succeeds it from then. The explanation is kept
  * as the content of a source, never in the audit log. Refuses text that contains a secret.
- * Under the correction policy `human_approval` nothing changes: the report is stored as a
- * proposal for a person to approve.
+ * Where the stored fact's predicate has the correction policy `human_approval`, nothing changes:
+ * the report is stored as a proposal for a person to approve (ADR 0046).
  */
 export async function changeFact(
   deps: OperationDeps,
@@ -221,7 +222,14 @@ export async function changeFact(
   const accessLabel = input.source?.accessLabel;
   const source: NewSource = accessLabel === undefined ? base : { ...base, accessLabel };
 
-  if (deps.domain.correctionPolicy === 'human_approval') {
+  const stored = await deps.store.getFact({
+    namespace: input.namespace,
+    factId: input.factId,
+    access: null,
+  });
+  if (!stored.ok) return stored;
+  if (stored.value === null) return err('not_found', `No fact ${input.factId} in this namespace.`);
+  if (chooseCorrectionPolicy(deps.domain, stored.value.fact.predicate) === 'human_approval') {
     return proposeReportedChange(deps, { ...input, source, draft });
   }
   const applied = await applyChange(deps, { ...input, source, draft });

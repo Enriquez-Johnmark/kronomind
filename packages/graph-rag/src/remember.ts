@@ -1,4 +1,5 @@
 import {
+  chooseCorrectionPolicy,
   type ConflictJudge,
   endFact,
   err,
@@ -327,7 +328,7 @@ async function rememberText(deps: RememberDeps, input: RememberInput): Promise<R
   for (const entry of supersessions) {
     const draft = withoutCreatedEntities(entry.resolution.draft, created);
     const storedFactIds = [entry.resolution.storedFactId];
-    if (deps.domain.correctionPolicy === 'human_approval') {
+    if (chooseCorrectionPolicy(deps.domain, draft.fact.predicate) === 'human_approval') {
       // FL-070: the change waits for a person; the stored fact is not touched.
       const proposed = await proposeSupersession(deps, input, entry, draft);
       if (!proposed.ok) return proposed;

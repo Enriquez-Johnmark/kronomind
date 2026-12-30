@@ -10,6 +10,7 @@ import {
   parseDateInput,
   TEST_DOMAIN,
   type Timestamp,
+  withPredicatePolicy,
 } from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
 import { type RememberResult, remember } from './remember.ts';
@@ -628,6 +629,74 @@ describe('remember with a conflict judge', () => {
       access: null,
     });
     expect(current.ok && current.value.map((fact) => fact.fact.id)).toEqual([storedFact.fact.id]);
+  });
+
+  it.each([
+    ['human_approval', 'automatic', 0],
+    ['automatic', 'human_approval', 1],
+  ] as const)(
+    "follows the predicate's policy when the domain is %s and the predicate %s: %i proposals",
+    async (domainPolicy, own, proposals) => {
+      const { judge } = scriptedJudge({ ok: true, value: [{ kind: 'correction' }] });
+
+      const { result, store } = await rememberAfterPostgres15({
+        judge,
+        facts: [postgres('16')],
+        domain: withPredicatePolicy(
+          { ...TEST_DOMAIN, correctionPolicy: domainPolicy },
+          'uses_database_version',
+          own,
+        ),
+      });
+
+      if (!result.ok) throw new Error(result.error.message);
+      const pending = await store.listPendingProposals({ namespace: NAMESPACE, access: null });
+      expect(pending.ok && pending.value).toHaveLength(proposals);
+      expect(result.value.facts).toHaveLength(1 - proposals);
+    },
+  );
+
+  it('applies one change and proposes another when one text changes facts under two policies', async () => {
+    const deploysTo = {
+      name: 'deploys_to',
+      description: 'Where a repository runs.',
+      cardinality: 'single',
+    } as const;
+    const domain = withPredicatePolicy(
+      { ...TEST_DOMAIN, predicates: [...TEST_DOMAIN.predicates, deploysTo] },
+      'uses_database_version',
+      'human_approval',
+    );
+    const deployed = (target: string) => ({ ...postgres(target), predicate: 'deploys_to' });
+    const { judge } = scriptedJudge({ ok: true, value: [{ kind: 'correction' }] });
+    const first = createTestDeps({
+      now: '2026-01-10',
+      domain,
+      llmResponses: [{ facts: [postgres('15'), deployed('15')] }],
+    });
+    const stored = await remember(first, {
+      namespace: NAMESPACE,
+      text: 'Before.',
+      source: SOURCE,
+      trigger: 'agent',
+    });
+    if (!stored.ok) throw new Error(stored.error.message);
+    const second = createTestDeps({
+      now: '2026-04-02',
+      domain,
+      store: first.store,
+      newId: first.newId,
+      llmResponses: [{ facts: [postgres('16'), deployed('16')] }],
+    });
+
+    const result = await remember(
+      { ...second, judge },
+      { namespace: NAMESPACE, text: 'After.', source: SOURCE, trigger: 'agent' },
+    );
+
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.value.facts.map((recorded) => recorded.fact.predicate)).toEqual(['deploys_to']);
+    expect(result.value.skipped.map((skipped) => skipped.reason)).toEqual(['proposal_stored']);
   });
 
   it('stores no proposal under the policy automatic, and makes the change as before', async () => {

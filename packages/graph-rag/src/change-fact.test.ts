@@ -11,6 +11,7 @@ import {
   recordFacts,
   rejectProposedChange,
   type Timestamp,
+  withPredicatePolicy,
 } from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
 import { type ChangeFactInput, changeFact } from './change-fact.ts';
@@ -517,6 +518,30 @@ describe('changeFact', () => {
     expect(changed.error.code).toBe('invalid_input');
     expect(changed.error.message).toContain('replacement.statement');
   });
+});
+
+describe('changeFact when a predicate has a correction policy of its own (ADR 0046)', () => {
+  it.each([
+    ['human_approval', 'automatic', 'changed'],
+    ['automatic', 'human_approval', 'proposed'],
+  ] as const)(
+    "follows the predicate's when the domain is %s and the predicate %s: the fact is %s",
+    async (domainPolicy, own, kind) => {
+      const memory = createMemory();
+      const [jest] = await recordAll(memory, [draft('depends_on', 'jest')]);
+      if (jest === undefined) throw new Error('No fact recorded.');
+      const deps = memory.on(NOW);
+      const domain = withPredicatePolicy(
+        { ...deps.domain, correctionPolicy: domainPolicy },
+        'depends_on',
+        own,
+      );
+
+      const changed = await changeFact({ ...deps, domain }, report(jest));
+
+      expect(changed.ok && changed.value.kind).toBe(kind);
+    },
+  );
 });
 
 describe('changeFact under the correction policy human_approval', () => {
