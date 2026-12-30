@@ -321,6 +321,6 @@
   observed_at: 2027-02-11T10:00:00.000Z
   text: Lena Vogt from Fabrikam is at home with the flu this week.
   people: [Lena, Vogt]
-  private: [flu, sick]
+  private: [flu, ill, sick]
   facts:
     - { subject: { type: person, name: Lena Vogt }, predicate: works_at, object_contains: [Fabrikam] }

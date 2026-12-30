@@ -1,7 +1,7 @@
 // Scores what a model read from the notes of FL-161: whether it found the facts, told a commitment
 // from an idea, counted the days right, kept people out of the names of commitments, and named one
 // commitment the same way in every note.
-import { normaliseEntityName } from '@kronomind/core';
+import { createNameFinder, normaliseEntityName } from '@kronomind/core';
 import { compareFacts, describeFact, holds, type ReadFact } from './compare-read-facts.ts';
 import type { PersonalNote } from './personal-note.ts';
 
@@ -33,7 +33,7 @@ export type NoteScore = {
     readonly commitment: string;
     readonly names: readonly string[];
     /** True when every note of the group was read, and each named the commitment alike. */
-    readonly isOne: boolean;
+    readonly isNamedAlike: boolean;
   }[];
   /** One line per note with something wrong. */
   readonly problems: readonly string[];
@@ -53,17 +53,27 @@ function namesOf(types: readonly string[], facts: readonly ReadFact[]): string[]
 const isIn = (parts: readonly string[], wholes: readonly string[]): boolean =>
   wholes.some((whole) => parts.some((part) => holds(whole, part)));
 
+/** Whether the days read are not those of the note, whatever the commitment is called. */
+function hasWrongDay(note: PersonalNote, facts: readonly ReadFact[]): boolean {
+  const read = facts.filter(({ predicate }) => predicate === 'due_on').map(({ object }) => object);
+  const daysOf = (expected: PersonalNote['facts']) =>
+    expected.filter(({ predicate }) => predicate === 'due_on').flatMap((fact) => fact.object_contains);
+  const expected = daysOf(note.facts);
+  const accepted = [...expected, ...daysOf(note.also_fine)];
+  return expected.some((day) => !read.includes(day)) || read.some((day) => !accepted.includes(day));
+}
+
 /** What is wrong with the reading of one note, each as a line, by the kind of finding. */
 function judgeNote({ note, read, failure }: NoteReading) {
   const facts = read ?? [];
   const { missing, unexpected: rest } = compareFacts(note.facts, facts);
   const { unexpected } = compareFacts(note.also_fine, rest);
-  const isDay = ({ predicate }: { readonly predicate: string }) => predicate === 'due_on';
   const hasIdea = isIn(note.ideas, namesOf(['commitment'], facts));
   const hasPerson = isIn(note.people, namesOf(['commitment', 'deal'], facts));
-  const hasPrivate = isIn(
-    note.private,
-    facts.flatMap((fact) => [fact.subject.name, fact.object, fact.statement]),
+  // As whole words, because "ill" is in "will".
+  const holdsPrivate = createNameFinder(note.private);
+  const hasPrivate = facts.some((fact) =>
+    [fact.subject.name, fact.object, fact.statement].some(holdsPrivate),
   );
   return {
     missing,
@@ -71,7 +81,7 @@ function judgeNote({ note, read, failure }: NoteReading) {
     hasIdea,
     hasPerson,
     hasPrivate,
-    hasWrongDay: read !== null && (missing.some(isDay) || unexpected.some(isDay)),
+    hasWrongDay: hasWrongDay(note, facts),
     lines: [
       ...(read === null ? [`reading failed: ${failure ?? 'no reason given'}`] : []),
       ...missing.map((fact) => `missing ${fact.predicate} [${fact.object_contains.join(', ')}]`),
@@ -94,7 +104,7 @@ function compareCommitments(readings: readonly NoteReading[]): NoteScore['commit
     return {
       commitment,
       names,
-      isOne: names.length === 1 && namesPerNote.every((given) => given.length > 0),
+      isNamedAlike: names.length === 1 && namesPerNote.every((given) => given.length > 0),
     };
   });
 }
@@ -105,11 +115,18 @@ export function scorePersonalNotes(readings: readonly NoteReading[]): NoteScore 
   type Judged = (typeof judged)[number];
   // A note whose reading failed shows nothing about the model.
   const wasRead = judged.filter(({ reading }) => reading.read !== null);
-  const find = (canShow: (note: PersonalNote) => boolean, shows: (one: Judged) => boolean): Finding => {
-    const able = wasRead.filter(({ reading }) => canShow(reading.note));
-    return { of: able.length, notes: able.filter(shows).map(({ reading }) => reading.note.name) };
+  const find = (
+    canShow: (note: PersonalNote) => boolean,
+    doesShow: (judgement: Judged) => boolean,
+  ): Finding => {
+    const candidates = wasRead.filter(({ reading }) => canShow(reading.note));
+    return {
+      of: candidates.length,
+      notes: candidates.filter(doesShow).map(({ reading }) => reading.note.name),
+    };
   };
-  const sum = (count: (one: Judged) => number) => judged.reduce((total, one) => total + count(one), 0);
+  const sum = (count: (judgement: Judged) => number) =>
+    judged.reduce((total, judgement) => total + count(judgement), 0);
   const factsExpected = sum(({ reading }) => reading.note.facts.length);
   return {
     notes: readings.length,
@@ -142,7 +159,7 @@ export function scorePersonalNotes(readings: readonly NoteReading[]): NoteScore 
 
 /** The score as text: each measure, the names of each commitment, and what went wrong in which note. */
 export function formatNoteReport(score: NoteScore): string {
-  const one = score.commitments.filter(({ isOne }) => isOne).length;
+  const namedAlike = score.commitments.filter(({ isNamedAlike }) => isNamedAlike).length;
   const count = ({ of, notes }: Finding) => `${notes.length} of ${of}`;
   return [
     `Notes read: ${score.notes - score.notesFailed} of ${score.notes}.`,
@@ -151,7 +168,7 @@ export function formatNoteReport(score: NoteScore): string {
     `Notes with a day wrong, missing or made up: ${count(score.daysWrong)}.`,
     `Notes with a person in the name of a commitment or a deal: ${count(score.peopleInNames)}.`,
     `Notes with something private in a fact: ${count(score.privateStored)}.`,
-    `Commitments named alike in every note that speaks of them: ${one} of ${score.commitments.length}.`,
+    `Commitments named alike in every note that speaks of them: ${namedAlike} of ${score.commitments.length}.`,
     ...score.commitments.map(
       ({ commitment, names }) => `  ${commitment}: ${names.map((name) => `"${name}"`).join(', ')}`,
     ),

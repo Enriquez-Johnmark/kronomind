@@ -32,7 +32,7 @@ const PersonalNoteSchema = z.strictObject({
   people: z.array(TextSchema).default([]),
   /** Words of what is only an idea, which no commitment may be named with. */
   ideas: z.array(TextSchema).default([]),
-  /** What must be in no fact at all. */
+  /** Words that must be in no fact at all. */
   private: z.array(TextSchema).default([]),
   /** The commitment the note speaks of, shared by the notes that speak of the same one. */
   commitment: TextSchema.optional(),

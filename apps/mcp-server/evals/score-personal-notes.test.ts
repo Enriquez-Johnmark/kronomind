@@ -61,6 +61,12 @@ describe('scorePersonalNotes', () => {
     expect(scoreOf([DUE], { facts: [] }).daysWrong.notes).toEqual(nameOfNote);
   });
 
+  it('does not count a right day as wrong when only the name of the commitment is', () => {
+    const score = scoreOf([{ ...DUE, subject: { type: 'commitment', name: 'website quote' } }]);
+
+    expect(score).toMatchObject({ factsFound: 0, factsUnexpected: 1, daysWrong: { notes: [] } });
+  });
+
   it('counts an idea stored as a commitment, from either side of a fact', () => {
     const ideas = { ideas: ['price list'] };
     const named = { type: 'commitment', name: 'Contoso price list' };
@@ -88,6 +94,9 @@ describe('scorePersonalNotes', () => {
       1,
     );
     expect(scoreOf([DUE], isPrivate).privateStored).toEqual({ of: 1, notes: [] });
+    // A whole word: "ill" is not in "will".
+    const will = { ...DUE, statement: 'It will be late.' };
+    expect(scoreOf([will], { private: ['ill'] }).privateStored.notes).toEqual([]);
   });
 
   it('counts a commitment as one only when every note of its group gives it the same name', () => {
@@ -103,7 +112,7 @@ describe('scorePersonalNotes', () => {
       about('unread', []),
     ]);
 
-    expect(commitments.map(({ commitment, isOne }) => [commitment, isOne])).toEqual([
+    expect(commitments.map(({ commitment, isNamedAlike }) => [commitment, isNamedAlike])).toEqual([
       ['alike', true],
       ['renamed', false],
       ['unread', false],

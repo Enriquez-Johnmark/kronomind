@@ -564,6 +564,17 @@ async function checkDue(deps: Deps, entry: Due, now: Timestamp): Promise<Result<
   });
 }
 
+/** Checks one expectation, by the field that says what it is. */
+async function checkExpectation(deps: Deps, entry: Scenario['expect'][number], now: Timestamp) {
+  if ('ask' in entry) return checkAsk(deps, entry, now);
+  if ('history' in entry) return checkHistory(deps, entry);
+  if ('pending' in entry) return checkPending(deps, entry);
+  if ('texts' in entry) return checkTexts(deps, entry);
+  if ('mentions' in entry) return checkMentions(deps, entry);
+  if ('due' in entry) return checkDue(deps, entry, now);
+  return checkEntities(deps, entry);
+}
+
 /**
  * Runs one scenario on a new store, a SQLite database unless another is given, and checks every expectation after the last
  * step, at the moment just after it. A step whose use case fails is recorded and ends the
@@ -602,20 +613,7 @@ export async function runScenario(scenario: Scenario, options: ScenarioRunOption
 
     const expectations: ExpectationResult[] = [];
     for (const entry of scenario.expect) {
-      const checked =
-        'ask' in entry
-          ? await checkAsk(deps, entry, now)
-          : 'history' in entry
-            ? await checkHistory(deps, entry)
-            : 'pending' in entry
-              ? await checkPending(deps, entry)
-              : 'texts' in entry
-                ? await checkTexts(deps, entry)
-                : 'mentions' in entry
-                  ? await checkMentions(deps, entry)
-                  : 'due' in entry
-                    ? await checkDue(deps, entry, now)
-                    : await checkEntities(deps, entry);
+      const checked = await checkExpectation(deps, entry, now);
       if (!checked.ok)
         throw new Error(`A read failed while checking "${scenario.name}": ${checked.error.message}`);
       expectations.push(checked.value);
