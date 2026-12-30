@@ -1,13 +1,16 @@
-import { softwareDevelopmentDomain } from '@kronomind/adapters';
-import { createInMemoryStore } from '@kronomind/core';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { personalBusinessDomain, softwareDevelopmentDomain } from '@kronomind/adapters';
+import { createInMemoryStore, type Domain } from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { KRONOMIND_TOOLS } from './kronomind-tools.ts';
+import { chooseTools } from './kronomind-tools.ts';
 import { connectInProcess, UNREACHABLE_LLM } from './testing/connect-in-process.ts';
 
-async function listTools() {
+async function listTools(domain: Domain = softwareDevelopmentDomain) {
   const client = await connectInProcess({
-    tools: KRONOMIND_TOOLS,
+    tools: chooseTools(domain),
+    domain,
     store: createInMemoryStore(),
     newId: () => 'id',
     now: '2026-03-10',
@@ -37,6 +40,36 @@ describe('the tools of the server', () => {
     for (const tool of tools) {
       expect(tool.outputSchema, tool.name).toBeDefined();
       expect(() => PropertiesSchema.parse(tool.inputSchema.properties), tool.name).not.toThrow();
+    }
+  });
+
+  it('are those of MCP-TOOLS.md, with the annotations and the input fields it gives', async () => {
+    const document = readFileSync(
+      join(import.meta.dirname, '../../../docs/architecture/MCP-TOOLS.md'),
+      'utf8',
+    );
+    const [, annotations = ''] = document.split('\n## Annotations\n');
+    const documented = [...annotations.matchAll(/^\| `(\w+)` \|(.*)\|(.*)\|(.*)\|(.*)\|$/gmu)].map((row) =>
+      row.slice(1).map((cell) => cell.trim()),
+    );
+    const tools = await listTools(personalBusinessDomain);
+
+    const hint = (value: boolean | undefined) => (value === undefined ? '' : String(value));
+    expect(
+      tools.map(({ name, annotations: given }) => [
+        name,
+        hint(given?.readOnlyHint),
+        hint(given?.destructiveHint),
+        hint(given?.idempotentHint),
+        hint(given?.openWorldHint),
+      ]),
+    ).toEqual(documented);
+    for (const { name, inputSchema } of tools) {
+      const [, section = ''] = document.split(`\n### \`${name}\`\n`);
+      const [ofThisTool = ''] = section.split(/\n##+ /u);
+      for (const field of Object.keys(inputSchema.properties ?? {})) {
+        expect(ofThisTool, `${name}: ${field}`).toContain(`| \`${field}\` |`);
+      }
     }
   });
 
