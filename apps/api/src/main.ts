@@ -8,7 +8,7 @@ import { dirname } from 'node:path';
 import { type MemoryStore, type Result, toTimestamp } from '@kronomind/core';
 import { createLocalEmbedder } from '@kronomind/embedder';
 import { createAnthropicLlmClient, createAnthropicMessageSender, DEFAULT_LLM_MODELS } from '@kronomind/llm';
-import { judgeConflicts } from '@kronomind/maintenance';
+import { actOnFeedback, judgeConflicts } from '@kronomind/maintenance';
 import { openPostgresMemoryStore, openSqliteMemoryStore } from '@kronomind/storage';
 import { createApi } from './create-api.ts';
 import { type ApiDatabase, readApiConfiguration } from './read-api-configuration.ts';
@@ -75,6 +75,7 @@ const app = createApi({
   embedder,
   llm,
   judge: (input) => judgeConflicts({ llm }, input),
+  feedbackResponder: actOnFeedback,
   domain,
   now: () => toTimestamp(new Date()),
   newId: () => randomUUID(),

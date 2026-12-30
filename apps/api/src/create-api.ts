@@ -7,6 +7,7 @@ import {
   digestToken,
   type Entity,
   type ErrorCode,
+  type FeedbackResponder,
   type KronomindError,
   type LlmClient,
   type Namespace,
@@ -18,6 +19,7 @@ import {
 import {
   annotateFact,
   getFactHistory,
+  giveFeedback,
   listPendingMergeProposals,
   listPendingProposals,
   recall,
@@ -26,10 +28,12 @@ import {
 } from '@kronomind/graph-rag';
 import {
   buildFactInputShape,
+  GiveFeedbackInputShape,
   readFactInput,
   readOptionalDate,
   toFactHistoryOutput,
   toFactOutput,
+  toGiveFeedbackOutput,
   toRecallOutput,
   REMEMBER_TEXT_LIMIT,
   toRecordedFactOutput,
@@ -49,6 +53,8 @@ export type ApiDeps = Omit<OperationDeps, 'caller'> & {
   readonly llm: LlmClient;
   /** The conflict judge of FL-042; without it, a document's changed value is skipped, not proposed. */
   readonly judge?: ConflictJudge;
+  /** FL-147: acts on feedback once it is recorded; without it, feedback is only recorded. */
+  readonly feedbackResponder?: FeedbackResponder;
 };
 
 type ApiEnv = { Variables: { caller: Caller; namespace: Namespace } };
@@ -163,6 +169,9 @@ async function recordRefusal(deps: ApiDeps, namespace: Namespace): Promise<void>
 
 /** FL-116, ADR 0036: an annotation as a caller gives it. */
 const AnnotateBodySchema = z.object({ kind: z.enum(ANNOTATION_KINDS), text: z.string() });
+
+/** FL-147: feedback as a caller gives it, the same as the MCP tool's input but for the fact, which the path names. */
+const GiveFeedbackBodySchema = z.object(GiveFeedbackInputShape);
 
 /** The dependencies of one request: the API's, with the access labels of the caller making it (ADR 0031). */
 function forCaller(deps: ApiDeps, caller: Caller): OperationDeps {
@@ -284,6 +293,23 @@ export function createApi(deps: ApiDeps): Hono<ApiEnv> {
     });
     if (!history.ok) return answerError(c, history.error);
     return c.json(toFactHistoryOutput(history.value.entries), 200);
+  });
+
+  app.post('/n/:namespace/facts/:factId/feedback', async (c) => {
+    const body = GiveFeedbackBodySchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return answerError(c, { code: 'invalid_input', message: z.prettifyError(body.error) });
+    const given = await giveFeedback(
+      { ...deps, caller: c.get('caller') },
+      {
+        namespace: c.get('namespace'),
+        factId: c.req.param('factId'),
+        signal: body.data.signal,
+        comment: body.data.comment ?? null,
+        trigger: 'agent',
+      },
+    );
+    if (!given.ok) return answerError(c, given.error);
+    return c.json(toGiveFeedbackOutput(given.value), 201);
   });
 
   app.post('/n/:namespace/facts/:factId/annotations', async (c) => {

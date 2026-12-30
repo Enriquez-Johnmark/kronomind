@@ -127,7 +127,7 @@ Its prompt and the schema of the model's answer are internal. It builds no `Chan
 | Group | Exports |
 |---|---|
 | Input | `buildFactInputShape`, `readFactInput` and `FactInput`, a fact's input checked against the domain; `readOptionalDate` |
-| Output | `FactOutputSchema`, `toFactOutput` and `FactOutput`; `RecordedFactOutputSchema`, `toRecordedFactOutput`; `RecallOutputSchema`, `toRecallOutput`; `FactHistoryOutputSchema`, `toFactHistoryOutput`; `RememberOutputSchema`, `toRememberOutput` and `REMEMBER_TEXT_LIMIT`, what remembering a text answers in the MCP tool and the documents route (FL-142) |
+| Output | `FactOutputSchema`, `toFactOutput` and `FactOutput`; `RecordedFactOutputSchema`, `toRecordedFactOutput`; `RecallOutputSchema`, `toRecallOutput`; `FactHistoryOutputSchema`, `toFactHistoryOutput`; `RememberOutputSchema`, `toRememberOutput` and `REMEMBER_TEXT_LIMIT`, what remembering a text answers in the MCP tool and the documents route (FL-142); `GiveFeedbackInputShape`, `GiveFeedbackOutputSchema` and `toGiveFeedbackOutput`, feedback in the MCP tool and the feedback route (FL-147) |
 
 ### `apps/mcp-server`
 
@@ -135,7 +135,7 @@ An application, not a library. It exports nothing. Its entry point is `src/main.
 
 ### `apps/api`
 
-An application, like `apps/mcp-server`. It exports nothing. Its entry point is `src/main.ts`, which reads configuration, builds the store, the embedder, the LLM client and the conflict judge of `maintenance` (FL-142), and serves the routes of `src/create-api.ts`, each of which finds the caller by token, then calls one use case ([ADR 0030](adr/0030-a-caller-proves-who-they-are-with-a-hashed-bearer-token.md), FL-107).
+An application, like `apps/mcp-server`. It exports nothing. Its entry point is `src/main.ts`, which reads configuration, builds the store, the embedder, the LLM client, and the conflict judge (FL-142) and feedback responder (FL-147) of `maintenance`, and serves the routes of `src/create-api.ts`, each of which finds the caller by token, then calls one use case ([ADR 0030](adr/0030-a-caller-proves-who-they-are-with-a-hashed-bearer-token.md), FL-107).
 
 ## What crosses each boundary
 
