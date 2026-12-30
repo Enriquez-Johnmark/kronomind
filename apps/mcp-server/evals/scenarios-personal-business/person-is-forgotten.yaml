@@ -1,0 +1,60 @@
+# INVENTED DATA. Every person and company here is invented. The answers were written by hand, not by a model (Q-99).
+name: "Forgotten: a person is purged by name, and what does not name them stays"
+steps:
+  - at: 2027-01-04T10:00:00.000Z
+    remember: "Met Anna Reyes from Northwind and Ben Okafor from Contoso. I promised Anna the website quote by Friday."
+    answers:
+      - facts:
+          - subject: { type: person, name: Anna Reyes }
+            predicate: works_at
+            object: { type: company, name: Northwind }
+            statement: Anna Reyes works at Northwind.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: person, name: Ben Okafor }
+            predicate: works_at
+            object: { type: company, name: Contoso }
+            statement: Ben Okafor works at Contoso.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: person, name: Me }
+            predicate: promised
+            object: { type: commitment, name: Northwind website quote }
+            statement: Me promised the Northwind website quote.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: commitment, name: Northwind website quote }
+            predicate: promised_to
+            object: { type: person, name: Anna Reyes }
+            statement: The Northwind website quote was promised to Anna Reyes.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: commitment, name: Northwind website quote }
+            predicate: due_on
+            object: { value: 2027-01-08 }
+            statement: The Northwind website quote is due on 8 January 2027.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+  - at: 2027-01-05T10:00:00.000Z
+    purge_entity: { type: person, name: Anna Reyes, also_named: [Anna], reason: erasure_requested }
+expect:
+  - entities: { name: Anna Reyes }
+    count: 0
+  # Neither name is in an entity, a fact, a source or a proposal, and the note itself is gone.
+  - mentions: { of: Anna }
+    count: 0
+  - texts: { containing: Okafor }
+    count: 0
+  - ask: { subject: { name: Ben Okafor, type: person }, predicate: works_at }
+    returns: [Contoso]
+  - ask: { subject: { name: Northwind website quote, type: commitment }, predicate: promised_to }
+    returns: []
+  # What was promised is still owed to the company.
+  - due: { until: 2027-01-31 }
+    lists: [{ name: Northwind website quote, due_on: 2027-01-08, late: false }]
+    undated: []

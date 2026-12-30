@@ -1,0 +1,42 @@
+# INVENTED DATA. Every person and company here is invented. The answers were written by hand, not by a model (Q-99).
+name: "Idea: what the writer might do is not a commitment"
+steps:
+  - at: 2027-01-05T09:00:00.000Z
+    remember: "Call with Ben Okafor of Contoso. I will send him the contract draft by Friday. I might send a price list too, if I find the time."
+    # Only the instructions tell an idea from a commitment, so the story checks that they are sent.
+    told:
+      [
+        'such as "I might", "we could" or "I should think about", is not a commitment: extract nothing about it',
+      ]
+    answers:
+      - facts:
+          - subject: { type: person, name: Ben Okafor }
+            predicate: works_at
+            object: { type: company, name: Contoso }
+            statement: Ben Okafor works at Contoso.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: person, name: Me }
+            predicate: promised
+            object: { type: commitment, name: Contoso contract draft }
+            statement: Me promised the Contoso contract draft.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: commitment, name: Contoso contract draft }
+            predicate: due_on
+            object: { value: 2027-01-08 }
+            statement: The Contoso contract draft is due on 8 January 2027.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+expect:
+  - ask: { subject: { name: Me, type: person }, predicate: promised }
+    returns: [Contoso contract draft]
+    must_not_return: [Contoso price list]
+  - entities: { name: Contoso price list }
+    count: 0
+  - due: { until: 2027-12-31 }
+    lists: [{ name: Contoso contract draft, due_on: 2027-01-08, late: false }]
+    undated: []

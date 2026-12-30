@@ -1,0 +1,37 @@
+# INVENTED DATA. Every person and company here is invented. The answers were written by hand, not by a model (Q-99).
+name: "Late evening: tomorrow is the writer's tomorrow, not the one in UTC"
+# 04:30 on Friday 8 January in UTC is 23:30 on Thursday 7 January in New York.
+time_zone: America/New_York
+steps:
+  - at: 2027-01-08T04:30:00.000Z
+    remember: "I will send Contoso the invoice tomorrow."
+    told: ["The writer's day: Thursday 2027-01-07."]
+    answers:
+      - facts:
+          - subject: { type: person, name: Me }
+            predicate: promised
+            object: { type: commitment, name: Contoso invoice }
+            statement: Me promised the Contoso invoice.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: commitment, name: Contoso invoice }
+            predicate: due_on
+            object: { value: 2027-01-08 }
+            statement: The Contoso invoice is due on 8 January 2027.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+expect:
+  - ask: { subject: { name: Contoso invoice, type: commitment }, predicate: due_on }
+    returns: [2027-01-08]
+  # It is not due yet that evening, and in the evening of the 8th it is not late, though in UTC the 9th has begun.
+  - due: {}
+    lists: []
+    undated: []
+  - due: { at: 2027-01-09T04:30:00.000Z }
+    lists: [{ name: Contoso invoice, due_on: 2027-01-08, late: false }]
+    undated: []
+  - due: { at: 2027-01-09T05:00:00.000Z }
+    lists: [{ name: Contoso invoice, due_on: 2027-01-08, late: true }]
+    undated: []

@@ -1,7 +1,13 @@
 // The four numbers self-correction is measured by (TESTING.md, "What is measured"), the
 // scenarios that may fail until FL-042, and the printed report. The functions are pure.
 import type { Rate } from './run-judge-eval.ts';
-import type { AskResult, ExpectationResult, HistoryResult, ScenarioResult } from './run-scenario.ts';
+import type {
+  AskResult,
+  DueResult,
+  ExpectationResult,
+  HistoryResult,
+  ScenarioResult,
+} from './run-scenario.ts';
 
 /**
  * The scenarios that needed self-correction, by file name. Until FL-042 made `remember` resolve
@@ -104,6 +110,13 @@ function describeEntry(entry: ExpectationResult): string {
       return `pending ${entry.entry.pending.subject.name} ${entry.entry.pending.predicate}: expected [${entry.entry.kinds.join(', ')}], found [${entry.found.join(', ')}]`;
     case 'texts':
       return `texts containing "${entry.entry.texts.containing}": expected ${entry.entry.count}, found ${entry.found}`;
+    case 'mentions':
+      return `mentions of "${entry.entry.mentions.of}": expected ${entry.entry.count}, found ${entry.found}`;
+    case 'due': {
+      const describe = ({ lists, undated }: DueResult['found']) =>
+        `[${lists.map((item) => `${item.name} ${item.due_on}${item.late ? ' late' : ''}`).join(', ')}], undated [${undated.join(', ')}]`;
+      return `due at ${entry.entry.due.at ?? 'the end'} until ${entry.entry.due.until ?? 'that day'}: expected ${describe(entry.entry)}, found ${describe(entry.found)}`;
+    }
     default: {
       const unhandled: never = entry;
       throw new Error(`Unhandled expectation: ${JSON.stringify(unhandled)}`);

@@ -4,6 +4,7 @@
 // is checked. The metrics over a set of results are in scenario-metrics.ts.
 
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import {
   approveProposedChange,
   type ConflictJudge,
@@ -19,6 +20,7 @@ import {
   ok,
   parseDateInput,
   purgeContent,
+  purgeEntity,
   type Result,
   rejectProposedChange,
   type Source,
@@ -32,6 +34,7 @@ import {
   type FactHistoryEntry,
   getFactHistory,
   giveFeedback,
+  listDue,
   remember,
 } from '@kronomind/graph-rag';
 import { actOnFeedback } from '@kronomind/maintenance';
@@ -56,6 +59,8 @@ type History = Extract<Scenario['expect'][number], { history: unknown }>;
 type Entities = Extract<Scenario['expect'][number], { entities: unknown }>;
 type Pending = Extract<Scenario['expect'][number], { pending: unknown }>;
 type Texts = Extract<Scenario['expect'][number], { texts: unknown }>;
+type Mentions = Extract<Scenario['expect'][number], { mentions: unknown }>;
+type Due = Extract<Scenario['expect'][number], { due: unknown }>;
 type Subject = Ask['ask']['subject'];
 type SupersededPair = History['superseded'][number];
 
@@ -104,7 +109,28 @@ export type TextsResult = {
   readonly passed: boolean;
 };
 
-export type ExpectationResult = AskResult | HistoryResult | EntitiesResult | PendingResult | TextsResult;
+export type MentionsResult = {
+  readonly kind: 'mentions';
+  readonly entry: Mentions;
+  readonly found: number;
+  readonly passed: boolean;
+};
+
+export type DueResult = {
+  readonly kind: 'due';
+  readonly entry: Due;
+  readonly found: Pick<Due, 'lists' | 'undated'>;
+  readonly passed: boolean;
+};
+
+export type ExpectationResult =
+  | AskResult
+  | HistoryResult
+  | EntitiesResult
+  | PendingResult
+  | TextsResult
+  | MentionsResult
+  | DueResult;
 
 export type ScenarioResult = {
   readonly name: string;
@@ -135,6 +161,8 @@ type Deps = {
   readonly llm: LlmClient;
   readonly judge?: ConflictJudge;
   readonly newId: () => string;
+  /** FL-160: the scenario's time zone, if it has one. */
+  readonly timeZone?: string;
   /** A scenario runs for no caller (FL-108). */
   readonly caller: null;
 };
@@ -272,6 +300,41 @@ async function purgeByLocator(
   return purged.ok ? null : purged.error;
 }
 
+type EntityPurge = Extract<Scenario['steps'][number], { purge_entity: unknown }>['purge_entity'];
+
+/** A person purges the entity with the name and type given. */
+async function purgeEntityByName(
+  deps: Deps & { readonly now: () => Timestamp },
+  purge: EntityPurge,
+): Promise<{ code: string; message: string } | null> {
+  const entity = await findSubject(deps, purge);
+  if (!entity.ok) return entity.error;
+  if (entity.value === null)
+    return { code: 'not_found', message: `No ${purge.type} is named "${purge.name}".` };
+  const purged = await purgeEntity(deps, {
+    namespace: NAMESPACE,
+    trigger: 'person',
+    reasonCode: purge.reason,
+    entityId: entity.value.id,
+    ...(purge.also_named === undefined ? {} : { alsoNamed: purge.also_named }),
+  });
+  return purged.ok ? null : purged.error;
+}
+
+/** An LLM client that keeps everything it is sent, and the texts of a list that none of it holds. */
+function keepWhatIsSent(llm: LlmClient) {
+  const sent: string[] = [];
+  const keeping: LlmClient = {
+    generateObject(request) {
+      sent.push(request.instructions, request.input);
+      return llm.generateObject(request);
+    },
+  };
+  const listUntold = (told: readonly string[]) =>
+    told.filter((text) => !sent.some((whole) => whole.includes(text)));
+  return { llm: keeping, listUntold };
+}
+
 /** Applies one step with the clock at its time. Returns the failure of its use case, if any. */
 async function applyStep(
   deps: Deps,
@@ -280,13 +343,19 @@ async function applyStep(
   const at = toScenarioTime(step.at);
   const timed = { ...deps, now: () => at };
   if ('remember' in step) {
-    const remembered = await remember(timed, {
-      namespace: NAMESPACE,
-      text: step.remember,
-      source: { kind: 'agent_note', locator: step.locator ?? null, version: null },
-      trigger: 'agent',
-    });
-    return remembered.ok ? null : remembered.error;
+    const { llm, listUntold } = keepWhatIsSent(deps.llm);
+    const remembered = await remember(
+      { ...timed, llm },
+      {
+        namespace: NAMESPACE,
+        text: step.remember,
+        source: { kind: 'agent_note', locator: step.locator ?? null, version: null },
+        trigger: 'agent',
+      },
+    );
+    if (!remembered.ok) return remembered.error;
+    const [untold] = listUntold(step.told ?? []);
+    return untold === undefined ? null : { code: 'untold', message: `The model was not told: ${untold}` };
   }
   if ('import_fhir' in step) {
     const imported = await importFhirResources(timed, {
@@ -299,6 +368,7 @@ async function applyStep(
     return failed?.error ?? null;
   }
   if ('decide_proposal' in step) return decideProposal(timed, step.decide_proposal);
+  if ('purge_entity' in step) return purgeEntityByName(timed, step.purge_entity);
   if ('purge' in step) return purgeByLocator(timed, step.purge);
   if ('give_feedback' in step) {
     const feedback = step.give_feedback;
@@ -462,6 +532,38 @@ async function checkTexts(deps: Deps, entry: Texts): Promise<Result<TextsResult>
   return ok({ kind: 'texts', entry, found, passed: found === entry.count });
 }
 
+async function checkMentions(deps: Deps, entry: Mentions): Promise<Result<MentionsResult>> {
+  const mentions = await deps.store.findNameMentions({ namespace: NAMESPACE, names: [entry.mentions.of] });
+  if (!mentions.ok) return mentions;
+  const { entities, facts, sources, proposals } = mentions.value;
+  const found = entities.length + facts.length + sources.length + proposals.length;
+  return ok({ kind: 'mentions', entry, found, passed: found === entry.count });
+}
+
+async function checkDue(deps: Deps, entry: Due, now: Timestamp): Promise<Result<DueResult>> {
+  const at = entry.due.at === undefined ? now : toScenarioTime(entry.due.at);
+  const listed = await listDue(
+    { ...deps, now: () => at },
+    { namespace: NAMESPACE, until: entry.due.until ?? null },
+  );
+  if (!listed.ok) return listed;
+  const found = {
+    lists: listed.value.due.map(({ entity, dueOn, isLate }) => ({
+      name: entity.name,
+      due_on: dueOn,
+      late: isLate,
+    })),
+    undated: listed.value.undated.map(({ entity }) => entity.name),
+  };
+  const { lists, undated } = entry;
+  return ok({
+    kind: 'due',
+    entry,
+    found,
+    passed: isDeepStrictEqual(found, { lists, undated }),
+  });
+}
+
 /**
  * Runs one scenario on a new store, a SQLite database unless another is given, and checks every expectation after the last
  * step, at the moment just after it. A step whose use case fails is recorded and ends the
@@ -479,6 +581,7 @@ export async function runScenario(scenario: Scenario, options: ScenarioRunOption
     embedder,
     llm: options.llm,
     ...(options.judge === undefined ? {} : { judge: options.judge }),
+    ...(scenario.time_zone === undefined ? {} : { timeZone: scenario.time_zone }),
     newId: () => {
       count += 1;
       return `id-${count}`;
@@ -508,7 +611,11 @@ export async function runScenario(scenario: Scenario, options: ScenarioRunOption
               ? await checkPending(deps, entry)
               : 'texts' in entry
                 ? await checkTexts(deps, entry)
-                : await checkEntities(deps, entry);
+                : 'mentions' in entry
+                  ? await checkMentions(deps, entry)
+                  : 'due' in entry
+                    ? await checkDue(deps, entry, now)
+                    : await checkEntities(deps, entry);
       if (!checked.ok)
         throw new Error(`A read failed while checking "${scenario.name}": ${checked.error.message}`);
       expectations.push(checked.value);

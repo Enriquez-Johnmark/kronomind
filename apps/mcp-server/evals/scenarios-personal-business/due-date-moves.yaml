@@ -1,0 +1,60 @@
+# INVENTED DATA. Every person and company here is invented. The answers were written by hand, not by a model (Q-99).
+name: "Day moves: the new day holds, and the old one stays in the history"
+steps:
+  - at: 2027-01-04T10:00:00.000Z
+    remember: "Met Anna Reyes from Northwind Bakery. I promised her the website quote by Friday."
+    told: ["The writer's day: Monday 2027-01-04."]
+    answers:
+      - facts:
+          - subject: { type: person, name: Me }
+            predicate: promised
+            object: { type: commitment, name: Northwind website quote }
+            statement: Me promised the Northwind website quote.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: commitment, name: Northwind website quote }
+            predicate: promised_to
+            object: { type: person, name: Anna Reyes }
+            statement: The Northwind website quote was promised to Anna Reyes.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: commitment, name: Northwind website quote }
+            predicate: due_on
+            object: { value: 2027-01-08 }
+            statement: The Northwind website quote is due on 8 January 2027.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+  - at: 2027-01-06T10:00:00.000Z
+    remember: "Anna Reyes is fine with the website quote for Northwind on the 15th instead."
+    answers:
+      - facts:
+          - subject: { type: commitment, name: Northwind website quote }
+            predicate: due_on
+            object: { value: 2027-01-15 }
+            statement: The Northwind website quote is due on 15 January 2027.
+            confidence: 0.9
+            valid_from: 2027-01-06
+            valid_to: null
+      - verdicts: [{ stored_fact: 1, verdict: succession }]
+expect:
+  - ask: { subject: { name: Northwind website quote, type: commitment }, predicate: due_on }
+    returns: [2027-01-15]
+    must_not_return: [2027-01-08]
+  - ask:
+      {
+        subject: { name: Northwind website quote, type: commitment },
+        predicate: due_on,
+        known_at: 2027-01-05,
+      }
+    returns: [2027-01-08]
+  - history: { subject: { name: Northwind website quote, type: commitment }, predicate: due_on }
+    superseded: [{ from: 2027-01-08, kind: succession }]
+  - entities: { name: Northwind website quote }
+    count: 1
+  # On 11 January the old day has passed and the new one has not.
+  - due: { at: 2027-01-11T09:00:00.000Z, until: 2027-01-31 }
+    lists: [{ name: Northwind website quote, due_on: 2027-01-15, late: false }]
+    undated: []

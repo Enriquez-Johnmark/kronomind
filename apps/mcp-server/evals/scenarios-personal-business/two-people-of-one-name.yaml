@@ -1,0 +1,55 @@
+# INVENTED DATA. Every person and company here is invented. The answers were written by hand, not by a model (Q-99).
+name: "One name: two people called Anna Reyes stay two people"
+steps:
+  - at: 2027-01-04T10:00:00.000Z
+    remember: "There are two Anna Reyes now: one at Northwind and one at Contoso. I promised the one at Contoso the reading list."
+    told: ['add the company in brackets, as in "Anna Reyes (Northwind)"']
+    answers:
+      - facts:
+          - subject: { type: person, name: Anna Reyes (Northwind) }
+            predicate: works_at
+            object: { type: company, name: Northwind }
+            statement: Anna Reyes (Northwind) works at Northwind.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: person, name: Anna Reyes (Contoso) }
+            predicate: works_at
+            object: { type: company, name: Contoso }
+            statement: Anna Reyes (Contoso) works at Contoso.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: commitment, name: Contoso reading list }
+            predicate: promised_to
+            object: { type: person, name: Anna Reyes (Contoso) }
+            statement: The Contoso reading list was promised to Anna Reyes (Contoso).
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+  - at: 2027-02-03T10:00:00.000Z
+    remember: "Anna Reyes, the one at Contoso, has worked at Fabrikam since 1 February."
+    answers:
+      - facts:
+          - subject: { type: person, name: Anna Reyes (Contoso) }
+            predicate: works_at
+            object: { type: company, name: Fabrikam }
+            statement: Anna Reyes (Contoso) works at Fabrikam.
+            confidence: 0.9
+            valid_from: 2027-02-01
+            valid_to: null
+      - verdicts: [{ stored_fact: 1, verdict: succession }]
+expect:
+  - ask: { subject: { name: Anna Reyes (Northwind), type: person }, predicate: works_at }
+    returns: [Northwind]
+    must_not_return: [Fabrikam, Contoso]
+  - ask: { subject: { name: Anna Reyes (Contoso), type: person }, predicate: works_at }
+    returns: [Fabrikam]
+    must_not_return: [Contoso]
+  - history: { subject: { name: Anna Reyes (Northwind), type: person }, predicate: works_at }
+    superseded: []
+    fact_rows: 1
+  - entities: { name: Anna Reyes (Northwind) }
+    count: 1
+  - entities: { name: Anna Reyes (Contoso) }
+    count: 1

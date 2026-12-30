@@ -22,6 +22,8 @@ const RememberStepSchema = z.strictObject({
   locator: TextSchema.optional(),
   /** FL-151: what the model is scripted to answer for this step, in the order it is asked. Written by hand. */
   answers: z.array(z.record(z.string(), z.unknown())).min(1).optional(),
+  /** FL-160: texts the model must be sent for this step, in its instructions or its input. */
+  told: z.array(TextSchema).min(1).optional(),
 });
 
 const ChangeFactStepSchema = z.strictObject({
@@ -74,6 +76,17 @@ const PurgeStepSchema = z.strictObject({
   purge: z.strictObject({ locator: TextSchema, reason: z.enum(['erasure_requested', 'secret_stored']) }),
 });
 
+/** FL-160: a person purges an entity by name, as the `purge entity` command does. */
+const PurgeEntityStepSchema = z.strictObject({
+  at: DateTextSchema,
+  purge_entity: z.strictObject({
+    type: TextSchema,
+    name: TextSchema,
+    also_named: z.array(TextSchema).optional(),
+    reason: z.enum(['erasure_requested', 'secret_stored']),
+  }),
+});
+
 const StepSchema = z.union([
   RememberStepSchema,
   ChangeFactStepSchema,
@@ -81,6 +94,7 @@ const StepSchema = z.union([
   DecideProposalStepSchema,
   GiveFeedbackStepSchema,
   PurgeStepSchema,
+  PurgeEntityStepSchema,
 ]);
 
 const AskSchema = z.strictObject({
@@ -128,12 +142,42 @@ const TextsSchema = z.strictObject({
   count: z.number().int().nonnegative(),
 });
 
-const ExpectSchema = z.union([AskSchema, HistorySchema, EntitiesSchema, PendingSchema, TextsSchema]);
+/** FL-160: how many entities, facts, sources and proposals still hold a name. */
+const MentionsSchema = z.strictObject({
+  mentions: z.strictObject({ of: TextSchema }),
+  count: z.number().int().nonnegative(),
+});
+
+/** FL-160: the whole answer of the due list, asked at a moment. */
+const DueSchema = z.strictObject({
+  due: z.strictObject({
+    /** When it is asked. Default: now, the time of the last step. */
+    at: DateTextSchema.optional(),
+    /** The last day to include. Default: that day. */
+    until: TextSchema.optional(),
+  }),
+  /** What is due, in order. */
+  lists: z.array(z.strictObject({ name: TextSchema, due_on: TextSchema, late: z.boolean() })),
+  /** The names of what is unfinished with no day, in order. */
+  undated: z.array(TextSchema),
+});
+
+const ExpectSchema = z.union([
+  AskSchema,
+  HistorySchema,
+  EntitiesSchema,
+  PendingSchema,
+  TextsSchema,
+  MentionsSchema,
+  DueSchema,
+]);
 
 /** One timeline scenario: dated inputs, then what memory must hold afterwards. */
 export const ScenarioSchema = z
   .strictObject({
     name: TextSchema,
+    /** FL-160: the server's time zone. Left out, none is set. */
+    time_zone: TextSchema.optional(),
     steps: z.array(StepSchema).min(1),
     expect: z.array(ExpectSchema).min(1),
   })
@@ -181,6 +225,9 @@ export function findNamesOutsideDomain(scenario: Scenario, domain: Domain): stri
   scenario.steps.forEach((step, index) => {
     if ('change_fact' in step)
       check(`step ${index + 1}`, step.change_fact.subject, step.change_fact.predicate);
+    if ('purge_entity' in step && !domain.entityTypes.includes(step.purge_entity.type)) {
+      problems.push(`step ${index + 1}: the entity type "${step.purge_entity.type}" is not in the domain`);
+    }
     if ('decide_proposal' in step)
       check(`step ${index + 1}`, step.decide_proposal.subject, step.decide_proposal.predicate);
     if ('give_feedback' in step)
@@ -202,6 +249,9 @@ export const HEALTHCARE_SCENARIOS_DIRECTORY = join(import.meta.dirname, 'scenari
 
 /** Where the customer support scenario files are (FL-151). Every record and answer in them is invented. */
 export const CUSTOMER_SUPPORT_SCENARIOS_DIRECTORY = join(import.meta.dirname, 'scenarios-customer-support');
+
+/** Where the personal business scenario files are (FL-160). Everyone and every answer in them is invented. */
+export const PERSONAL_BUSINESS_SCENARIOS_DIRECTORY = join(import.meta.dirname, 'scenarios-personal-business');
 
 /** What the model is scripted to answer over a whole scenario, in the order it is asked (FL-151). */
 export function listScriptedAnswers(scenario: Scenario): readonly unknown[] {

@@ -1,0 +1,61 @@
+# INVENTED DATA. Every person and company here is invented. The answers were written by hand, not by a model (Q-99).
+name: "Late, then done: a commitment is late from the day after its day, and leaves the list once it is done"
+steps:
+  - at: 2027-01-04T10:00:00.000Z
+    remember: "I promised Northwind Bakery the website quote by Friday. I also told Ben Okafor I will call him back soon."
+    answers:
+      - facts:
+          - subject: { type: person, name: Me }
+            predicate: promised
+            object: { type: commitment, name: Northwind website quote }
+            statement: Me promised the Northwind website quote.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: commitment, name: Northwind website quote }
+            predicate: due_on
+            object: { value: 2027-01-08 }
+            statement: The Northwind website quote is due on 8 January 2027.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: person, name: Me }
+            predicate: promised
+            object: { type: commitment, name: call back }
+            statement: Me promised to call back.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: commitment, name: call back }
+            predicate: promised_to
+            object: { type: person, name: Ben Okafor }
+            statement: The call back was promised to Ben Okafor.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+  - at: 2027-01-12T15:00:00.000Z
+    remember: "Sent Northwind Bakery the website quote today."
+    answers:
+      - facts:
+          - subject: { type: commitment, name: Northwind website quote }
+            predicate: has_status
+            object: { value: done }
+            statement: The Northwind website quote is done.
+            confidence: 0.9
+            valid_from: 2027-01-12
+            valid_to: null
+expect:
+  - due: { at: 2027-01-08T23:00:00.000Z }
+    lists: [{ name: Northwind website quote, due_on: 2027-01-08, late: false }]
+    undated: [call back]
+  - due: { at: 2027-01-09T00:00:00.000Z }
+    lists: [{ name: Northwind website quote, due_on: 2027-01-08, late: true }]
+    undated: [call back]
+  # After the second note. What has no day is still there.
+  - due: { until: 2027-12-31 }
+    lists: []
+    undated: [call back]
+  - ask: { subject: { name: Northwind website quote, type: commitment }, predicate: has_status }
+    returns: [done]
+  - ask: { subject: { name: Northwind website quote, type: commitment }, predicate: due_on }
+    returns: [2027-01-08]
