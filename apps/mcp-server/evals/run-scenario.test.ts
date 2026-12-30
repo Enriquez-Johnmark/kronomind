@@ -117,6 +117,54 @@ expect:
     expect(judgeScenarioOutcome(result, true).acceptable).toBe(true);
   });
 
+  it('gives feedback on the live fact with the value named, and the responder then acts on it', async () => {
+    const scenario = scenarioOf(`
+name: "a wrong fact reported"
+steps:
+  - at: 2026-01-10
+    remember: shop-api uses pnpm as its package manager.
+  - at: 2026-01-20
+    give_feedback: { subject: { name: shop-api, type: repository }, predicate: uses_package_manager, value: pnpm, signal: wrong, comment: It uses npm. }
+expect:
+  - ask: { subject: { name: shop-api, type: repository }, predicate: uses_package_manager }
+    returns: []
+`);
+
+    const result = await runScenario(scenario, {
+      llm: createScriptedLlm([extraction(PNPM_FACT)]),
+      domain: softwareDevelopmentDomain,
+    });
+
+    expect(result).toMatchObject({ stepFailure: null, passed: true });
+  });
+
+  it('purges the source a step names by its locator, and fails the step when no source has it', async () => {
+    const purging = (locator: string) =>
+      scenarioOf(`
+name: "a text purged"
+steps:
+  - at: 2026-01-10
+    remember: shop-api uses pnpm as its package manager.
+    locator: notes/tools
+  - at: 2026-01-20
+    purge: { locator: ${locator}, reason: secret_stored }
+expect:
+  - ask: { subject: { name: shop-api, type: repository }, predicate: uses_package_manager, known_at: 2026-01-15 }
+    returns: ["[purged]"]
+`);
+    const run = (scenario: Scenario) =>
+      runScenario(scenario, {
+        llm: createScriptedLlm([extraction({ ...PNPM_FACT, object: { value: 'pnpm' } })]),
+        domain: softwareDevelopmentDomain,
+      });
+
+    const purged = await run(purging('notes/tools'));
+    const missing = await run(purging('notes/other'));
+
+    expect(purged).toMatchObject({ stepFailure: null, passed: true });
+    expect(missing.stepFailure).toMatchObject({ step: 2, code: 'not_found' });
+  });
+
   it('records the error code of a step whose use case fails, and fails the scenario', async () => {
     const scenario = scenarioOf(`
 name: "a change to a fact that was never recorded"

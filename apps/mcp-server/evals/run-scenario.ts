@@ -10,12 +10,14 @@ import {
   createFakeEmbedder,
   type Domain,
   type Entity,
+  err,
   type FactWithSources,
   type LlmClient,
   type MemoryStore,
   normaliseEntityName,
   ok,
   parseDateInput,
+  purgeContent,
   type Result,
   rejectProposedChange,
   type TimeFilter,
@@ -23,7 +25,14 @@ import {
   toTimestamp,
 } from '@kronomind/core';
 import { importFhirResources } from '@kronomind/adapters';
-import { changeFact, type FactHistoryEntry, getFactHistory, remember } from '@kronomind/graph-rag';
+import {
+  changeFact,
+  type FactHistoryEntry,
+  getFactHistory,
+  giveFeedback,
+  remember,
+} from '@kronomind/graph-rag';
+import { actOnFeedback } from '@kronomind/maintenance';
 import type { Scenario } from './scenario.ts';
 import { type OpenStore, openSqliteInMemory } from './open-sqlite-in-memory.ts';
 
@@ -195,6 +204,52 @@ async function decideProposal(
   return decided.ok ? null : decided.error;
 }
 
+/** The fact of a subject and predicate that is current at a moment and has the value named. */
+async function findLiveFact(
+  deps: Deps,
+  named: { readonly subject: Subject; readonly predicate: string; readonly value: string },
+  at: Timestamp,
+): Promise<Result<FactWithSources>> {
+  const facts = await listFactsOf(deps, named.subject, named.predicate, { validAt: at, knownAt: at });
+  if (!facts.ok) return facts;
+  const found = facts.value.find(
+    (fact) => normaliseEntityName(readFactValue(fact)) === normaliseEntityName(named.value),
+  );
+  if (found === undefined)
+    return err('not_found', `No live fact of ${named.predicate} with the value "${named.value}".`);
+  return ok(found);
+}
+
+type Purge = Extract<Scenario['steps'][number], { purge: unknown }>['purge'];
+
+/** A person purges the source with the locator named. The source is found through the facts it supports. */
+async function purgeByLocator(
+  deps: Deps & { readonly now: () => Timestamp },
+  purge: Purge,
+): Promise<{ code: string; message: string } | null> {
+  const facts = await deps.store.listFacts({
+    namespace: NAMESPACE,
+    subjectEntityId: null,
+    predicate: null,
+    touchingEntityIds: null,
+    supersededByFactId: null,
+    time: 'all',
+    limit: READ_LIMIT,
+    access: null,
+  });
+  if (!facts.ok) return facts.error;
+  const source = facts.value.flatMap((fact) => fact.sources).find(({ locator }) => locator === purge.locator);
+  if (source === undefined)
+    return { code: 'not_found', message: `No fact has a source with the locator "${purge.locator}".` };
+  const purged = await purgeContent(deps, {
+    namespace: NAMESPACE,
+    trigger: 'person',
+    reasonCode: purge.reason,
+    sourceId: source.id,
+  });
+  return purged.ok ? null : purged.error;
+}
+
 /** Applies one step with the clock at its time. Returns the failure of its use case, if any. */
 async function applyStep(
   deps: Deps,
@@ -206,7 +261,7 @@ async function applyStep(
     const remembered = await remember(timed, {
       namespace: NAMESPACE,
       text: step.remember,
-      source: { kind: 'agent_note', locator: null, version: null },
+      source: { kind: 'agent_note', locator: step.locator ?? null, version: null },
       trigger: 'agent',
     });
     return remembered.ok ? null : remembered.error;
@@ -222,21 +277,29 @@ async function applyStep(
     return failed?.error ?? null;
   }
   if ('decide_proposal' in step) return decideProposal(timed, step.decide_proposal);
-  const change = step.change_fact;
-  const facts = await listFactsOf(deps, change.subject, change.predicate, { validAt: at, knownAt: at });
-  if (!facts.ok) return facts.error;
-  const target = facts.value.find(
-    (found) => normaliseEntityName(readFactValue(found)) === normaliseEntityName(change.value),
-  );
-  if (target === undefined) {
-    return {
-      code: 'not_found',
-      message: `No live fact of ${change.predicate} with the value "${change.value}".`,
-    };
+  if ('purge' in step) return purgeByLocator(timed, step.purge);
+  if ('give_feedback' in step) {
+    const feedback = step.give_feedback;
+    const reported = await findLiveFact(deps, feedback, at);
+    if (!reported.ok) return reported.error;
+    const given = await giveFeedback(
+      { ...timed, feedbackResponder: actOnFeedback },
+      {
+        namespace: NAMESPACE,
+        factId: reported.value.fact.id,
+        signal: feedback.signal,
+        comment: feedback.comment ?? null,
+        trigger: 'agent',
+      },
+    );
+    return given.ok ? null : given.error;
   }
+  const change = step.change_fact;
+  const target = await findLiveFact(deps, change, at);
+  if (!target.ok) return target.error;
   const changed = await changeFact(timed, {
     namespace: NAMESPACE,
-    factId: target.fact.id,
+    factId: target.value.fact.id,
     because: change.because,
     endedAt: change.ended_at === undefined ? null : toScenarioTime(change.ended_at),
     explanation: change.explanation,

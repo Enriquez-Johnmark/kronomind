@@ -18,6 +18,10 @@ const RememberStepSchema = z.strictObject({
   at: DateTextSchema,
   /** A text, as an agent would send it to the `remember` tool. */
   remember: TextSchema,
+  /** FL-151: where the text is from, so that a later purge can name it. */
+  locator: TextSchema.optional(),
+  /** FL-151: what the model is scripted to answer for this step, in the order it is asked. Written by hand. */
+  answers: z.array(z.record(z.string(), z.unknown())).min(1).optional(),
 });
 
 const ChangeFactStepSchema = z.strictObject({
@@ -50,11 +54,31 @@ const DecideProposalStepSchema = z.strictObject({
   }),
 });
 
+/** FL-151: someone says a recalled fact was right, wrong or out of date. */
+const GiveFeedbackStepSchema = z.strictObject({
+  at: DateTextSchema,
+  give_feedback: z.strictObject({
+    subject: SubjectSchema,
+    predicate: TextSchema,
+    value: TextSchema,
+    signal: z.enum(['right', 'wrong', 'outdated']),
+    comment: TextSchema.optional(),
+  }),
+});
+
+/** FL-151: a person purges the source with a locator, as the `purge source` command does. */
+const PurgeStepSchema = z.strictObject({
+  at: DateTextSchema,
+  purge: z.strictObject({ locator: TextSchema, reason: z.enum(['erasure_requested', 'secret_stored']) }),
+});
+
 const StepSchema = z.union([
   RememberStepSchema,
   ChangeFactStepSchema,
   ImportFhirStepSchema,
   DecideProposalStepSchema,
+  GiveFeedbackStepSchema,
+  PurgeStepSchema,
 ]);
 
 const AskSchema = z.strictObject({
@@ -151,6 +175,8 @@ export function findNamesOutsideDomain(scenario: Scenario, domain: Domain): stri
       check(`step ${index + 1}`, step.change_fact.subject, step.change_fact.predicate);
     if ('decide_proposal' in step)
       check(`step ${index + 1}`, step.decide_proposal.subject, step.decide_proposal.predicate);
+    if ('give_feedback' in step)
+      check(`step ${index + 1}`, step.give_feedback.subject, step.give_feedback.predicate);
   });
   scenario.expect.forEach((entry, index) => {
     if ('ask' in entry) check(`expect ${index + 1}`, entry.ask.subject, entry.ask.predicate);
@@ -165,6 +191,14 @@ export const SCENARIOS_DIRECTORY = join(import.meta.dirname, 'scenarios');
 
 /** Where the healthcare scenario files are (FL-093). Every record in them is invented. */
 export const HEALTHCARE_SCENARIOS_DIRECTORY = join(import.meta.dirname, 'scenarios-healthcare');
+
+/** Where the customer support scenario files are (FL-151). Every record and answer in them is invented. */
+export const CUSTOMER_SUPPORT_SCENARIOS_DIRECTORY = join(import.meta.dirname, 'scenarios-customer-support');
+
+/** What the model is scripted to answer over a whole scenario, in the order it is asked (FL-151). */
+export function listScriptedAnswers(scenario: Scenario): readonly unknown[] {
+  return scenario.steps.flatMap((step) => ('remember' in step ? (step.answers ?? []) : []));
+}
 
 /** A scenario with the name of the file it was read from. */
 export type ScenarioFile = { readonly file: string; readonly scenario: Scenario };
