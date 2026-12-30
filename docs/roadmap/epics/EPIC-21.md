@@ -85,8 +85,8 @@ One person types what happened: who works where, what was promised to whom, and 
 | ID | Title | Phase | Depends on | Status |
 |---|---|---|---|---|
 | FL-153 | Whether a name can be erased, and what the GDPR says about personal notes | 6 | None | Completed |
-| FL-154 | Purging an entity in every store | 6 | FL-153 | Pending |
-| FL-155 | The command that purges an entity | 6 | FL-154 | Pending |
+| FL-154 | Purging an entity in every store | 6 | FL-153 | Completed |
+| FL-155 | The command that purges an entity | 6 | FL-154 | Completed |
 | FL-156 | A value rule on a predicate | 6 | None | Pending |
 | FL-157 | The server's time zone | 6 | None | Pending |
 | FL-158 | The personal business domain | 6 | FL-156 | Pending |
@@ -142,7 +142,7 @@ One person types what happened: who works where, what was promised to whom, and 
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | FL-153 |
 | Requirements | REQ-34 |
@@ -180,20 +180,22 @@ One person types what happened: who works where, what was promised to whom, and 
 - No domain name in `core` or a store.
 
 **Acceptance criteria.**
-- [ ] The contract suite shows requirements 2 to 5 on every store.
-- [ ] A test shows a fact about someone else kept when it holds no name, and purged when it does.
-- [ ] A test shows an entity purged with the one merged into it, and one whose merge was undone left alone.
-- [ ] The triggers refuse a rename, a second purge and a purge before the facts.
+- [x] The contract suite shows requirements 2 to 5 on every store.
+- [x] A test shows a fact about someone else kept when it holds no name, and purged when it does.
+- [x] A test shows an entity purged with the one merged into it, and one whose merge was undone left alone.
+- [x] The triggers refuse a rename, a second purge and a purge before the facts.
 
 **Validation.** `pnpm check` with and without Postgres.
 
 **Completion evidence.** The commits and the `pnpm check` output.
 
+**Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64, with SQLite 3.54.1 and PostgreSQL 18.7. `effeb63` adds `purgeEntity` and `planEntityPurge` to `packages/core`, migration `0021_purge_entity.sql` for both databases, and `findNameMentions` to the store interface; `14c6571` fixes a lint error that `effeb63` was committed with. The contract suite has seven new cases, N1 to N7, which the in-memory, SQLite and Postgres stores pass: they show requirements 2 to 5. `purge-entity.test.ts` shows a fact about someone else kept when it holds no name and purged when it does, an entity purged with those merged with it in either direction, and one whose merge was undone left alone. On SQLite a test shows the trigger refusing a rename, a change of type, a purge before the facts, a second purge and a deletion; and on both databases one shows the name in no byte of the files once they are cleared. Purging the source of a proposal now also removes the names of the entities it would create, which it left behind before (N2). `pnpm check` with Postgres: `2145 passed | 7 skipped (2152)`.
+
 ### FL-155: The command that purges an entity
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | FL-154 |
 | Requirements | REQ-34 |
@@ -226,13 +228,15 @@ One person types what happened: who works where, what was promised to whom, and 
 - No agent can call it.
 
 **Acceptance criteria.**
-- [ ] A child-process test shows that a preview changes nothing and that `--confirm` erases.
-- [ ] After the command, the name is in no file of the SQLite database, and in no table of the Postgres one.
-- [ ] The README describes the command and its limits.
+- [x] A child-process test shows that a preview changes nothing and that `--confirm` erases.
+- [x] After the command, the name is in no file of the SQLite database, and in no table of the Postgres one.
+- [x] The README describes the command and its limits.
 
 **Validation.** `pnpm check` with and without Postgres.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64. `d0eb349` adds `purge entity <type> <name> --reason <reason> [--also-named <name>]... [--confirm]`. `purge-command.test.ts` runs it as a child process: without `--confirm` it prints what would be erased, kept and left, and the database and its audit log are unchanged; with it, two people of one invented name are erased, the output holds no name, and the name is in no table and no byte of the SQLite file, and in no file of a Postgres database of its own, whose `entity` table is now one of the five rewritten. An unknown name is `not_found`; confirmed, it still clears the files, so that running the same purge again finishes a clearing that could not finish. The root `README.md` and `apps/mcp-server/README.md` describe the command and its limits. `pnpm check` with Postgres: `2145 passed | 7 skipped (2152)`.
 
 ### FL-156: A value rule on a predicate
 
