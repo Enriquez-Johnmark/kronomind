@@ -130,6 +130,30 @@ async function moveBoundary(
 }
 
 describe('reviseValidTime', () => {
+  it('gives the copy of a labelled fact no open source, so that nobody new can read it (ADR 0048)', async () => {
+    const memory = createMemory();
+    const recorded = await recordFacts(memory.on(RECORDED_ON), {
+      ...stated,
+      source: { ...note('We run PostgreSQL 14.'), accessLabel: 'desk:billing' },
+      drafts: [{ ...draft('PostgreSQL 14', TRUE_SINCE), newEntities: [shopApi] }],
+      restatedFactIds: [],
+    });
+    if (!recorded.ok) throw new Error(recorded.error.message);
+
+    const revised = await reviseValidTime(memory.on(REVISED_ON), {
+      ...corrected,
+      source: note('It ended on 1 March.'),
+      revisions: [{ factId: recorded.value.factIds[0] ?? '', validFrom: TRUE_SINCE, validTo: NEW_BOUNDARY }],
+    });
+
+    if (!revised.ok) throw new Error(revised.error.message);
+    const factId = revised.value.revisedFactIds[0] ?? '';
+    expect(await memory.store.getFact({ namespace: NAMESPACE, factId, access: [] })).toEqual({
+      ok: true,
+      value: null,
+    });
+  });
+
   it('moves the date of a succession by revising both neighbours, so each date has exactly one value', async () => {
     const { memory, endedFactId, successorFactId } = await upgradeDatabase();
 

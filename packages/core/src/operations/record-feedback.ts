@@ -1,4 +1,4 @@
-import type { FactId } from '../fact.ts';
+import type { FactId, Source } from '../fact.ts';
 import type { FeedbackSignal } from '../feedback.ts';
 import type { OperationDeps } from '../operation-deps.ts';
 import { readAccessOf } from '../read-access.ts';
@@ -12,6 +12,16 @@ export type RecordFeedbackInput = ChangeContext & {
   /** What was said, kept as a source so it can be purged. */
   readonly source: NewSource | null;
 };
+
+/**
+ * What was said about a labelled fact carries one of the labels it was read through, so that the
+ * comment is as hidden as the fact. About a fact with an open source, it stays as given.
+ */
+function labelAsFact(source: NewSource, factSources: readonly Pick<Source, 'accessLabel'>[]): NewSource {
+  if (factSources.some(({ accessLabel }) => accessLabel === null)) return source;
+  const accessLabel = factSources[0]?.accessLabel ?? null;
+  return accessLabel === null ? source : { ...source, accessLabel };
+}
 
 /**
  * Records that someone found a recalled fact right, wrong or out of date, in one commit with
@@ -32,7 +42,11 @@ export async function recordFeedback(
   const source =
     input.source === null
       ? null
-      : await buildSource(deps, { namespace, source: input.source, createdAt: now });
+      : await buildSource(deps, {
+          namespace,
+          source: labelAsFact(input.source, found.value.sources),
+          createdAt: now,
+        });
   const feedbackId = deps.newId();
   const committed = await deps.store.commit({
     namespace,

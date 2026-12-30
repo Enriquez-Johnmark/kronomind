@@ -161,6 +161,34 @@ describe('endFact', () => {
     });
   });
 
+  it('gives the ended copy of a labelled fact no open source, so that nobody new can read it (ADR 0048)', async () => {
+    const memory = createMemory();
+    const recorded = await recordFacts(memory.on(RECORDED_ON), {
+      ...stated,
+      source: { ...note('We run PostgreSQL 14.'), accessLabel: 'desk:billing' },
+      drafts: [{ ...draft('uses_database_version', 'PostgreSQL 14'), newEntities: [shopApi] }],
+      restatedFactIds: [],
+    });
+    if (!recorded.ok) throw new Error(recorded.error.message);
+
+    const ended = await endFact(memory.on(LEARNED_ON), {
+      ...reportedEnded,
+      factId: recorded.value.factIds[0] ?? '',
+      validTo: UPGRADED_ON,
+      source: note('We upgraded on 15 March.'),
+      successor: null,
+    });
+
+    if (!ended.ok) throw new Error(ended.error.message);
+    const read = (access: readonly string[]) =>
+      memory.store.getFact({ namespace: NAMESPACE, factId: ended.value.endedFactId, access });
+    expect(await read([])).toEqual({ ok: true, value: null });
+    expect(await read(['desk:billing'])).toMatchObject({
+      ok: true,
+      value: { fact: { validTo: UPGRADED_ON } },
+    });
+  });
+
   it('links the original to its ended copy', async () => {
     const { store, originalId, endedFactId } = await upgradeDatabase();
 
@@ -420,7 +448,7 @@ describe('buildEndFactChangeSet', () => {
     source,
     originalFactId: 'pg14',
     endedCopy,
-    originalSourceIds: ['source-1'],
+    copySourceIds: ['source-1', 'source-2'] as const,
     isSingleValued: true,
   };
 

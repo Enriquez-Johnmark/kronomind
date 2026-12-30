@@ -4,6 +4,7 @@ import type { OperationDeps } from '../operation-deps.ts';
 import { err, ok, type Result } from '../result.ts';
 import type { Timestamp } from '../timestamp.ts';
 import { buildSource } from './build-source.ts';
+import { chooseCopySources } from './choose-copy-sources.ts';
 import type { ChangeContext, NewSource } from './operation-inputs.ts';
 import { readLiveFact } from './read-live-fact.ts';
 
@@ -15,7 +16,7 @@ export type ValidTimeRevision = {
 };
 
 export type ReviseValidTimeInput = ChangeContext & {
-  /** Why we believe the periods were wrong. Attached to every copy. */
+  /** Why we believe the periods were wrong. Attached to each copy unless it would let a new caller read it (ADR 0048). */
   readonly source: NewSource;
   readonly revisions: readonly ValidTimeRevision[];
 };
@@ -56,7 +57,7 @@ async function readLiveFacts(
 /**
  * Changes the valid period of one or more facts in one commit. A fact row is never edited, so
  * each fact is invalidated and superseded by a copy with the new period, which keeps the
- * original's sources and gains the one given. The single-value rule is checked once, on the
+ * original's sources and gains the one given, where that lets nobody new read it (ADR 0048). The single-value rule is checked once, on the
  * result, so the boundary between two neighbouring facts can be moved by revising both.
  */
 export async function reviseValidTime(
@@ -89,12 +90,11 @@ export async function reviseValidTime(
       supersededByFactId: null,
     };
     const predicate = deps.domain.predicates.find((known) => known.name === copy.predicate);
-    const [firstSourceId, ...otherSourceIds] = [...original.sources.map((known) => known.id), source.id];
     changes.push(
       {
         kind: 'record_fact',
         fact: copy,
-        sourceIds: [firstSourceId ?? source.id, ...otherSourceIds],
+        sourceIds: chooseCopySources(original.sources, source),
         // The statement is unchanged, so its vector is copied and not computed again.
         embedding: { copyFromFactId: original.fact.id },
         singleValued: predicate?.cardinality === 'single',

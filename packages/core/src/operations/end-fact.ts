@@ -4,6 +4,7 @@ import type { OperationDeps } from '../operation-deps.ts';
 import { err, ok, type Result } from '../result.ts';
 import type { Timestamp } from '../timestamp.ts';
 import { buildSource } from './build-source.ts';
+import { chooseCopySources } from './choose-copy-sources.ts';
 import type { ChangeContext, FactDraft, NewSource } from './operation-inputs.ts';
 import { buildRecordChanges, type PreparedDrafts, prepareFactDrafts } from './prepare-fact-drafts.ts';
 import { readLiveFact } from './read-live-fact.ts';
@@ -11,7 +12,7 @@ import { readLiveFact } from './read-live-fact.ts';
 export type EndFactInput = ChangeContext & {
   readonly factId: FactId;
   readonly validTo: Timestamp;
-  /** Why we believe it ended. Attached to the ended copy and to the successor. */
+  /** Why we believe it ended. Attached to the successor, and to the ended copy unless it would let a new caller read it (ADR 0048). */
   readonly source: NewSource;
   readonly successor: FactDraft | null;
 };
@@ -32,7 +33,8 @@ export function buildEndFactChangeSet(parts: {
   readonly originalFactId: FactId;
   /** The original with a new identifier, the new `validTo` and a new `createdAt`. */
   readonly endedCopy: Fact;
-  readonly originalSourceIds: readonly SourceId[];
+  /** The original's sources, and the new one where it lets nobody new read the fact (ADR 0048). */
+  readonly copySourceIds: readonly [SourceId, ...SourceId[]];
   readonly isSingleValued: boolean;
   /** The prepared successor, holding one fact, or `null`. */
   readonly successor: PreparedDrafts | null;
@@ -41,7 +43,6 @@ export function buildEndFactChangeSet(parts: {
 }): ChangeSet {
   const successorChanges =
     parts.successor === null ? [] : buildRecordChanges(parts.successor, parts.source.id);
-  const [firstSourceId, ...otherSourceIds] = [...parts.originalSourceIds, parts.source.id];
   return {
     namespace: parts.context.namespace,
     operationId: parts.operationId,
@@ -57,7 +58,7 @@ export function buildEndFactChangeSet(parts: {
       {
         kind: 'record_fact',
         fact: parts.endedCopy,
-        sourceIds: [firstSourceId ?? parts.source.id, ...otherSourceIds],
+        sourceIds: parts.copySourceIds,
         // The statement is unchanged, so its vector is copied and not computed again.
         embedding: { copyFromFactId: parts.originalFactId },
         singleValued: parts.isSingleValued,
@@ -131,7 +132,7 @@ export async function planEndFact(
     source: made,
     originalFactId: factId,
     endedCopy,
-    originalSourceIds: found.value.sources.map((known) => known.id),
+    copySourceIds: chooseCopySources(found.value.sources, made),
     isSingleValued: predicate?.cardinality === 'single',
     successor,
     sourceIsRecorded: source.isRecorded,

@@ -126,6 +126,37 @@ describe('POST facts/:factId/feedback', () => {
     ]);
   });
 
+  it('leaves a fact it ended hidden from a caller who could not read it before (ADR 0048)', async () => {
+    const session = await createSession();
+    await session.send('billing', `${session.factId}/feedback`, { signal: 'outdated', comment: 'It moved.' });
+    const facts = await session.store.listFacts({
+      namespace: NAMESPACE,
+      subjectEntityId: null,
+      predicate: null,
+      touchingEntityIds: null,
+      supersededByFactId: null,
+      time: 'live',
+      limit: 10,
+      access: null,
+    });
+    const endedFactId = facts.ok ? facts.value[0]?.fact.id : undefined;
+
+    const forSales = await session.send('sales', `${endedFactId}/history`);
+    const forBilling = await session.send('billing', `${endedFactId}/history`);
+
+    expect([forSales.status, forBilling.status]).toEqual([404, 200]);
+  });
+
+  it('labels the comment on a labelled fact as the fact is', async () => {
+    const session = await createSession();
+
+    await session.send('billing', `${session.factId}/feedback`, { signal: 'right', comment: 'Checked.' });
+
+    const [given] = await session.listFeedback();
+    const source = await session.store.getSource({ namespace: NAMESPACE, sourceId: given?.sourceId ?? '' });
+    expect(source.ok && source.value?.accessLabel).toBe(LABEL);
+  });
+
   it('keeps the comment as the source of the feedback', async () => {
     const session = await createSession();
 
