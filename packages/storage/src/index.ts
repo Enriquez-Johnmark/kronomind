@@ -1,4 +1,8 @@
 export { clearFreedPages } from './clear-freed-pages.ts';
+export type { UnfinishedTable } from './clear-purged-postgres-rows.ts';
+export { clearPurgedPostgresRows } from './clear-purged-postgres-rows.ts';
+export type { ThrowawayPostgresDatabase } from './create-throwaway-postgres-database.ts';
+export { createThrowawayPostgresDatabase } from './create-throwaway-postgres-database.ts';
 export type { SqliteMemoryStoreOptions } from './open-sqlite-memory-store.ts';
 export { openSqliteMemoryStore } from './open-sqlite-memory-store.ts';
 export type { PostgresMemoryStoreOptions } from './open-postgres-memory-store.ts';

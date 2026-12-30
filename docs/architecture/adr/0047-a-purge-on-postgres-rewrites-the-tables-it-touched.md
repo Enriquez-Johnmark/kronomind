@@ -6,7 +6,7 @@ The purge itself is the same on every store ([ADR 0012](0012-purge-is-the-one-ex
 
 1. **The step is `VACUUM (FULL)` of the four tables a purge touches** (`source`, `fact`, `proposed_change`, `fact_embedding`), then `ANALYZE` of each, then `VACUUM (FULL) pg_statistic`. It runs outside a transaction, on a connection of its own.
 2. **It says whether it finished.** It did not when
-   - another transaction still keeps old rows,
+   - another transaction still keeps old rows after 5 seconds of waiting. A read that began just before is enough to keep them, so the step tries again for that long,
    - a table stayed locked for 30 seconds, or
    - the role may not vacuum a table, as when it does not own the database.
 

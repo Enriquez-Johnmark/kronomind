@@ -40,7 +40,7 @@ One suite, `describeMemoryStoreContract(createStore)`, defines what any `MemoryS
 
 - the in-memory store from `@kronomind/core`, so it cannot drift from the real adapter;
 - the SQLite adapter;
-- the Postgres adapter, in a new schema for each case, when `KRONOMIND_TEST_POSTGRES_URL` names a database. CI's Linux job `check on Postgres` gives it PostgreSQL 18 with pgvector 0.8.7; without the variable these tests are skipped and the check says so ([ADR 0039](adr/0039-the-postgres-store-lives-in-packages-storage.md)).
+- the Postgres adapter, in a new schema for each case, when `KRONOMIND_TEST_POSTGRES_URL` names a database. CI's Linux job `check on Postgres` gives it PostgreSQL 18 with pgvector 0.8.7; without the variable these tests are skipped and the check says so ([ADR 0039](adr/0039-the-postgres-store-lives-in-packages-storage.md)). The tests of a purge's clearing make a database of their own and search its files, so the role must be a superuser (FL-149).
 
 The suite stays in `@kronomind/storage`, where both adapters live.
 

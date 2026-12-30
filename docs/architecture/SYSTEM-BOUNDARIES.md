@@ -97,7 +97,8 @@ Rank fusion and entity resolution are internal.
 |---|---|
 | Adapter | `openSqliteMemoryStore(options)`, which returns a `Result<MemoryStore>` after applying pending migrations. The options are the file path and the embedding model's name and dimensions |
 | Postgres adapter, phase 4 | `openPostgresMemoryStore(options)`, with `PostgresMemoryStoreOptions`, which returns a `Promise<Result<MemoryStore>>` after bringing its schema up to date: the database's address, the schema, `public` if none is given, and the embedding model's name and dimensions ([ADR 0039](adr/0039-the-postgres-store-lives-in-packages-storage.md)) |
-| Purge, phase 2 | `clearFreedPages(path)`, which runs `VACUUM` and `wal_checkpoint(TRUNCATE)` on a file after a purge, with no store open on it, and says whether the checkpoint finished |
+| Purge, phase 2 | `clearFreedPages(path)`, which runs `VACUUM` and `wal_checkpoint(TRUNCATE)` on a file after a purge, with no store open on it, and says whether the checkpoint finished; `clearPurgedPostgresRows({ connectionString, schema })` with `UnfinishedTable`, which does the same for a schema of a Postgres database and names each table that may still hold purged text (FL-149) |
+| Test database | `createThrowawayPostgresDatabase(connectionString)` with `ThrowawayPostgresDatabase`: a Postgres database of its own for one test, which can search its files for a text (FL-149). It needs a superuser |
 
 The SQL, the migration runner and the row mappers are internal. So is the storage contract suite, `describeMemoryStoreContract`: this package runs it against the in-memory store from `core`, the SQLite adapter and the Postgres adapter, which both live here so that the SQL stays in one package (ADR 0039).
 

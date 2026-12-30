@@ -17,7 +17,9 @@ async function open(schema: string): Promise<MemoryStore> {
   return opened.value;
 }
 
-afterAll(dropTestSchemas);
+// Each case has a schema of its own, and dropping about 190 takes longer than a hook's default 10 seconds
+// when the other Postgres tests run beside this file.
+afterAll(dropTestSchemas, 60_000);
 
 const registered =
   POSTGRES_TEST_URL === null
