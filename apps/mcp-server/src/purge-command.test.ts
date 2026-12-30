@@ -273,7 +273,7 @@ describe.skipIf(POSTGRES_TEST_URL === null)('the purge command on Postgres', () 
     ]);
     expect(purged.code).toBe(0);
     expect(purged.standardOutput).toContain('Purged facts: f-key');
-    expect(purged.standardOutput).toContain('The purged text is in no table of the database');
+    expect(purged.standardOutput).toContain('No old version of a purged row is left');
     expect(purged.standardOutput).toContain('write-ahead log');
     expect(await database.findInFiles(MARKER)).toEqual([]);
     for (const output of [listed, purged]) {

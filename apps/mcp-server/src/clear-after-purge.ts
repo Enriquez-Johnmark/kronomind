@@ -1,9 +1,8 @@
 import { clearFreedPages, clearPurgedPostgresRows, type UnfinishedTable } from '@kronomind/storage';
+import type { PostgresDatabase } from './choose-command-database.ts';
 
 /** Where the memory a command purged is: a SQLite file, or a schema of a Postgres database. */
-export type PurgedDatabase =
-  | { readonly kind: 'sqlite'; readonly path: string }
-  | { readonly kind: 'postgres'; readonly connectionString: string; readonly schema: string };
+export type PurgedDatabase = { readonly kind: 'sqlite'; readonly path: string } | PostgresDatabase;
 
 /** What each unfinished table is said to wait for, and what the person can do about it. */
 const WHAT_TO_DO: Record<UnfinishedTable['reason'], string> = {
@@ -51,7 +50,10 @@ export async function clearAfterPurge(
   if (unfinished.length === 0) {
     return {
       exitCode: 0,
-      lines: ['The purged text is in no table of the database, nor in its statistics.', NOT_REACHED],
+      lines: [
+        "No old version of a purged row is left in the database's files or statistics. A text that another source also states stays with that source.",
+        NOT_REACHED,
+      ],
     };
   }
   return {

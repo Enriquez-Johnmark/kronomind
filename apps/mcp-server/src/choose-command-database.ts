@@ -1,10 +1,15 @@
 import { err, ok, type Result } from '@kronomind/core';
 import type { Command } from './read-command.ts';
 
+/** A schema of a Postgres database, and how to reach it. */
+export type PostgresDatabase = {
+  readonly kind: 'postgres';
+  readonly connectionString: string;
+  readonly schema: string;
+};
+
 /** Where a command's memory is: the SQLite file of the configuration, or a schema of a Postgres database. */
-export type CommandDatabase =
-  | { readonly kind: 'sqlite' }
-  | { readonly kind: 'postgres'; readonly connectionString: string; readonly schema: string };
+export type CommandDatabase = { readonly kind: 'sqlite' } | PostgresDatabase;
 
 /**
  * The commands a person runs for the HTTP API, which may run on Postgres as the API does (FL-129):
