@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { healthcareDomain, softwareDevelopmentDomain } from '@kronomind/adapters';
+import { customerSupportDomain, healthcareDomain, softwareDevelopmentDomain } from '@kronomind/adapters';
 import { describe, expect, it } from 'vitest';
 import { readApiConfiguration } from './read-api-configuration.ts';
 
@@ -97,5 +97,15 @@ describe('readApiConfiguration', () => {
       'invalid_input',
       'invalid_input',
     ]);
+    expect(domain.ok ? '' : domain.error.message).toContain('customer_support');
+  });
+
+  it('runs under the customer support domain when KRONOMIND_DOMAIN names it', () => {
+    const configuration = readApiConfiguration(
+      { KRONOMIND_DOMAIN: 'customer_support' },
+      { homeDirectory: HOME },
+    );
+
+    expect(configuration.ok && configuration.value.domain).toBe(customerSupportDomain);
   });
 });

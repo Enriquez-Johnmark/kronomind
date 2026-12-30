@@ -19,7 +19,7 @@ It prints `listening on http://127.0.0.1:8787, domain healthcare, on SQLite. Not
 | `KRONOMIND_DB` | Path of the SQLite file, shared with the MCP server | `~/.kronomind/kronomind.db` |
 | `KRONOMIND_POSTGRES_URL` | The address of a Postgres database to use in place of SQLite. Never set with `KRONOMIND_DB`. The user and the password may come from `PGUSER` and `PGPASSWORD` | None: SQLite |
 | `KRONOMIND_POSTGRES_SCHEMA` | The schema of that database the memory lives in, created if it does not exist | `public` |
-| `KRONOMIND_DOMAIN` | The domain facts are checked against: `software_development` or `healthcare` | `software_development` |
+| `KRONOMIND_DOMAIN` | The domain facts are checked against: `software_development`, `healthcare` or `customer_support` | `software_development` |
 | `KRONOMIND_API_HOST` | The address to listen on | `127.0.0.1`, this machine only |
 | `KRONOMIND_API_PORT` | The port, a whole number from 1 to 65535 | `8787` |
 | `ANTHROPIC_API_KEY` | The key of the LLM that `POST documents` extracts facts with and judges conflicts with. It goes to the Anthropic client and nowhere else | None: `POST documents` answers 500 `llm_failed`, every other route works |

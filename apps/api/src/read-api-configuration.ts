@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { healthcareDomain, softwareDevelopmentDomain } from '@kronomind/adapters';
+import { KNOWN_DOMAINS } from '@kronomind/adapters';
 import { type Domain, err, ok, type Result } from '@kronomind/core';
 import { z } from 'zod';
 
@@ -18,9 +18,6 @@ export type ApiConfiguration = {
   /** ADR 0043: the key of the documents route's LLM calls, or null; every other route works without it. */
   readonly anthropicApiKey: string | null;
 };
-
-/** The domains the API can run under, by name; the first is the default. */
-const KNOWN_DOMAINS: readonly [Domain, ...Domain[]] = [softwareDevelopmentDomain, healthcareDomain];
 
 const DEFAULT_HOST = '127.0.0.1';
 const DEFAULT_PORT = 8787;

@@ -87,7 +87,7 @@ Rank fusion and entity resolution are internal.
 
 | Group | Exports |
 |---|---|
-| Domains | `softwareDevelopmentDomain`, with `EXACT_NAME_ENTITY_TYPES`, `PATH_VALUED_PREDICATES` and `findSymbolNames` (FL-071), and the verification job's `readDependencyVersion` and `describeDependencyVersion` (FL-062), moved from `graph-rag` in FL-124 and its review; `healthcareDomain`, for a proof on invented data only (FL-091) |
+| Domains | `KNOWN_DOMAINS`, the domains both apps can run under, by name (FL-150). `customerSupportDomain` (FL-150). `softwareDevelopmentDomain`, with `EXACT_NAME_ENTITY_TYPES`, `PATH_VALUED_PREDICATES` and `findSymbolNames` (FL-071), and the verification job's `readDependencyVersion` and `describeDependencyVersion` (FL-062), moved from `graph-rag` in FL-124 and its review; `healthcareDomain`, for a proof on invented data only (FL-091) |
 | Code base map | `recordCodebaseMap`, with `CodebaseReader`, `CodebaseMapCounts` and `MAP_FILE_SIZE_LIMIT`, and `readDeclarations`, `isMappedSourcePath` and `Declaration` (FL-084), moved from `graph-rag` in FL-124 because they record the software development domain's `defined_in` facts |
 | FHIR import | `importFhirResources`, with `ImportFhirResourcesInput`, `FhirImportEntry` and `FhirImportOutcome` (FL-092) |
 

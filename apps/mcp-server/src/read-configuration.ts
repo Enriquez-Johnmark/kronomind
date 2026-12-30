@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { type Domain, err, type Namespace, NamespaceSchema, ok, type Result } from '@kronomind/core';
 import { z } from 'zod';
-import { KNOWN_DOMAINS } from './known-domains.ts';
+import { KNOWN_DOMAINS } from '@kronomind/adapters';
 
 /** What the server needs to know from its environment. */
 export type ServerConfiguration = {

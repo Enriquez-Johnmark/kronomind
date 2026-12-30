@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { healthcareDomain, softwareDevelopmentDomain } from '@kronomind/adapters';
+import { customerSupportDomain, healthcareDomain, softwareDevelopmentDomain } from '@kronomind/adapters';
 import { describe, expect, it } from 'vitest';
 import { readConfiguration } from './read-configuration.ts';
 
@@ -69,22 +69,26 @@ describe('readConfiguration', () => {
     });
   });
 
-  it('runs under the domain KRONOMIND_DOMAIN names', () => {
-    const configuration = readConfiguration(
-      { KRONOMIND_NAMESPACE: 'patients:invented', KRONOMIND_DOMAIN: 'healthcare' },
-      { homeDirectory: HOME, workingDirectory: WORKING },
-    );
+  it.each([healthcareDomain, customerSupportDomain])(
+    'runs under the domain $name when KRONOMIND_DOMAIN names it',
+    (domain) => {
+      const configuration = readConfiguration(
+        { KRONOMIND_NAMESPACE: 'invented:one', KRONOMIND_DOMAIN: domain.name },
+        { homeDirectory: HOME, workingDirectory: WORKING },
+      );
 
-    expect(configuration.ok && configuration.value.domain).toBe(healthcareDomain);
-  });
+      expect(configuration.ok && configuration.value.domain).toBe(domain);
+    },
+  );
 
-  it('refuses a domain name it does not know', () => {
+  it('refuses a domain name it does not know, and names those it does', () => {
     const configuration = readConfiguration(
       { KRONOMIND_NAMESPACE: 'repo:shop-api', KRONOMIND_DOMAIN: 'cardiology' },
       { homeDirectory: HOME, workingDirectory: WORKING },
     );
 
     expect(configuration.ok ? null : configuration.error.code).toBe('invalid_input');
+    expect(configuration.ok ? '' : configuration.error.message).toContain('customer_support');
   });
 
   it('fails without a namespace and says why', () => {
