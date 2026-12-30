@@ -22,6 +22,7 @@ Source notes. `ecfr.gov`, `sec.gov`, `hhs.gov` and `iso.org` could not be read f
 (redirect to a bot check, or HTTP 403). US regulation and statute text was read on Cornell's Legal
 Information Institute (`law.cornell.edu`), which mirrors the eCFR and US Code. GDPR articles were
 read on `gdpr-info.eu`, an unofficial mirror, because `eur-lex.europa.eu` returned an empty page.
+Articles 16, 17 and 19 were read in the official text on 2026-12-30: [correction-and-erasure.md](correction-and-erasure.md).
 Product one-liners are taken from each vendor's own page title or description on 2026-11-13 and are
 descriptions by the vendor, not assessments.
 
