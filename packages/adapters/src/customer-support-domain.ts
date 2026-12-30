@@ -10,9 +10,10 @@ import type { Domain } from '@kronomind/core';
  * once (ADR 0046). The domain itself is `human_approval`, because a merge of two customers follows
  * the domain, and must wait for a person.
  *
- * A customer is named by customer number. A purge removes facts and sources and leaves the names of
- * entities (Q-84), so a personal name used as an entity's name would survive an erasure. The
- * instructions tell the model not to use one; nothing checks that it obeys.
+ * A customer is named by customer number, and a question as any customer would ask it. A purge
+ * removes facts and sources and leaves the names of entities (Q-84), so a personal detail in an
+ * entity's name would survive an erasure. The instructions forbid one; nothing checks that the model
+ * obeys.
  */
 export const customerSupportDomain: Domain = {
   name: 'customer_support',
@@ -42,7 +43,7 @@ export const customerSupportDomain: Domain = {
   extractionInstructions: [
     'The records are invented. Extract only what the text states: where a customer works, what a business policy says, or the answer to a question.',
     'Name a customer by customer number, as in "Customer/C-1042". Never use a personal name, an e-mail address or a telephone number, in a name or in a statement. If the text gives no customer number, extract nothing about that customer.',
-    'Name a business policy by its one kind, in lower case, such as "refunds", "shipping" or "warranty". Name a question by the question itself, as a customer would ask it.',
+    'Name a business policy by its one kind, in lower case, such as "refunds", "shipping" or "warranty". Name a question by the question itself, as any customer would ask it, with no detail of one customer.',
     "A text's own date is when it was written, not when what it reports began. Give valid_from only from a date the text gives for the change itself.",
   ].join(' '),
   correctionPolicy: 'human_approval',
