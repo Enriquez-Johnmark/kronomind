@@ -10,7 +10,7 @@
 This epic is the overview of phase 6 and has no work items of its own. Each domain adapter is planned and built in an epic of its own. Brought up to date on 2026-12-30, after the `grilling` rounds 1 to 4 of this epic, in which the owner accepted every recommendation:
 
 - **Healthcare is built, on invented data only**, by [EPIC-13](EPIC-13.md) to [EPIC-17](EPIC-17.md) and [EPIC-19](EPIC-19.md). It is not ready for patient data; what is missing is under "Healthcare" below.
-- **Customer support and CRM is next**, as [EPIC-20](EPIC-20.md). Only that adapter is committed to. The order of the others is the research's forecast, and each is chosen when the one before it is done.
+- **Customer support and CRM is built, on invented data only**, by [EPIC-20](EPIC-20.md), on 2026-12-30. No other adapter is committed to. The order of the others is the research's forecast, and each is chosen when the one before it is done.
 - **Invented data only, in every domain**, as in healthcare. No adapter establishes that a deployment complies with anything, and its documentation says so.
 
 Terms are used as defined in [`GLOSSARY.md`](../../../GLOSSARY.md). A field of use is a **domain**, and the module that serves one is a **domain adapter**.
@@ -159,8 +159,8 @@ Regulations that bear on it: the HIPAA right to amend, 45 CFR 164.526 (R5), unde
 Needs from the core beyond phases 0 to 5:
 
 - Nothing new in kind. The research's verdict is "adapter alone, with one core dependency": purge of personal data, covering customer facts, transcripts and embeddings, which phase 2 provides.
-- A correction policy that differs by predicate inside one domain. The `Domain` type has one policy per domain today ([`INTERFACES.md`](../../architecture/INTERFACES.md)). Decided for [EPIC-20](EPIC-20.md): a predicate may override its domain's policy.
-- Two things the research did not see, found in the code while planning EPIC-20: feedback can be given through the MCP server only, not over the HTTP API; and purge runs on SQLite only ([ADR 0039](../../architecture/adr/0039-the-postgres-store-lives-in-packages-storage.md)).
+- A correction policy that differs by predicate inside one domain. Built in [EPIC-20](EPIC-20.md): a predicate may override its domain's policy ([ADR 0046](../../architecture/adr/0046-a-predicate-may-override-its-domains-correction-policy.md)).
+- Two things the research did not see, found in the code while planning EPIC-20 and built in it: feedback over the HTTP API (FL-147), and purge on Postgres (FL-149, [ADR 0047](../../architecture/adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md)).
 
 Regulations that bear on it: GDPR Art. 16 and 17 (R1 to R3); the research names this as the domain with the most erasure requests in practice. SOC 2 and ISO/IEC 27001 (R18) are expected by business customers of a hosted service. The EU AI Act Annex III(5) (R15) covers credit scoring and insurance pricing, not ordinary support; its transparency duties for chatbots were not read (Q-60). Support in finance or health inherits those sectors' rules.
 
@@ -256,14 +256,14 @@ The additions above, collected. Each that remains is designed when the first ada
 | Entity merges proposed for approval | [ADR 0037](../../architecture/adr/0037-an-entity-merge-waits-for-a-person-under-human-approval.md) | None named |
 | Versions of a document as sources, with dates taken from its text | [ADR 0043](../../architecture/adr/0043-a-document-version-is-one-source-remembered-over-the-api.md) | Compliance, legal, manufacturing. Whether this is enough for the effective dates of a whole regulation is decided with that adapter |
 | A unit beside a value | [ADR 0028](../../architecture/adr/0028-a-measured-value-is-a-fact-about-a-measurement-series.md) | Manufacturing, finance |
+| A correction policy that differs by predicate | [ADR 0046](../../architecture/adr/0046-a-predicate-may-override-its-domains-correction-policy.md) | None named |
+| Feedback over the HTTP API | FL-147 in [EPIC-20](EPIC-20.md) | None named |
+| Purge on Postgres | [ADR 0047](../../architecture/adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md) | Every domain that holds personal data on Postgres |
 
 **Still needed:**
 
 | Addition | First needed by | Also needed by |
 |---|---|---|
-| A correction policy that differs by predicate | Customer support, in EPIC-20 | None named |
-| Feedback over the HTTP API | Customer support, in EPIC-20 | None named |
-| Purge on Postgres | Customer support, in EPIC-20 | Every domain that holds personal data on Postgres |
 | Date values that a job can compare, and the overdue-review job | Personal business memory; compliance | Enterprise knowledge management, manufacturing |
 | Tolerance, currency and scale beside a value | Manufacturing (tolerance); finance (currency, scale) | None named |
 | Checking access labels again when source permissions change | Enterprise knowledge management | None named |
@@ -280,7 +280,7 @@ The research also has a full table of capability by domain, in its section (a). 
 
 A forecast, not a promise: by distance from what earlier phases provide, as the research concludes. The owner committed to one adapter at a time. Customer support comes before personal business memory, because it needs the smaller change to the core and sends no audio to a service.
 
-1. Customer support and CRM, then personal business memory: an adapter plus purge.
+1. Customer support and CRM, built on invented data. Then personal business memory: an adapter plus purge.
 2. Compliance and regulation, and manufacturing and operations for unregulated manufacturers: an adapter plus versioned sources and typed values.
 3. Enterprise knowledge management: adds checking access labels again.
 4. Legal, and finance and research: add holds, approval and quantities to access control.
