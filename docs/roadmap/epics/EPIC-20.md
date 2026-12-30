@@ -81,7 +81,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 | ID | Title | Phase | Depends on | Status |
 |---|---|---|---|---|
 | FL-146 | A correction policy per predicate | 6 | None | Completed |
-| FL-147 | Feedback over the HTTP API | 6 | FL-146 | Pending |
+| FL-147 | Feedback over the HTTP API | 6 | FL-146 | Completed |
 | FL-148 | Erasure read in the official text, and what a purge leaves in Postgres | 6 | None | Pending |
 | FL-149 | The purge command on Postgres | 6 | FL-148 | Pending |
 | FL-150 | The customer support domain | 6 | FL-146 | Pending |
@@ -138,7 +138,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | FL-146 |
 | Requirements | REQ-34 |
@@ -170,12 +170,14 @@ A support desk's memory: what a customer's account is, what the company's **busi
 - [ADR 0034](../../architecture/adr/0034-what-a-caller-sees-of-a-fact-it-may-read.md) and [ADR 0038](../../architecture/adr/0038-a-change-names-the-caller-it-was-made-for.md).
 
 **Acceptance criteria.**
-- [ ] Tests of the route cover each signal, the two policies, an unreadable fact, a missing fact and a body that is not valid.
-- [ ] The history of a fact retracted this way names the caller.
+- [x] Tests of the route cover each signal, the two policies, an unreadable fact, a missing fact and a body that is not valid.
+- [x] The history of a fact retracted this way names the caller.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64 with PostgreSQL 18.7. In `00212f2`, `c005d22`, `386c67b`. The route's tests are in `apps/api/src/give-feedback.test.ts`: each signal under each policy, an unreadable and a missing fact, four bodies that are not valid, and the caller named in the history of a retracted fact. `recordFeedback` had not checked that the caller may read the fact; it does now, and its test failed before. The comment's source has no access label of its own, as an annotation's has none ([ADR 0036](../../architecture/adr/0036-an-annotation-is-linked-to-a-fact-and-travels-with-it.md)), and no route of the API returns it. `pnpm check` with Postgres, its four parts run side by side: `Tests  2040 passed | 7 skipped (2047)`.
 
 ### FL-148: Erasure read in the official text, and what a purge leaves in Postgres
 
