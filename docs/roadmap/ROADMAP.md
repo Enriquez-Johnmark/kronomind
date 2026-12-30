@@ -2,7 +2,7 @@
 
 The index of Kronomind's delivery plan: its phases, epics and work items, their dependencies and their status. Details of each work item are in its epic file. How to read and maintain this index is in [`README.md`](README.md); the requirements it traces to are in [`docs/product/REQUIREMENTS.md`](../product/REQUIREMENTS.md).
 
-**Status on 2026-12-30:** the first feature code exists. 150 of 151 work items are `Completed`: FL-001, FL-002, FL-003, FL-004, FL-005, FL-006, FL-007, FL-008, FL-009, FL-010, FL-011, FL-012, FL-013, FL-014, FL-015, FL-016, FL-017, FL-018, FL-019, FL-020, FL-021, FL-022, FL-023, FL-024, FL-025, FL-026, FL-027, FL-028, FL-029, FL-030, FL-031, FL-032, FL-033, FL-034, FL-035, FL-036, FL-037, FL-038, FL-039, FL-040, FL-041, FL-042, FL-043, FL-044, FL-045, FL-046, FL-047, FL-048, FL-049, FL-050, FL-051, FL-052, FL-053, FL-054, FL-055, FL-056, FL-057, FL-058, FL-059, FL-060, FL-061, FL-062, FL-063, FL-064, FL-065, FL-066, FL-067, FL-068, FL-069, FL-070, FL-071, FL-072, FL-073, FL-074, FL-075, FL-076, FL-077, FL-078, FL-079, FL-080, FL-081, FL-082, FL-083, FL-084, FL-085, FL-086, FL-087, FL-088, FL-089, FL-090, FL-091, FL-092, FL-093, FL-094, FL-095, FL-096, FL-097, FL-098, FL-099, FL-100, FL-101, FL-102, FL-103, FL-104, FL-105, FL-106, FL-107, FL-108, FL-109, FL-110, FL-111, FL-112, FL-113, FL-114, FL-115, FL-116, FL-117, FL-118, FL-119, FL-120, FL-121, FL-122, FL-123, FL-124, FL-125, FL-126, FL-127, FL-128, FL-129, FL-130, FL-131, FL-132, FL-133, FL-134, FL-135, FL-136, FL-137, FL-138, FL-139, FL-140, FL-141, FL-142, FL-143, FL-144, FL-145, FL-146, FL-147, FL-148, FL-149, FL-150. The rest are `Pending`. There are no dates in this plan.
+**Status on 2026-12-30:** the first feature code exists. 151 of 151 work items are `Completed`: FL-001, FL-002, FL-003, FL-004, FL-005, FL-006, FL-007, FL-008, FL-009, FL-010, FL-011, FL-012, FL-013, FL-014, FL-015, FL-016, FL-017, FL-018, FL-019, FL-020, FL-021, FL-022, FL-023, FL-024, FL-025, FL-026, FL-027, FL-028, FL-029, FL-030, FL-031, FL-032, FL-033, FL-034, FL-035, FL-036, FL-037, FL-038, FL-039, FL-040, FL-041, FL-042, FL-043, FL-044, FL-045, FL-046, FL-047, FL-048, FL-049, FL-050, FL-051, FL-052, FL-053, FL-054, FL-055, FL-056, FL-057, FL-058, FL-059, FL-060, FL-061, FL-062, FL-063, FL-064, FL-065, FL-066, FL-067, FL-068, FL-069, FL-070, FL-071, FL-072, FL-073, FL-074, FL-075, FL-076, FL-077, FL-078, FL-079, FL-080, FL-081, FL-082, FL-083, FL-084, FL-085, FL-086, FL-087, FL-088, FL-089, FL-090, FL-091, FL-092, FL-093, FL-094, FL-095, FL-096, FL-097, FL-098, FL-099, FL-100, FL-101, FL-102, FL-103, FL-104, FL-105, FL-106, FL-107, FL-108, FL-109, FL-110, FL-111, FL-112, FL-113, FL-114, FL-115, FL-116, FL-117, FL-118, FL-119, FL-120, FL-121, FL-122, FL-123, FL-124, FL-125, FL-126, FL-127, FL-128, FL-129, FL-130, FL-131, FL-132, FL-133, FL-134, FL-135, FL-136, FL-137, FL-138, FL-139, FL-140, FL-141, FL-142, FL-143, FL-144, FL-145, FL-146, FL-147, FL-148, FL-149, FL-150, FL-151. The rest are `Pending`. There are no dates in this plan.
 
 ## Delivery phases
 
@@ -41,7 +41,7 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 | [EPIC-17](epics/EPIC-17.md) | The caller of a change | 4 | 3 | Completed |
 | [EPIC-18](epics/EPIC-18.md) | Postgres recall within budget | 4 | 4 | Completed |
 | [EPIC-19](epics/EPIC-19.md) | Patient documents | 5 | 5 | Completed |
-| [EPIC-20](epics/EPIC-20.md) | Customer support on invented data | 6 | 6 | Pending |
+| [EPIC-20](epics/EPIC-20.md) | Customer support on invented data | 6 | 6 | Completed |
 
 ## Work items
 
@@ -229,7 +229,7 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 | [FL-148](epics/EPIC-20.md#fl-148-erasure-read-in-the-official-text-and-what-a-purge-leaves-in-postgres) | Erasure read in the official text, and what a purge leaves in Postgres | EPIC-20 | None | Completed |
 | [FL-149](epics/EPIC-20.md#fl-149-the-purge-command-on-postgres) | The purge command on Postgres | EPIC-20 | FL-148 | Completed |
 | [FL-150](epics/EPIC-20.md#fl-150-the-customer-support-domain) | The customer support domain | EPIC-20 | FL-146 | Completed |
-| [FL-151](epics/EPIC-20.md#fl-151-five-invented-support-scenarios-on-both-stores) | Five invented support scenarios on both stores | EPIC-20 | FL-147, FL-149, FL-150 | Pending |
+| [FL-151](epics/EPIC-20.md#fl-151-five-invented-support-scenarios-on-both-stores) | Five invented support scenarios on both stores | EPIC-20 | FL-147, FL-149, FL-150 | Completed |
 
 ## Dependencies
 

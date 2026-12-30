@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phases | 6 |
 | Packages | `packages/core`, `packages/graph-rag`, `packages/maintenance`, `packages/storage`, `packages/adapters`, `apps/api`, `apps/mcp-server` |
 | Requirements | REQ-34 |
@@ -85,7 +85,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 | FL-148 | Erasure read in the official text, and what a purge leaves in Postgres | 6 | None | Completed |
 | FL-149 | The purge command on Postgres | 6 | FL-148 | Completed |
 | FL-150 | The customer support domain | 6 | FL-146 | Completed |
-| FL-151 | Five invented support scenarios on both stores | 6 | FL-147, FL-149, FL-150 | Pending |
+| FL-151 | Five invented support scenarios on both stores | 6 | FL-147, FL-149, FL-150 | Completed |
 
 ### FL-146: A correction policy per predicate
 
@@ -319,7 +319,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | FL-147, FL-149, FL-150 |
 | Requirements | REQ-34 |
@@ -354,10 +354,16 @@ A support desk's memory: what a customer's account is, what the company's **busi
 - [Testing rules](../../../.claude/rules/testing.md): a scenario asserts on memory.
 
 **Acceptance criteria.**
-- [ ] The five pass on SQLite, and on Postgres when a database is given.
-- [ ] Each fails when the rule it shows is broken by hand.
-- [ ] A search finds no customer support name in `core`, `graph-rag` or a store.
+- [x] The five pass on SQLite, and on Postgres when a database is given.
+- [x] Each fails when the rule it shows is broken by hand.
+- [x] A search finds no customer support name in `core`, `graph-rag` or a store.
 
 **Validation.** `pnpm check` with and without Postgres.
 
 **Completion evidence.** The commits, the rates and the `pnpm check` output.
+
+**Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64. The five scenarios pass on SQLite and on Postgres 18.7. The report: `Staleness rate: 0 of 8 (0.000).`, `False invalidation rate: 0 of 5 (0.000).`, `Historical accuracy: 8 of 8 (1.000).` The model's answers were written by hand, so the scenarios show what memory does with an answer, not that a model gives it (Q-98).
+
+Each scenario was seen to fail when its rule was broken by hand: terms corrected at once (refund terms); answers held for a person (wrong answer, release note); a change dated by when the text was read (release note, customer moves, refund terms); a customer at two accounts (customer moves); a purge that spreads to a fact with another source, and one that keeps the transcript (erasure); a caller that is not an approver (refund terms). A search for the domain's name, entity types and predicates finds nothing in `core`, `graph-rag`, `maintenance` or `storage`.
+
+The epic's code review, by two agents on the standards and the specification, found one serious defect, older than the epic and exposed by its feedback route: the source that explained a change could make a labelled fact readable by every caller. Fixed with [ADR 0048](../../architecture/adr/0048-an-explanation-never-widens-who-reads-a-fact.md). Also fixed: `outdated` on a fact not yet true answered 400 and recorded the feedback; the purge command claimed that a text was in no table when another source still stated it; a server's statement time limit stopped the clearing; Article 17(2) was misreported; documents that still named the domain's correction policy alone. Not tested: old rows kept on Postgres by a replication slot or a standby. `pnpm check` with Postgres, its four parts run side by side: `Tests  2085 passed | 7 skipped (2092)`.
