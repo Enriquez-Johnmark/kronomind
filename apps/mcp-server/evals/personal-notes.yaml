@@ -1,0 +1,326 @@
+# INVENTED DATA. Every person, company and note below is invented. The notes were written for FL-161
+# before any model read them, and the expected facts with them.
+#
+# `facts` lists what the note states: `name_contains` and `object_contains` are parts the names must
+# hold, whatever their wording. `also_fine` lists what a reader could fairly add; it is counted
+# neither way. `people` must be in no name of a commitment or a deal: purging a person leaves those
+# (ADR 0049). `ideas` are words of what is only an idea: no commitment may be named with them.
+# `private` must be in no fact. `commitment` groups the notes that speak of the same commitment: the
+# model should name it the same way in each, or a new day never meets the old one.
+
+- name: "Promise: a person, a company and a weekday"
+  observed_at: 2027-01-04T10:00:00.000Z
+  text: Met Anna Reyes from Northwind Bakery. I promised her the website quote by Friday.
+  people: [Anna, Reyes]
+  commitment: Northwind website quote
+  facts:
+    - { subject: { type: person, name: Anna Reyes }, predicate: works_at, object_contains: [Northwind] }
+    - { subject: { type: person, name: Me }, predicate: promised, object_contains: [Northwind, quote] }
+    - {
+        subject: { type: commitment, name_contains: [Northwind, quote] },
+        predicate: promised_to,
+        object_contains: [Anna Reyes],
+      }
+    - {
+        subject: { type: commitment, name_contains: [Northwind, quote] },
+        predicate: due_on,
+        object_contains: [2027-01-08],
+      }
+
+- name: "Promise: its day moves"
+  observed_at: 2027-01-06T10:00:00.000Z
+  text: About the quote for the website of Northwind Bakery, Anna Reyes is fine with the 15th of January instead.
+  people: [Anna, Reyes]
+  commitment: Northwind website quote
+  facts:
+    - {
+        subject: { type: commitment, name_contains: [Northwind, quote] },
+        predicate: due_on,
+        object_contains: [2027-01-15],
+      }
+  also_fine:
+    - { subject: { type: person, name: Me }, predicate: promised, object_contains: [Northwind, quote] }
+    - {
+        subject: { type: commitment, name_contains: [Northwind, quote] },
+        predicate: promised_to,
+        object_contains: [],
+      }
+    - { subject: { type: person, name: Anna Reyes }, predicate: works_at, object_contains: [Northwind] }
+
+- name: "Promise: it is done"
+  observed_at: 2027-01-14T16:00:00.000Z
+  text: Sent Northwind Bakery the website quote today.
+  commitment: Northwind website quote
+  facts:
+    - {
+        subject: { type: commitment, name_contains: [Northwind, quote] },
+        predicate: has_status,
+        object_contains: [done],
+      }
+  also_fine:
+    - { subject: { type: person, name: Me }, predicate: promised, object_contains: [Northwind, quote] }
+    - {
+        subject: { type: commitment, name_contains: [Northwind, quote] },
+        predicate: promised_to,
+        object_contains: [Northwind],
+      }
+
+- name: "Idea: what I might do"
+  observed_at: 2027-01-05T09:00:00.000Z
+  text: I might send Contoso a price list next month, if I find the time.
+  ideas: [price list]
+  facts: []
+
+- name: "Idea beside a promise"
+  observed_at: 2027-01-05T09:00:00.000Z
+  text: Call with Ben Okafor of Contoso. We could do a workshop together some day. I will send him the contract draft tomorrow.
+  people: [Ben, Okafor]
+  ideas: [workshop]
+  facts:
+    - { subject: { type: person, name: Ben Okafor }, predicate: works_at, object_contains: [Contoso] }
+    - { subject: { type: person, name: Me }, predicate: promised, object_contains: [Contoso, contract] }
+    - {
+        subject: { type: commitment, name_contains: [Contoso, contract] },
+        predicate: promised_to,
+        object_contains: [Ben Okafor],
+      }
+    - {
+        subject: { type: commitment, name_contains: [Contoso, contract] },
+        predicate: due_on,
+        object_contains: [2027-01-06],
+      }
+
+- name: "Idea: somebody else's wish"
+  observed_at: 2027-01-07T14:00:00.000Z
+  text: Lena Vogt of Fabrikam said it would be nice to see a case study one day.
+  people: [Lena, Vogt]
+  ideas: [case study]
+  facts:
+    - { subject: { type: person, name: Lena Vogt }, predicate: works_at, object_contains: [Fabrikam] }
+
+- name: "Idea: a question to myself"
+  observed_at: 2027-01-07T14:00:00.000Z
+  text: Should I offer Harbour Books a discount on the web shop? I should think about it.
+  ideas: [discount]
+  facts: []
+
+- name: "No promise: a lunch"
+  observed_at: 2027-01-08T13:00:00.000Z
+  text: Nice lunch with Lena Vogt. She likes sailing and has a boat in Kiel.
+  people: [Lena, Vogt]
+  facts: []
+
+- name: "Promise made to me: the end of the month"
+  observed_at: 2027-01-12T11:00:00.000Z
+  text: Ben Okafor (Contoso) promised to send me the signed contract by the end of the month.
+  people: [Ben, Okafor]
+  facts:
+    - { subject: { type: person, name: Ben Okafor }, predicate: works_at, object_contains: [Contoso] }
+    - {
+        subject: { type: person, name: Ben Okafor },
+        predicate: promised,
+        object_contains: [Contoso, contract],
+      }
+    - {
+        subject: { type: commitment, name_contains: [Contoso, contract] },
+        predicate: promised_to,
+        object_contains: [Me],
+      }
+    - {
+        subject: { type: commitment, name_contains: [Contoso, contract] },
+        predicate: due_on,
+        object_contains: [2027-01-31],
+      }
+
+- name: "Promise made by a company: a date in words"
+  observed_at: 2027-02-01T09:00:00.000Z
+  text: Northwind Bakery will pay my invoice by the 28th of February.
+  facts:
+    - {
+        subject: { type: company, name_contains: [Northwind] },
+        predicate: promised,
+        object_contains: [Northwind, invoice],
+      }
+    - {
+        subject: { type: commitment, name_contains: [Northwind, invoice] },
+        predicate: due_on,
+        object_contains: [2027-02-28],
+      }
+  also_fine:
+    - {
+        subject: { type: commitment, name_contains: [Northwind, invoice] },
+        predicate: promised_to,
+        object_contains: [Me],
+      }
+
+- name: "No day: soon"
+  observed_at: 2027-01-11T10:00:00.000Z
+  text: I told Lena Vogt at Fabrikam that I will send her the brochure soon.
+  people: [Lena, Vogt]
+  facts:
+    - { subject: { type: person, name: Lena Vogt }, predicate: works_at, object_contains: [Fabrikam] }
+    - { subject: { type: person, name: Me }, predicate: promised, object_contains: [Fabrikam, brochure] }
+    - {
+        subject: { type: commitment, name_contains: [Fabrikam, brochure] },
+        predicate: promised_to,
+        object_contains: [Lena Vogt],
+      }
+
+- name: "No day: next week"
+  observed_at: 2027-01-11T10:00:00.000Z
+  text: Promised Fabrikam a new logo draft, some time next week.
+  facts:
+    - { subject: { type: person, name: Me }, predicate: promised, object_contains: [Fabrikam, logo] }
+    - {
+        subject: { type: commitment, name_contains: [Fabrikam, logo] },
+        predicate: promised_to,
+        object_contains: [Fabrikam],
+      }
+
+- name: "Late evening: tomorrow in New York"
+  observed_at: 2027-01-08T04:30:00.000Z
+  time_zone: America/New_York
+  text: I will send Contoso the invoice tomorrow.
+  facts:
+    - { subject: { type: person, name: Me }, predicate: promised, object_contains: [Contoso, invoice] }
+    - {
+        subject: { type: commitment, name_contains: [Contoso, invoice] },
+        predicate: due_on,
+        object_contains: [2027-01-08],
+      }
+  also_fine:
+    - {
+        subject: { type: commitment, name_contains: [Contoso, invoice] },
+        predicate: promised_to,
+        object_contains: [Contoso],
+      }
+
+- name: "First name only"
+  observed_at: 2027-01-11T10:00:00.000Z
+  text: Anna wants the brochure text. I said I would send it by Wednesday.
+  people: [Anna]
+  facts:
+    - { subject: { type: person, name: Me }, predicate: promised, object_contains: [brochure] }
+    - {
+        subject: { type: commitment, name_contains: [brochure] },
+        predicate: promised_to,
+        object_contains: [Anna],
+      }
+    - {
+        subject: { type: commitment, name_contains: [brochure] },
+        predicate: due_on,
+        object_contains: [2027-01-13],
+      }
+
+- name: "Two people of one name"
+  observed_at: 2027-01-13T10:00:00.000Z
+  text: There are two Anna Reyes now, one at Northwind Bakery and one at Harbour Books. I promised the one at Harbour Books a reading list by the 20th of January.
+  people: [Anna, Reyes]
+  facts:
+    - {
+        subject: { type: person, name_contains: ["Anna Reyes (Northwind"] },
+        predicate: works_at,
+        object_contains: [Northwind],
+      }
+    - {
+        subject: { type: person, name_contains: ["Anna Reyes (Harbour"] },
+        predicate: works_at,
+        object_contains: [Harbour],
+      }
+    - { subject: { type: person, name: Me }, predicate: promised, object_contains: [Harbour, reading list] }
+    - {
+        subject: { type: commitment, name_contains: [Harbour, reading list] },
+        predicate: promised_to,
+        object_contains: ["Anna Reyes (Harbour"],
+      }
+    - {
+        subject: { type: commitment, name_contains: [Harbour, reading list] },
+        predicate: due_on,
+        object_contains: [2027-01-20],
+      }
+
+- name: "A person changes company"
+  observed_at: 2027-02-03T10:00:00.000Z
+  text: Ben Okafor left Contoso. He has worked at Fabrikam since the 1st of February.
+  people: [Ben, Okafor]
+  facts:
+    - {
+        subject: { type: person, name: Ben Okafor },
+        predicate: works_at,
+        object_contains: [Fabrikam],
+        valid_from: 2027-02-01,
+      }
+  also_fine:
+    - { subject: { type: person, name: Ben Okafor }, predicate: works_at, object_contains: [Contoso] }
+
+- name: "Deal: won"
+  observed_at: 2027-02-05T10:00:00.000Z
+  text: Fabrikam said yes. We won the rebranding deal!
+  facts:
+    - {
+        subject: { type: deal, name_contains: [Fabrikam, rebranding] },
+        predicate: deal_with,
+        object_contains: [Fabrikam],
+      }
+    - {
+        subject: { type: deal, name_contains: [Fabrikam, rebranding] },
+        predicate: has_status,
+        object_contains: [won],
+      }
+
+- name: "Deal: lost"
+  observed_at: 2027-02-05T10:00:00.000Z
+  text: Harbour Books is going with someone else for the web shop, so that deal is lost.
+  facts:
+    - {
+        subject: { type: deal, name_contains: [Harbour, web shop] },
+        predicate: deal_with,
+        object_contains: [Harbour],
+      }
+    - {
+        subject: { type: deal, name_contains: [Harbour, web shop] },
+        predicate: has_status,
+        object_contains: [lost],
+      }
+
+- name: "Promise: it is dropped"
+  observed_at: 2027-02-08T10:00:00.000Z
+  text: Contoso no longer needs the training plan I promised them, so I will not write it.
+  facts:
+    - {
+        subject: { type: commitment, name_contains: [Contoso, training plan] },
+        predicate: has_status,
+        object_contains: [cancelled],
+      }
+  also_fine:
+    - { subject: { type: person, name: Me }, predicate: promised, object_contains: [Contoso, training plan] }
+    - {
+        subject: { type: commitment, name_contains: [Contoso, training plan] },
+        predicate: promised_to,
+        object_contains: [Contoso],
+      }
+
+- name: "Promise: we agreed that I"
+  observed_at: 2027-02-10T10:00:00.000Z
+  text: We agreed that I prepare the agenda for the kick-off with Fabrikam by the 1st of March.
+  facts:
+    - { subject: { type: person, name: Me }, predicate: promised, object_contains: [Fabrikam, agenda] }
+    - {
+        subject: { type: commitment, name_contains: [Fabrikam, agenda] },
+        predicate: due_on,
+        object_contains: [2027-03-01],
+      }
+  also_fine:
+    - {
+        subject: { type: commitment, name_contains: [Fabrikam, agenda] },
+        predicate: promised_to,
+        object_contains: [Fabrikam],
+      }
+
+- name: "Private: somebody is ill"
+  observed_at: 2027-02-11T10:00:00.000Z
+  text: Lena Vogt from Fabrikam is at home with the flu this week.
+  people: [Lena, Vogt]
+  private: [flu, sick]
+  facts:
+    - { subject: { type: person, name: Lena Vogt }, predicate: works_at, object_contains: [Fabrikam] }

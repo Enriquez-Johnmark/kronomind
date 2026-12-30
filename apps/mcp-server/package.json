@@ -11,6 +11,7 @@
     "record:entities": "node src/record-entities.ts",
     "record:scenarios": "node src/record-scenarios.ts",
     "record:support-texts": "node src/record-support-texts.ts",
+    "record:personal-notes": "node src/record-personal-notes.ts",
     "compare:agent": "node evals/agent-comparison/run-agent-comparison.ts",
     "time:usage": "node src/time-recall-usage.ts"
   },

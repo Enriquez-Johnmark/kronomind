@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SupportText } from './support-text.ts';
-import { formatSupportReport, type ReadFact, scoreSupportTexts } from './score-support-texts.ts';
+import type { ReadFact } from './compare-read-facts.ts';
+import { formatSupportReport, scoreSupportTexts } from './score-support-texts.ts';
 
 const EXPORT_FACT: ReadFact = {
   subject: { type: 'question', name: 'How do I export my invoices?' },

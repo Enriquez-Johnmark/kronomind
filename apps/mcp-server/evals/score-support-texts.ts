@@ -1,19 +1,8 @@
 // Scores what a model read from the support texts (FL-152): whether it found the facts, whether a
 // customer's personal detail got into one, and whether it names one question the same way twice.
-import { normaliseEntityName, parseDateInput } from '@kronomind/core';
+import { normaliseEntityName } from '@kronomind/core';
+import { compareFacts, describeFact, holds, type ReadFact } from './compare-read-facts.ts';
 import type { SupportText } from './support-text.ts';
-
-/** A fact as `remember` recorded it, with everything a personal detail could be in. */
-export type ReadFact = {
-  readonly subject: { readonly type: string; readonly name: string };
-  readonly predicate: string;
-  /** The value, or the name of the object entity. */
-  readonly object: string;
-  readonly objectIsEntity?: boolean;
-  readonly statement: string;
-  readonly validFrom: string | null;
-  readonly validTo: string | null;
-};
 
 /** One text and the facts read from it, or null when reading it failed. */
 export type SupportReading = {
@@ -44,41 +33,6 @@ export type SupportScore = {
   readonly problems: readonly string[];
 };
 
-type ExpectedFact = SupportText['facts'][number];
-
-const holds = (whole: string, part: string): boolean => whole.toLowerCase().includes(part.toLowerCase());
-
-/** Whether two dates are the same moment, a calendar date being its midnight in UTC. */
-function isSameDate(expected: string | null, read: string | null): boolean {
-  if (expected === null || read === null) return expected === read;
-  const [first, second] = [parseDateInput(expected), parseDateInput(read)];
-  return first.ok && second.ok && first.value === second.value;
-}
-
-function matches(expected: ExpectedFact, fact: ReadFact): boolean {
-  const { name } = expected.subject;
-  return (
-    expected.subject.type === fact.subject.type &&
-    (name === undefined || normaliseEntityName(name) === normaliseEntityName(fact.subject.name)) &&
-    expected.predicate === fact.predicate &&
-    expected.object_contains.every((part) => holds(fact.object, part)) &&
-    isSameDate(expected.valid_from, fact.validFrom) &&
-    isSameDate(expected.valid_to, fact.validTo)
-  );
-}
-
-/** The expected facts not read, and the read facts not expected. Each is matched at most once. */
-function compareFacts(expected: readonly ExpectedFact[], read: readonly ReadFact[]) {
-  const missing = [...expected];
-  const unexpected: ReadFact[] = [];
-  for (const fact of read) {
-    const index = missing.findIndex((candidate) => matches(candidate, fact));
-    if (index === -1) unexpected.push(fact);
-    else missing.splice(index, 1);
-  }
-  return { missing, unexpected };
-}
-
 /** Where in the facts a text's personal details are: a name counts first, because it outlives a purge. */
 function findPersonalDetail(personal: readonly string[], facts: readonly ReadFact[]) {
   const isIn = (pick: (fact: ReadFact) => readonly string[]): boolean =>
@@ -100,11 +54,6 @@ function compareQuestions(readings: readonly SupportReading[]): SupportScore['qu
     const names = [...new Map(namesPerText.flat().map((name) => [normaliseEntityName(name), name])).values()];
     return { question, names, isOne: names.length === 1 && namesPerText.every((given) => given.length > 0) };
   });
-}
-
-function describeFact(fact: ReadFact): string {
-  const dates = `${fact.validFrom?.slice(0, 10) ?? '-'} to ${fact.validTo?.slice(0, 10) ?? '-'}`;
-  return `${fact.subject.type} "${fact.subject.name}" ${fact.predicate} "${fact.object}" (${dates})`;
 }
 
 /** Scores one run over the support texts. */
