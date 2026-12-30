@@ -81,7 +81,7 @@ Start a session and run `/mcp`: the server is listed as `kronomind`, connected, 
 - **Facts are never edited.** A fact row changes once at most, when it is invalidated. An edit is a new row, and a database trigger enforces it. This keeps both time axes correct with one query condition.
 - **Every fact has a source, and every change has an audit entry.**
 - **One value at a time.** For a predicate that can hold only one value, such as the test framework a repository uses, no two live facts may overlap in time. The storage layer checks this inside the transaction.
-- **Six MCP tools:** `recall`, `remember`, `record_fact`, `invalidate_fact`, `get_fact_history`, `give_feedback`. A recall hook hands an agent the facts that match each prompt without a tool call ([registration guide](apps/mcp-server/README.md)).
+- **Six MCP tools:** `recall`, `remember`, `record_fact`, `invalidate_fact`, `get_fact_history`, `give_feedback`. A domain that says what can be due, such as the one for personal business notes, adds a seventh, `list_due`. A recall hook hands an agent the facts that match each prompt without a tool call ([registration guide](apps/mcp-server/README.md)).
 - **A small core.** Storage, the LLM and embeddings sit behind interfaces. Only a domain adapter knows about its domain.
 
 Every push runs `pnpm check`, the format check, lint, type check and more than 1,400 tests, on Linux and on macOS with Apple Silicon. The claims the design rests on were first tested with throwaway scripts in [`spikes/`](spikes/).

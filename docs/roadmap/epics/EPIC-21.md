@@ -67,7 +67,7 @@ One person types what happened: who works where, what was promised to whom, and 
 ## Success criteria
 
 - The six stories pass in replay on every check, on SQLite and on Postgres, with a staleness rate and a false invalidation rate of 0.
-- After a person is purged and the files are cleared, their name is in no file of the SQLite database and in no table of the Postgres one, and the command names what it could not reach.
+- After a person is purged and the files are cleared, their name is in no file of the SQLite database and in no table of the Postgres one, except in a text about somebody else that the command lists for the person to judge, and the command names what it could not reach.
 - Every unfinished commitment is in the answer of the due list, however many there are.
 - A search of `core`, `graph-rag`, `maintenance` and the stores finds no name of the domain outside test data.
 - `pnpm check` passes with and without a Postgres database.
