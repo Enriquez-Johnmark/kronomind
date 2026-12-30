@@ -9,6 +9,7 @@ import {
   recordFeedback,
   TEST_DOMAIN,
   toTimestamp,
+  withPredicatePolicy,
 } from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
 import { actOnFeedback, FEEDBACK_CONFIDENCE_DROP, FEEDBACK_CONFIDENCE_RAISE } from './act-on-feedback.ts';
@@ -102,6 +103,25 @@ async function followUpEntriesOf(store: MemoryStore, factId: FactId) {
   if (!listed.ok) throw new Error(listed.error.message);
   return listed.value.filter((entry) => entry.occurredAt === FEEDBACK_AT);
 }
+
+describe('actOnFeedback when the predicate has a correction policy of its own (ADR 0046)', () => {
+  it.each([
+    ['human_approval', 'automatic', 'wrong', 'retracted'],
+    ['human_approval', 'automatic', 'outdated', 'ended'],
+    ['automatic', 'human_approval', 'wrong', 'confidence_lowered'],
+    ['automatic', 'human_approval', 'outdated', 'confidence_lowered'],
+  ] as const)(
+    "follows the predicate's when the domain is %s and the predicate %s: %s is answered by %s",
+    async (correctionPolicy, own, signal, expected) => {
+      const domain = withPredicatePolicy({ ...TEST_DOMAIN, correctionPolicy }, 'uses_database_version', own);
+      const { on, factId } = await recordPostgres({ domain, confidence: 0.5 });
+
+      const { followUp } = await giveAndAct(on(FEEDBACK_ON), factId, signal);
+
+      expect(followUp).toEqual({ ok: true, value: expected });
+    },
+  );
+});
 
 describe('actOnFeedback', () => {
   it.each([

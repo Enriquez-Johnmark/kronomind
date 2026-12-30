@@ -189,6 +189,7 @@ export async function findDuplicateEntities(
       flaggedItems.push({ id, reason: 'similar_name' });
       continue;
     }
+    // A merge joins every fact of two entities, so no one predicate's policy can answer (ADR 0046).
     if (deps.domain.correctionPolicy === 'human_approval') {
       if (proposed.has(pairKey(pair.earlier.id, pair.later.id))) continue;
       const proposal = await proposeEntityMerge(withNoCaller, {

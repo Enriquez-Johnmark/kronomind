@@ -10,6 +10,7 @@ import {
   ok,
   TEST_DOMAIN,
   toTimestamp,
+  withPredicatePolicy,
 } from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
 import { findDuplicateEntities, NAME_STAGE } from './find-duplicate-entities.ts';
@@ -140,6 +141,24 @@ describe('findDuplicateEntities', () => {
       proposals.ok &&
         proposals.value.map(({ fromEntityId, intoEntityId, state }) => [fromEntityId, intoEntityId, state]),
     ).toEqual([['e-later', 'e-earlier', 'pending']]);
+    expect(await merges(store)).toEqual([]);
+  });
+
+  it("follows the domain's policy, whatever the predicates of the entities' facts say (ADR 0046)", async () => {
+    const store = createInMemoryStore();
+    await createEntities(store, [
+      { id: 'e-earlier', name: 'Node.js', day: '2026-01-10' },
+      { id: 'e-later', name: 'nodejs', day: '2026-02-01' },
+    ]);
+    const approval: Domain = { ...TEST_DOMAIN, correctionPolicy: 'human_approval' };
+    const everyPredicateAutomatic = TEST_DOMAIN.predicates.reduce<Domain>(
+      (domain, predicate) => withPredicatePolicy(domain, predicate.name, 'automatic'),
+      approval,
+    );
+
+    const result = await run(store, everyPredicateAutomatic);
+
+    expect(result.ok && result.value).toMatchObject({ changed: 0, flagged: 1 });
     expect(await merges(store)).toEqual([]);
   });
 

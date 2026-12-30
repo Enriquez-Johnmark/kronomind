@@ -1,4 +1,5 @@
 import {
+  chooseCorrectionPolicy,
   archiveFacts,
   type Namespace,
   type OperationDeps,
@@ -40,7 +41,7 @@ export async function archiveUnusedFacts(
   let failed = 0;
   const flaggedItems: { id: string; reason: string }[] = [];
   for (const { fact } of unused.value) {
-    if (deps.domain.correctionPolicy === 'human_approval') {
+    if (chooseCorrectionPolicy(deps.domain, fact.predicate) === 'human_approval') {
       flaggedItems.push({ id: fact.id, reason: 'unused' });
       continue;
     }

@@ -6,6 +6,7 @@ import {
   recordFacts,
   TEST_DOMAIN,
   toTimestamp,
+  withPredicatePolicy,
 } from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
 import { archiveUnusedFacts } from './archive-unused-facts.ts';
@@ -139,4 +140,25 @@ describe('archiveUnusedFacts', () => {
     });
     expect(await archivedAt(store, unused)).toBeNull();
   });
+
+  it.each([
+    ['human_approval', 'automatic', { changed: 1, flagged: 0 }],
+    ['automatic', 'human_approval', { changed: 0, flagged: 1 }],
+  ] as const)(
+    "follows the policy of the fact's predicate when the domain is %s and the predicate %s",
+    async (correctionPolicy, own, expected) => {
+      const store = createInMemoryStore();
+      await recordDependency(store, 'redis', '2026-04-15');
+      const recalled = await recordDependency(store, 'vitest', '2026-04-15');
+      await recall(store, recalled, '2026-04-20');
+      await recall(store, recalled, '2026-10-22');
+
+      const result = await run(
+        store,
+        withPredicatePolicy({ ...TEST_DOMAIN, correctionPolicy }, 'depends_on', own),
+      );
+
+      expect(result.ok && result.value).toMatchObject(expected);
+    },
+  );
 });

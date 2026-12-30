@@ -1,4 +1,5 @@
 import {
+  chooseCorrectionPolicy,
   adjustConfidence,
   type ChangeContext,
   endFact,
@@ -83,7 +84,7 @@ async function endAt(
 
 /**
  * Acts on one recorded feedback by a fixed table. `right` raises the fact's confidence by
- * `FEEDBACK_CONFIDENCE_RAISE`, to at most 1. Under the correction policy `automatic`,
+ * `FEEDBACK_CONFIDENCE_RAISE`, to at most 1. Where the predicate's correction policy is `automatic`,
  * `wrong` retracts the fact and `outdated` ends it at the moment of the feedback; under
  * `human_approval` each lowers its confidence by `FEEDBACK_CONFIDENCE_DROP`, to at least 0.
  * A fact that is no longer live is left as it is. Every change is a fact operation with the
@@ -114,7 +115,7 @@ export const actOnFeedback: FeedbackResponder = async (deps, input) => {
     content: null,
     observedAt: feedback.recordedAt,
   };
-  const isAutomatic = deps.domain.correctionPolicy === 'automatic';
+  const isAutomatic = chooseCorrectionPolicy(deps.domain, fact.predicate) === 'automatic';
   switch (feedback.signal) {
     case 'right':
       return moveConfidence(deps, context, fact, FEEDBACK_CONFIDENCE_RAISE);

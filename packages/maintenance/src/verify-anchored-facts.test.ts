@@ -2,11 +2,13 @@ import {
   createInMemoryStore,
   createTestDeps,
   err,
+  type Domain,
   type MemoryStore,
   ok,
   recordFacts,
   TEST_DOMAIN,
   toTimestamp,
+  withPredicatePolicy,
 } from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
 import type { RepositoryReader } from './repository-reader.ts';
@@ -78,8 +80,9 @@ async function run(
   store: MemoryStore,
   repository: RepositoryReader,
   rungs: readonly VerificationRung[] = [],
+  domain: Domain = TEST_DOMAIN,
 ) {
-  const deps = createTestDeps({ now: '2026-03-01', store });
+  const deps = createTestDeps({ now: '2026-03-01', store, domain });
   return verifyAnchoredFacts({ ...deps, repository, rungs }, { namespace: NAMESPACE });
 }
 
@@ -100,6 +103,23 @@ function contradictingRung(placement: VerificationRung['placement'], ran: string
     },
   };
 }
+
+/** A rung that reads a new value for the fact from its changed file. */
+const REREADING_RUNG: VerificationRung = {
+  name: 'rereading',
+  placement: 'after_content_changed',
+  check: async () =>
+    ok({
+      outcome: 'contradicted',
+      method: 'deterministic',
+      successor: {
+        value: 'PostgreSQL 17',
+        statement: 'shop-api runs PostgreSQL 17',
+        changedAt: toTimestamp(new Date('2026-02-01')),
+      },
+      note: null,
+    } as const),
+};
 
 describe('verifyAnchoredFacts', () => {
   it('confirms a fact whose file is unchanged since its commit', async () => {
@@ -197,6 +217,22 @@ describe('verifyAnchoredFacts', () => {
     expect(await outcomes(unchanged, unchangedId)).toEqual([['confirmed', 'deterministic']]);
     expect(await outcomes(changed, changedId)).toEqual([['contradicted', 'deterministic']]);
   });
+
+  it.each([
+    ['human_approval', 'automatic', { changed: 1, flagged: 0 }],
+    ['automatic', 'human_approval', { changed: 0, flagged: 1 }],
+  ] as const)(
+    "ends or flags a contradicted fact by its predicate's policy when the domain is %s and the predicate %s",
+    async (correctionPolicy, own, expected) => {
+      const store = createInMemoryStore();
+      await recordAnchoredFact(store, ANCHOR);
+      const domain = withPredicatePolicy({ ...TEST_DOMAIN, correctionPolicy }, 'uses_database_version', own);
+
+      const result = await run(store, fakeRepository({ [PATH]: 'blob-2' }), [REREADING_RUNG], domain);
+
+      expect(result.ok && result.value).toMatchObject(expected);
+    },
+  );
 
   it('does not run a rung for a fact whose file is gone', async () => {
     const store = createInMemoryStore();

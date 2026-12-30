@@ -1,4 +1,5 @@
 import {
+  chooseCorrectionPolicy,
   adjustConfidence,
   endFact,
   type FactWithSources,
@@ -170,7 +171,7 @@ async function endChangedFact(
  * The verification job: checks the stale facts of a namespace against the repository their
  * sources point at, and records each outcome with method `deterministic`, before any change.
  * A contradicted fact whose value a rung read anew is ended, with the new value as successor,
- * under policy `automatic`. Any other contradicted fact, and one whose file is gone, is flagged
+ * where its predicate's policy is `automatic`. Any other contradicted fact, and one whose file is gone, is flagged
  * for a person and stays live. A fact with no anchor, or from a commit that is not on this
  * branch, is examined and nothing is recorded. If the repository cannot be read, the job fails
  * before recording anything.
@@ -233,7 +234,8 @@ export async function verifyAnchoredFacts(
       flaggedItems.push({ id: found.fact.id, reason: 'contradicted' });
       continue;
     }
-    if (outcome === 'contradicted' && successor !== null && deps.domain.correctionPolicy === 'automatic') {
+    const policy = chooseCorrectionPolicy(deps.domain, found.fact.predicate);
+    if (outcome === 'contradicted' && successor !== null && policy === 'automatic') {
       const ended = await endChangedFact(deps, found, { anchor, head: head.value, successor });
       if (!ended.ok) failed += 1;
       else if (ended.value) changed += 1;
