@@ -1,0 +1,68 @@
+# INVENTED DATA. Example Co is not a real company. The answers were written by hand, not by a model (Q-98).
+name: "Erasure: every fact taken only from a customer's transcript is purged, and what another source says stays"
+steps:
+  - at: 2026-02-01
+    remember: "Example Co help centre. How do I reset my password? Use the link on the sign-in page."
+    locator: example-co/help/reset-password
+    answers:
+      - facts:
+          - subject: { type: question, name: "How do I reset my password?" }
+            predicate: has_answer
+            object: { value: Use the link on the sign-in page }
+            statement: A password is reset with the link on the sign-in page.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+  - at: 2026-03-02
+    remember: "Chat 77. Customer C-2077 of Harbour Books, an invented account, asks how to reset a password. The agent says to use the link on the sign-in page. The customer also asks if a parcel can be left with a neighbour. The agent says yes, with the neighbour at number 12."
+    locator: example-co/chats/77
+    answers:
+      - facts:
+          - subject: { type: customer, name: Customer/C-2077 }
+            predicate: works_at
+            object: { type: account, name: Harbour Books }
+            statement: Customer C-2077 works at Harbour Books.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: question, name: "How do I reset my password?" }
+            predicate: has_answer
+            object: { value: Use the link on the sign-in page }
+            statement: A password is reset with the link on the sign-in page.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+          - subject: { type: question, name: "Can a parcel be left with a neighbour?" }
+            predicate: has_answer
+            object: { value: "Yes, with the neighbour at number 12" }
+            statement: A parcel can be left with the neighbour at number 12.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+  - at: 2026-03-10
+    purge:
+      locator: example-co/chats/77
+      reason: erasure_requested
+expect:
+  - ask: { subject: { name: Customer/C-2077, type: customer }, predicate: works_at }
+    returns: []
+    must_not_return: [Harbour Books]
+  - ask:
+      { subject: { name: "Can a parcel be left with a neighbour?", type: question }, predicate: has_answer }
+    returns: []
+    must_not_return: ["Yes, with the neighbour at number 12"]
+  # A question about the past gives the marker, not the text: that something was here stays on record.
+  - ask:
+      {
+        subject: { name: "Can a parcel be left with a neighbour?", type: question },
+        predicate: has_answer,
+        known_at: 2026-03-05,
+      }
+    returns: ["[purged]"]
+    must_not_return: ["Yes, with the neighbour at number 12"]
+  # The help centre says the same, so this answer is not the customer's and stays.
+  - ask: { subject: { name: "How do I reset my password?", type: question }, predicate: has_answer }
+    returns: [Use the link on the sign-in page]
+  # The names of entities stay, which is why a customer is a number and never a personal name (Q-84).
+  - entities: { name: Customer/C-2077 }
+    count: 1

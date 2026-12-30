@@ -1,0 +1,47 @@
+# INVENTED DATA. Example Co is not a real company. The answers were written by hand, not by a model (Q-98).
+name: "Customer moves: a customer who changes account is at one account at a time, with the earlier one kept"
+steps:
+  - at: 2026-01-15
+    remember: "Ticket 311. Customer C-1042 writes on behalf of Northwind Bakery, an invented account."
+    locator: example-co/tickets/311
+    answers:
+      - facts:
+          - subject: { type: customer, name: Customer/C-1042 }
+            predicate: works_at
+            object: { type: account, name: Northwind Bakery }
+            statement: Customer C-1042 works at Northwind Bakery.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+  - at: 2026-05-04
+    remember: "Ticket 512. Customer C-1042 says they have worked at Harbour Books, an invented account, since 2026-05-01."
+    locator: example-co/tickets/512
+    answers:
+      - facts:
+          - subject: { type: customer, name: Customer/C-1042 }
+            predicate: works_at
+            object: { type: account, name: Harbour Books }
+            statement: Customer C-1042 works at Harbour Books.
+            confidence: 0.9
+            valid_from: 2026-05-01
+            valid_to: null
+      - verdicts: [{ stored_fact: 1, verdict: succession }]
+expect:
+  - ask: { subject: { name: Customer/C-1042, type: customer }, predicate: works_at }
+    returns: [Harbour Books]
+    must_not_return: [Northwind Bakery]
+  - ask: { subject: { name: Customer/C-1042, type: customer }, predicate: works_at, as_of: 2026-04-30 }
+    returns: [Northwind Bakery]
+  # On 2026-05-02 the desk did not know yet.
+  - ask:
+      {
+        subject: { name: Customer/C-1042, type: customer },
+        predicate: works_at,
+        as_of: 2026-05-02,
+        known_at: 2026-05-02,
+      }
+    returns: [Northwind Bakery]
+  - entities: { name: Customer/C-1042 }
+    count: 1
+  - history: { subject: { name: Customer/C-1042, type: customer }, predicate: works_at }
+    superseded: [{ from: Northwind Bakery, kind: succession }]

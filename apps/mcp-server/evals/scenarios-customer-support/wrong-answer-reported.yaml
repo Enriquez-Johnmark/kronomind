@@ -1,0 +1,38 @@
+# INVENTED DATA. Example Co is not a real company. The answers were written by hand, not by a model (Q-98).
+name: "Wrong answer: an answer an agent reports as wrong is retracted at once, and stays on record"
+steps:
+  - at: 2026-02-01
+    remember: "Example Co help centre. How do I change my delivery address? Reply to the order confirmation e-mail."
+    locator: example-co/help/delivery-address
+    answers:
+      - facts:
+          - subject: { type: question, name: "How do I change my delivery address?" }
+            predicate: has_answer
+            object: { value: Reply to the order confirmation e-mail }
+            statement: To change a delivery address, reply to the order confirmation e-mail.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+  - at: 2026-02-10
+    give_feedback:
+      subject: { name: "How do I change my delivery address?", type: question }
+      predicate: has_answer
+      value: Reply to the order confirmation e-mail
+      signal: wrong
+      comment: Nobody reads replies to that address.
+expect:
+  - ask: { subject: { name: "How do I change my delivery address?", type: question }, predicate: has_answer }
+    returns: []
+    must_not_return: [Reply to the order confirmation e-mail]
+  # What the desk was told on 2026-02-05, and answered with.
+  - ask:
+      {
+        subject: { name: "How do I change my delivery address?", type: question },
+        predicate: has_answer,
+        known_at: 2026-02-05,
+      }
+    returns: [Reply to the order confirmation e-mail]
+  - history:
+      { subject: { name: "How do I change my delivery address?", type: question }, predicate: has_answer }
+    superseded: []
+    fact_rows: 1

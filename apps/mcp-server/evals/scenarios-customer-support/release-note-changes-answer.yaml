@@ -1,0 +1,52 @@
+# INVENTED DATA. Example Co is not a real company. The answers were written by hand, not by a model (Q-98).
+name: "Release note: a new answer holds from the release date, and the old one before it"
+steps:
+  - at: 2026-01-10
+    remember: "Example Co help centre. How do I export my invoices? Settings, Billing, Export."
+    locator: example-co/help/export-invoices
+    answers:
+      - facts:
+          - subject: { type: question, name: "How do I export my invoices?" }
+            predicate: has_answer
+            object: { value: "Settings, Billing, Export" }
+            statement: "Invoices are exported from Settings, Billing, Export."
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+  - at: 2026-03-20
+    remember: "Example Co release note, version 5. From 2026-04-01 invoices are exported from Reports, Invoices."
+    locator: example-co/releases/5
+    answers:
+      - facts:
+          - subject: { type: question, name: "How do I export my invoices?" }
+            predicate: has_answer
+            object: { value: "Reports, Invoices" }
+            statement: "Invoices are exported from Reports, Invoices."
+            confidence: 0.9
+            valid_from: 2026-04-01
+            valid_to: null
+      - verdicts: [{ stored_fact: 1, verdict: succession }]
+expect:
+  # The note was read before the release, so today's answer is still the old one.
+  - ask: { subject: { name: "How do I export my invoices?", type: question }, predicate: has_answer }
+    returns: ["Settings, Billing, Export"]
+    must_not_return: ["Reports, Invoices"]
+  - ask:
+      {
+        subject: { name: "How do I export my invoices?", type: question },
+        predicate: has_answer,
+        as_of: 2026-03-31,
+      }
+    returns: ["Settings, Billing, Export"]
+  - ask:
+      {
+        subject: { name: "How do I export my invoices?", type: question },
+        predicate: has_answer,
+        as_of: 2026-04-01,
+      }
+    returns: ["Reports, Invoices"]
+    must_not_return: ["Settings, Billing, Export"]
+  - pending: { subject: { name: "How do I export my invoices?", type: question }, predicate: has_answer }
+    kinds: []
+  - history: { subject: { name: "How do I export my invoices?", type: question }, predicate: has_answer }
+    superseded: [{ from: "Settings, Billing, Export", kind: succession }]

@@ -1,0 +1,63 @@
+# INVENTED DATA. Example Co is not a real company. The answers were written by hand, not by a model (Q-98).
+name: "Refund terms: a new version waits for an approver, and the old terms hold until it starts"
+steps:
+  - at: 2026-01-05
+    remember: "Example Co refund policy, version 1. From 2026-01-01 a customer can return an item within 30 days of delivery. Shipping is free over 50 euros."
+    locator: example-co/policies/refunds-v1
+    answers:
+      - facts:
+          - subject: { type: business_policy, name: refunds }
+            predicate: has_terms
+            object: { value: within 30 days of delivery }
+            statement: Example Co takes returns within 30 days of delivery.
+            confidence: 0.9
+            valid_from: 2026-01-01
+            valid_to: null
+          - subject: { type: business_policy, name: shipping }
+            predicate: has_terms
+            object: { value: free over 50 euros }
+            statement: Shipping at Example Co is free over 50 euros.
+            confidence: 0.9
+            valid_from: null
+            valid_to: null
+  - at: 2026-06-01
+    remember: "Example Co refund policy, version 2. From 2026-06-15 a customer can return an item within 14 days of delivery."
+    locator: example-co/policies/refunds-v2
+    answers:
+      - facts:
+          - subject: { type: business_policy, name: refunds }
+            predicate: has_terms
+            object: { value: within 14 days of delivery }
+            statement: Example Co takes returns within 14 days of delivery.
+            confidence: 0.9
+            valid_from: 2026-06-15
+            valid_to: null
+      - verdicts: [{ stored_fact: 1, verdict: succession }]
+  - at: 2026-06-20
+    decide_proposal:
+      subject: { name: refunds, type: business_policy }
+      predicate: has_terms
+      value: within 30 days of delivery
+      decision: approve
+expect:
+  - ask: { subject: { name: refunds, type: business_policy }, predicate: has_terms }
+    returns: [within 14 days of delivery]
+    must_not_return: [within 30 days of delivery]
+  # On 2026-06-18 nobody had approved the new terms, so memory still gave the old ones.
+  - ask:
+      {
+        subject: { name: refunds, type: business_policy },
+        predicate: has_terms,
+        as_of: 2026-06-18,
+        known_at: 2026-06-18,
+      }
+    returns: [within 30 days of delivery]
+  # As known now, the old terms held until the day the new ones started.
+  - ask: { subject: { name: refunds, type: business_policy }, predicate: has_terms, as_of: 2026-06-14 }
+    returns: [within 30 days of delivery]
+  - ask: { subject: { name: shipping, type: business_policy }, predicate: has_terms }
+    returns: [free over 50 euros]
+  - pending: { subject: { name: refunds, type: business_policy }, predicate: has_terms }
+    kinds: []
+  - history: { subject: { name: refunds, type: business_policy }, predicate: has_terms }
+    superseded: [{ from: within 30 days of delivery, kind: succession }]
