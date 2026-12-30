@@ -11,7 +11,7 @@ This epic is the overview of phase 6 and has no work items of its own. Each doma
 
 - **Healthcare is built, on invented data only**, by [EPIC-13](EPIC-13.md) to [EPIC-17](EPIC-17.md) and [EPIC-19](EPIC-19.md). It is not ready for patient data; what is missing is under "Healthcare" below.
 - **Customer support and CRM is built, on invented data only**, by [EPIC-20](EPIC-20.md), on 2026-12-30.
-- **Personal business memory is being built, on invented data only**, by [EPIC-21](EPIC-21.md), planned on 2026-12-30. No other adapter is committed to. The order of the others is the research's forecast, and each is chosen when the one before it is done.
+- **Personal business memory is built, on invented data only**, by [EPIC-21](EPIC-21.md), on 2026-12-30. How well a real model reads it, and customer support, waits for an API key (FL-152, FL-161). No other adapter is committed to. The order of the others is the research's forecast, and each is chosen when the one before it is done.
 - **Invented data only, in every domain**, as in healthcare. No adapter establishes that a deployment complies with anything, and its documentation says so.
 
 Terms are used as defined in [`GLOSSARY.md`](../../../GLOSSARY.md). A field of use is a **domain**, and the module that serves one is a **domain adapter**.
@@ -260,12 +260,13 @@ The additions above, collected. Each that remains is designed when the first ada
 | A correction policy that differs by predicate | [ADR 0046](../../architecture/adr/0046-a-predicate-may-override-its-domains-correction-policy.md) | None named |
 | Feedback over the HTTP API | FL-147 in [EPIC-20](EPIC-20.md) | None named |
 | Purge on Postgres | [ADR 0047](../../architecture/adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md) | Every domain that holds personal data on Postgres |
+| Dates that a job can compare, and a report of what is late | [ADR 0050](../../architecture/adr/0050-a-predicate-may-say-which-values-it-takes.md), [ADR 0051](../../architecture/adr/0051-a-domain-declares-what-is-due.md) | Compliance, enterprise knowledge management, manufacturing. Whether the due list fits a review that comes back is decided with that adapter |
+| Purge of an entity by its name | [ADR 0049](../../architecture/adr/0049-an-entity-can-be-purged-by-name.md) | Every domain that names people |
 
 **Still needed:**
 
 | Addition | First needed by | Also needed by |
 |---|---|---|
-| Date values that a job can compare, and the overdue-review job | Personal business memory; compliance | Enterprise knowledge management, manufacturing |
 | Tolerance, currency and scale beside a value | Manufacturing (tolerance); finance (currency, scale) | None named |
 | Checking access labels again when source permissions change | Enterprise knowledge management | None named |
 | Legal hold or retention lock that blocks purge and archiving | Legal | Finance, and healthcare beside its erasure path |
@@ -281,7 +282,7 @@ The research also has a full table of capability by domain, in its section (a). 
 
 A forecast, not a promise: by distance from what earlier phases provide, as the research concludes. The owner committed to one adapter at a time. Customer support comes before personal business memory, because it needs the smaller change to the core and sends no audio to a service.
 
-1. Customer support and CRM, built on invented data. Then personal business memory: an adapter plus purge.
+1. Customer support and CRM, then personal business memory: both built on invented data.
 2. Compliance and regulation, and manufacturing and operations for unregulated manufacturers: an adapter plus versioned sources and typed values.
 3. Enterprise knowledge management: adds checking access labels again.
 4. Legal, and finance and research: add holds, approval and quantities to access control.
