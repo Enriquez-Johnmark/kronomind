@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Completed |
+| Status | Pending |
 | Phases | 6 |
 | Packages | `packages/core`, `packages/graph-rag`, `packages/maintenance`, `packages/storage`, `packages/adapters`, `apps/api`, `apps/mcp-server` |
 | Requirements | REQ-34 |
@@ -35,13 +35,13 @@ A support desk's memory: what a customer's account is, what the company's **busi
 - The `purge` command on Postgres (FL-149).
 - The customer support domain (FL-150).
 - Five invented scenarios, run on both stores (FL-151), and a review of the epic.
+- A measurement of a real model on invented support texts (FL-152), added on 2026-12-30 at the owner's request.
 
 ## Out of scope
 
 - Purging an entity's name (Q-84).
 - A route that purges, and feedback from a customer directly.
 - Tickets, products, product versions, plans and agents as entities: no scenario uses them yet.
-- Measuring a real model on support texts, which needs an API key (Q-98).
 - Maintenance jobs on Postgres ([ADR 0039](../../architecture/adr/0039-the-postgres-store-lives-in-packages-storage.md)).
 - Connectors to a ticket system.
 
@@ -86,6 +86,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 | FL-149 | The purge command on Postgres | 6 | FL-148 | Completed |
 | FL-150 | The customer support domain | 6 | FL-146 | Completed |
 | FL-151 | Five invented support scenarios on both stores | 6 | FL-147, FL-149, FL-150 | Completed |
+| FL-152 | A real model reads invented support texts | 6 | FL-150 | Pending |
 
 ### FL-146: A correction policy per predicate
 
@@ -367,3 +368,47 @@ A support desk's memory: what a customer's account is, what the company's **busi
 Each scenario was seen to fail when its rule was broken by hand: terms corrected at once (refund terms); answers held for a person (wrong answer, release note); a change dated by when the text was read (release note, customer moves, refund terms); a customer at two accounts (customer moves); a purge that spreads to a fact with another source, and one that keeps the transcript (erasure); a caller that is not an approver (refund terms). A search for the domain's name, entity types and predicates finds nothing in `core`, `graph-rag`, `maintenance` or `storage`.
 
 The epic's code review, by two agents on the standards and the specification, found one serious defect, older than the epic and exposed by its feedback route: the source that explained a change could make a labelled fact readable by every caller. Fixed with [ADR 0048](../../architecture/adr/0048-an-explanation-never-widens-who-reads-a-fact.md). Also fixed: `outdated` on a fact not yet true answered 400 and recorded the feedback; the purge command claimed that a text was in no table when another source still stated it; a server's statement time limit stopped the clearing; Article 17(2) was misreported; documents that still named the domain's correction policy alone. Not tested: old rows kept on Postgres by a replication slot or a standby. `pnpm check` with Postgres, its four parts run side by side: `Tests  2085 passed | 7 skipped (2092)`.
+
+### FL-152: A real model reads invented support texts
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 6 |
+| Depends on | FL-150 |
+| Requirements | REQ-34 |
+| Components | `apps/mcp-server/evals` |
+
+**Objective.** To know what the default model does with support texts, before anything relies on it.
+
+**Background.** Q-98. The scenarios of FL-151 use answers written by hand. Two things rest on the model alone: that a customer is named by number and not by personal name, which a purge would leave (Q-84), and that one question asked in two ways gets one name, without which a new answer never meets the old one.
+
+**Outcome.** A measurement on 20 invented texts, read five times by the default extraction model, and its last run recorded for replay.
+
+**Scope.**
+- 20 invented chats, e-mails, telephone transcripts, articles, release notes and policies, with the facts expected and the personal details that must appear in no fact.
+- A scorer, a command that records, and a replay test.
+
+**Non-goals.**
+- Changing the domain, the prompt or the model. A finding becomes a proposal to the owner.
+- Other models.
+
+**Functional requirements.**
+1. The texts and the facts expected are committed before a model reads them.
+2. The report gives, for each run: facts found and unexpected; texts with a personal detail in the name of an entity, and elsewhere in a fact; questions named alike in every text that asks them.
+3. The numbers are reported as measured, whatever they are.
+
+**Technical requirements.**
+- Each text goes through `remember`, as in the server.
+- The key is set for the recording command only.
+
+**Constraints.**
+- [Testing rules](../../../.claude/rules/testing.md): evals are replayed from recordings, and a missing one fails the run.
+
+**Acceptance criteria.**
+- [ ] The five runs are reported, and Q-98 says what they show.
+- [ ] The recordings hold no key and no real data, and `pnpm check` replays them.
+
+**Validation.** The recording run, and `pnpm check` without a key.
+
+**Completion evidence.** The commits, the report of each run, the tokens used and the `pnpm check` output.
