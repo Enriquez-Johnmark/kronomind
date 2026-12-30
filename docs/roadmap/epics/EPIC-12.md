@@ -10,7 +10,8 @@
 This epic is the overview of phase 6 and has no work items of its own. Each domain adapter is planned and built in an epic of its own. Brought up to date on 2026-12-30, after the `grilling` rounds 1 to 4 of this epic, in which the owner accepted every recommendation:
 
 - **Healthcare is built, on invented data only**, by [EPIC-13](EPIC-13.md) to [EPIC-17](EPIC-17.md) and [EPIC-19](EPIC-19.md). It is not ready for patient data; what is missing is under "Healthcare" below.
-- **Customer support and CRM is built, on invented data only**, by [EPIC-20](EPIC-20.md), on 2026-12-30. No other adapter is committed to. The order of the others is the research's forecast, and each is chosen when the one before it is done.
+- **Customer support and CRM is built, on invented data only**, by [EPIC-20](EPIC-20.md), on 2026-12-30.
+- **Personal business memory is being built, on invented data only**, by [EPIC-21](EPIC-21.md), planned on 2026-12-30. No other adapter is committed to. The order of the others is the research's forecast, and each is chosen when the one before it is done.
 - **Invented data only, in every domain**, as in healthcare. No adapter establishes that a deployment complies with anything, and its documentation says so.
 
 Terms are used as defined in [`GLOSSARY.md`](../../../GLOSSARY.md). A field of use is a **domain**, and the module that serves one is a **domain adapter**.
@@ -196,7 +197,7 @@ One person keeps their own deals, agreements and commitments, captured by voice 
 
 It needs no new concept from the core: date values that can be compared, for commitments that are due or overdue; a source whose text is derived from another artefact, which is the same shape as OCR text of a scan; and purge. It needs no access control and serves one user. Transcription belongs with the worker of [EPIC-19](EPIC-19.md), outside the core.
 
-On privacy: the notes contain personal data about third parties who do not know they are recorded. Whether GDPR's household exemption covers such business use was not verified (Q-61), and recording calls is separately regulated in many places; call-recording laws were not read (Q-65). Audio sent to a transcription service leaves the device.
+On privacy: the notes contain personal data about third parties who do not know they are recorded. On a plain reading GDPR's household exemption does not cover such business use ([research](../../research/industries/personal-notes-and-gdpr.md)); a professional must judge a case (Q-61), and recording calls is separately regulated in many places; call-recording laws were not read (Q-65). Audio sent to a transcription service leaves the device.
 
 ### 6. Finance and research
 
@@ -335,5 +336,5 @@ Each must be decided, and recorded in an ADR where it is a design decision, befo
 | How a signer is identified | An approver is a caller ([ADR 0042](../../architecture/adr/0042-an-approver-who-did-not-propose-decides-over-the-api.md)); signatures are not designed |
 | Which LLM provider a regulated deployment may use, and whether extraction can run without a hosted LLM | The `LlmClient` interface allows another implementation ([ADR 0013](../../architecture/adr/0013-claude-behind-a-one-method-interface.md)). No alternative has been evaluated for these domains |
 | What enterprise knowledge management adds to document versions as sources | [EPIC-19](EPIC-19.md) adds no document domain: it reads a patient's documents into the healthcare domain ([ADR 0043](../../architecture/adr/0043-a-document-version-is-one-source-remembered-over-the-api.md), 1), so this adapter would be the first document domain |
-| Where transcription for personal business memory runs | The research places it with the Python worker |
+| Where transcription for personal business memory runs | Not built: [EPIC-21](EPIC-21.md) takes typed notes. The research places it with the Python worker |
 | The rules not read at all: bar confidentiality rules, information-barrier rules, call-recording laws, sector quality standards | Q-65. Read before the corresponding adapter is designed |

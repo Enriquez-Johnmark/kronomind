@@ -58,6 +58,10 @@ _Avoid_: score (reserved for retrieval), certainty, weight
 A field of use, such as software development or legal, that defines its own entity types, predicates, extraction instructions, and correction policy.
 _Avoid_: industry, vertical
 
+**Value rule**:
+What a predicate accepts as a value: a calendar date, or one of a fixed list. Most predicates have none and accept any value.
+_Avoid_: data type, validation
+
 **Domain adapter**:
 The module that supplies one domain's definitions to the generic core. Only a domain adapter knows about its domain.
 _Avoid_: plugin, industry adapter
@@ -123,7 +127,7 @@ An invalidation with nothing to replace the fact.
 _Avoid_: deletion, forget
 
 **Purge**:
-The rare, audited removal of the content of a source or fact, leaving a record that it existed. It exists for legal erasure and for secrets stored by mistake, and is the single exception to keeping everything.
+The rare, audited removal of the content of a source or fact, or of an entity's name with everything about it, leaving a record that it existed. It exists for legal erasure and for secrets stored by mistake, and is the single exception to keeping everything.
 _Avoid_: delete, erase, forget
 
 **Operation**:
@@ -171,6 +175,14 @@ _Avoid_: conflict strategy, approval mode, policy (on its own)
 **Business policy**:
 A company's rule for its customers, such as its refund terms or its warranty. It is something facts are about, and has nothing to do with how memory is corrected.
 _Avoid_: policy (on its own), terms (reserved for what a business policy says)
+
+**Commitment**:
+Something one person promised another, such as a quote or a call. It is open until it is done or cancelled, and may have a day by which it is due.
+_Avoid_: task, to-do, obligation
+
+**Due list**:
+The things of one type in a domain that are not finished, with the day each is due. The domain says which type, and what counts as finished.
+_Avoid_: reminders, agenda
 
 **Feedback**:
 A signal from a user or agent that a recalled fact was wrong or right.

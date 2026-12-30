@@ -2,7 +2,7 @@
 
 The index of Kronomind's delivery plan: its phases, epics and work items, their dependencies and their status. Details of each work item are in its epic file. How to read and maintain this index is in [`README.md`](README.md); the requirements it traces to are in [`docs/product/REQUIREMENTS.md`](../product/REQUIREMENTS.md).
 
-**Status on 2026-12-30:** the first feature code exists. 151 of 152 work items are `Completed`: FL-001, FL-002, FL-003, FL-004, FL-005, FL-006, FL-007, FL-008, FL-009, FL-010, FL-011, FL-012, FL-013, FL-014, FL-015, FL-016, FL-017, FL-018, FL-019, FL-020, FL-021, FL-022, FL-023, FL-024, FL-025, FL-026, FL-027, FL-028, FL-029, FL-030, FL-031, FL-032, FL-033, FL-034, FL-035, FL-036, FL-037, FL-038, FL-039, FL-040, FL-041, FL-042, FL-043, FL-044, FL-045, FL-046, FL-047, FL-048, FL-049, FL-050, FL-051, FL-052, FL-053, FL-054, FL-055, FL-056, FL-057, FL-058, FL-059, FL-060, FL-061, FL-062, FL-063, FL-064, FL-065, FL-066, FL-067, FL-068, FL-069, FL-070, FL-071, FL-072, FL-073, FL-074, FL-075, FL-076, FL-077, FL-078, FL-079, FL-080, FL-081, FL-082, FL-083, FL-084, FL-085, FL-086, FL-087, FL-088, FL-089, FL-090, FL-091, FL-092, FL-093, FL-094, FL-095, FL-096, FL-097, FL-098, FL-099, FL-100, FL-101, FL-102, FL-103, FL-104, FL-105, FL-106, FL-107, FL-108, FL-109, FL-110, FL-111, FL-112, FL-113, FL-114, FL-115, FL-116, FL-117, FL-118, FL-119, FL-120, FL-121, FL-122, FL-123, FL-124, FL-125, FL-126, FL-127, FL-128, FL-129, FL-130, FL-131, FL-132, FL-133, FL-134, FL-135, FL-136, FL-137, FL-138, FL-139, FL-140, FL-141, FL-142, FL-143, FL-144, FL-145, FL-146, FL-147, FL-148, FL-149, FL-150, FL-151. The rest are `Pending`. There are no dates in this plan.
+**Status on 2026-12-30:** the first feature code exists. 152 of 161 work items are `Completed`: FL-001, FL-002, FL-003, FL-004, FL-005, FL-006, FL-007, FL-008, FL-009, FL-010, FL-011, FL-012, FL-013, FL-014, FL-015, FL-016, FL-017, FL-018, FL-019, FL-020, FL-021, FL-022, FL-023, FL-024, FL-025, FL-026, FL-027, FL-028, FL-029, FL-030, FL-031, FL-032, FL-033, FL-034, FL-035, FL-036, FL-037, FL-038, FL-039, FL-040, FL-041, FL-042, FL-043, FL-044, FL-045, FL-046, FL-047, FL-048, FL-049, FL-050, FL-051, FL-052, FL-053, FL-054, FL-055, FL-056, FL-057, FL-058, FL-059, FL-060, FL-061, FL-062, FL-063, FL-064, FL-065, FL-066, FL-067, FL-068, FL-069, FL-070, FL-071, FL-072, FL-073, FL-074, FL-075, FL-076, FL-077, FL-078, FL-079, FL-080, FL-081, FL-082, FL-083, FL-084, FL-085, FL-086, FL-087, FL-088, FL-089, FL-090, FL-091, FL-092, FL-093, FL-094, FL-095, FL-096, FL-097, FL-098, FL-099, FL-100, FL-101, FL-102, FL-103, FL-104, FL-105, FL-106, FL-107, FL-108, FL-109, FL-110, FL-111, FL-112, FL-113, FL-114, FL-115, FL-116, FL-117, FL-118, FL-119, FL-120, FL-121, FL-122, FL-123, FL-124, FL-125, FL-126, FL-127, FL-128, FL-129, FL-130, FL-131, FL-132, FL-133, FL-134, FL-135, FL-136, FL-137, FL-138, FL-139, FL-140, FL-141, FL-142, FL-143, FL-144, FL-145, FL-146, FL-147, FL-148, FL-149, FL-150, FL-151, FL-153. The rest are `Pending`. There are no dates in this plan.
 
 ## Delivery phases
 
@@ -16,7 +16,7 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 | 3. Self-healing | A maintenance run verifies code facts against the repository without an LLM, merges duplicate entities, repairs anchors and archives unused facts. | On fixture repositories, with an LLM client that fails if called, a changed manifest version supersedes the stored fact (FL-062), and a deleted file or a missing function name flags it (FL-050, FL-071). A merge can be undone (FL-063). An archived fact is left out of recall and can be restored (FL-065, FL-073). | 17 |
 | 4. Generic core, Postgres and HTTP API | See [EPIC-10](epics/EPIC-10.md) | Defined when the phase is near | 26 |
 | 5. Approvals, organisations and documents | See [EPIC-11](epics/EPIC-11.md) | Defined when the phase is near | 11 |
-| 6. Domain adapters | See [EPIC-12](epics/EPIC-12.md) | Defined when the phase is near | 28 |
+| 6. Domain adapters | See [EPIC-12](epics/EPIC-12.md) | Defined when the phase is near | 37 |
 
 ## Epics
 
@@ -42,6 +42,7 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 | [EPIC-18](epics/EPIC-18.md) | Postgres recall within budget | 4 | 4 | Completed |
 | [EPIC-19](epics/EPIC-19.md) | Patient documents | 5 | 5 | Completed |
 | [EPIC-20](epics/EPIC-20.md) | Customer support on invented data | 6 | 7 | Pending |
+| [EPIC-21](epics/EPIC-21.md) | Personal business memory on invented data | 6 | 9 | Pending |
 
 ## Work items
 
@@ -231,6 +232,15 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 | [FL-150](epics/EPIC-20.md#fl-150-the-customer-support-domain) | The customer support domain | EPIC-20 | FL-146 | Completed |
 | [FL-151](epics/EPIC-20.md#fl-151-five-invented-support-scenarios-on-both-stores) | Five invented support scenarios on both stores | EPIC-20 | FL-147, FL-149, FL-150 | Completed |
 | [FL-152](epics/EPIC-20.md#fl-152-a-real-model-reads-invented-support-texts) | A real model reads invented support texts | EPIC-20 | FL-150 | Pending |
+| [FL-153](epics/EPIC-21.md#fl-153-whether-a-name-can-be-erased-and-what-the-gdpr-says-about-personal-notes) | Whether a name can be erased, and what the GDPR says about personal notes | EPIC-21 | None | Completed |
+| [FL-154](epics/EPIC-21.md#fl-154-purging-an-entity-in-every-store) | Purging an entity in every store | EPIC-21 | FL-153 | Pending |
+| [FL-155](epics/EPIC-21.md#fl-155-the-command-that-purges-an-entity) | The command that purges an entity | EPIC-21 | FL-154 | Pending |
+| [FL-156](epics/EPIC-21.md#fl-156-a-value-rule-on-a-predicate) | A value rule on a predicate | EPIC-21 | None | Pending |
+| [FL-157](epics/EPIC-21.md#fl-157-the-servers-time-zone) | The server's time zone | EPIC-21 | None | Pending |
+| [FL-158](epics/EPIC-21.md#fl-158-the-personal-business-domain) | The personal business domain | EPIC-21 | FL-156 | Pending |
+| [FL-159](epics/EPIC-21.md#fl-159-the-due-list-and-the-report-of-what-is-late) | The due list, and the report of what is late | EPIC-21 | FL-157, FL-158 | Pending |
+| [FL-160](epics/EPIC-21.md#fl-160-six-invented-stories) | Six invented stories | EPIC-21 | FL-155, FL-158, FL-159 | Pending |
+| [FL-161](epics/EPIC-21.md#fl-161-a-real-model-reads-invented-notes) | A real model reads invented notes | EPIC-21 | FL-158 | Pending |
 
 ## Dependencies
 
@@ -727,6 +737,17 @@ flowchart LR
     FL151["FL-151"]
     FL152["FL-152"]
   end
+  subgraph EPIC21["EPIC-21 Personal business memory on invented data"]
+    FL153["FL-153"]
+    FL154["FL-154"]
+    FL155["FL-155"]
+    FL156["FL-156"]
+    FL157["FL-157"]
+    FL158["FL-158"]
+    FL159["FL-159"]
+    FL160["FL-160"]
+    FL161["FL-161"]
+  end
   subgraph EARLIER["Earlier phases"]
     FL027["FL-027"]
     FL070["FL-070"]
@@ -760,6 +781,15 @@ flowchart LR
   FL149 --> FL151
   FL150 --> FL151
   FL150 --> FL152
+  FL153 --> FL154
+  FL154 --> FL155
+  FL156 --> FL158
+  FL157 --> FL159
+  FL158 --> FL159
+  FL155 --> FL160
+  FL158 --> FL160
+  FL159 --> FL160
+  FL158 --> FL161
 ```
 
 ## What can start when
@@ -768,10 +798,10 @@ Work items grouped by how many steps of prerequisites lie behind them. Every ite
 
 | Step | Work items |
 |---|---|
-| 1 | FL-001, FL-088, FL-101, FL-102, FL-111, FL-113, FL-114, FL-119, FL-122, FL-124, FL-131, FL-135, FL-138, FL-141, FL-146, FL-148 |
-| 2 | FL-002, FL-004, FL-040, FL-089, FL-103, FL-104, FL-105, FL-112, FL-117, FL-120, FL-123, FL-132, FL-136, FL-142, FL-147, FL-149, FL-150 |
-| 3 | FL-005, FL-022, FL-030, FL-091, FL-106, FL-115, FL-121, FL-125, FL-133, FL-137, FL-140, FL-143, FL-144, FL-151, FL-152 |
-| 4 | FL-006, FL-013, FL-107, FL-116, FL-126, FL-134, FL-139, FL-145 |
+| 1 | FL-001, FL-088, FL-101, FL-102, FL-111, FL-113, FL-114, FL-119, FL-122, FL-124, FL-131, FL-135, FL-138, FL-141, FL-146, FL-148, FL-153, FL-156, FL-157 |
+| 2 | FL-002, FL-004, FL-040, FL-089, FL-103, FL-104, FL-105, FL-112, FL-117, FL-120, FL-123, FL-132, FL-136, FL-142, FL-147, FL-149, FL-150, FL-154, FL-158 |
+| 3 | FL-005, FL-022, FL-030, FL-091, FL-106, FL-115, FL-121, FL-125, FL-133, FL-137, FL-140, FL-143, FL-144, FL-151, FL-152, FL-155, FL-159, FL-161 |
+| 4 | FL-006, FL-013, FL-107, FL-116, FL-126, FL-134, FL-139, FL-145, FL-160 |
 | 5 | FL-007, FL-018, FL-019, FL-026, FL-108, FL-109, FL-118, FL-127 |
 | 6 | FL-012, FL-027, FL-056, FL-110, FL-128 |
 | 7 | FL-008, FL-011, FL-014, FL-020, FL-028, FL-029, FL-031, FL-032, FL-067, FL-129, FL-130 |

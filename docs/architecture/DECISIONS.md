@@ -52,6 +52,9 @@ The index of architecture decision records. Each record is short: what was decid
 | [0046](adr/0046-a-predicate-may-override-its-domains-correction-policy.md) | A predicate may override its domain's correction policy | Accepted |
 | [0047](adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md) | A purge on Postgres rewrites the tables it touched | Accepted |
 | [0048](adr/0048-an-explanation-never-widens-who-reads-a-fact.md) | An explanation never widens who reads a fact | Accepted |
+| [0049](adr/0049-an-entity-can-be-purged-by-name.md) | An entity can be purged by name | Proposed |
+| [0050](adr/0050-a-predicate-may-say-which-values-it-takes.md) | A predicate may say which values it takes | Proposed |
+| [0051](adr/0051-a-domain-declares-what-is-due.md) | A domain declares what is due, and the server's time zone decides when | Proposed |
 
 ## How the research questions were settled
 
