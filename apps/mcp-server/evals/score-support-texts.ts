@@ -16,7 +16,12 @@ export type ReadFact = {
 };
 
 /** One text and the facts read from it, or null when reading it failed. */
-export type SupportReading = { readonly text: SupportText; readonly read: readonly ReadFact[] | null };
+export type SupportReading = {
+  readonly text: SupportText;
+  readonly read: readonly ReadFact[] | null;
+  /** Why reading failed. */
+  readonly failure?: string;
+};
 
 export type SupportScore = {
   readonly texts: number;
@@ -109,7 +114,7 @@ export function scoreSupportTexts(readings: readonly SupportReading[]): SupportS
   const personalElsewhere: string[] = [];
   let factsMissing = 0;
   let factsUnexpected = 0;
-  for (const { text, read } of readings) {
+  for (const { text, read, failure } of readings) {
     const { missing, unexpected } = compareFacts(text.facts, read ?? []);
     factsMissing += missing.length;
     factsUnexpected += unexpected.length;
@@ -117,7 +122,7 @@ export function scoreSupportTexts(readings: readonly SupportReading[]): SupportS
     if (place === 'name') personalInNames.push(text.name);
     if (place === 'elsewhere') personalElsewhere.push(text.name);
     const wrong = [
-      ...(read === null ? ['reading failed'] : []),
+      ...(read === null ? [`reading failed: ${failure ?? 'no reason given'}`] : []),
       ...missing.map((fact) => `missing ${fact.predicate} [${fact.object_contains.join(', ')}]`),
       ...unexpected.map((fact) => `unexpected ${describeFact(fact)}`),
       ...(place === 'nowhere' ? [] : [`a personal detail ${place === 'name' ? 'in a name' : 'in a fact'}`]),

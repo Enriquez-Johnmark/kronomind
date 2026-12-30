@@ -38,7 +38,8 @@ async function readText(text: SupportText, llm: LlmClient): Promise<SupportReadi
     source: { kind: 'agent_note', locator: null, version: null },
     trigger: 'agent',
   });
-  return { text, read: remembered.ok ? remembered.value.facts.map(toReadFact) : null };
+  if (!remembered.ok) return { text, read: null, failure: remembered.error.message };
+  return { text, read: remembered.value.facts.map(toReadFact) };
 }
 
 /** Reads every text once, all at the same time because each has a memory of its own, and scores the run. */

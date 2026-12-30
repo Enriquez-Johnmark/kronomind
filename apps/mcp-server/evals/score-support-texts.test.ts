@@ -99,10 +99,11 @@ describe('scoreSupportTexts', () => {
     ]);
   });
 
-  it('counts a text whose reading failed, and none of its facts as found', () => {
-    const score = scoreSupportTexts([{ text: text(), read: null }]);
+  it('counts a text whose reading failed, and keeps the reason', () => {
+    const score = scoreSupportTexts([{ text: text(), read: null, failure: 'HTTP status 401.' }]);
 
     expect(score).toMatchObject({ textsFailed: 1, factsExpected: 1, factsFound: 0 });
+    expect(score.problems[0]).toContain('reading failed: HTTP status 401.');
   });
 
   it('prints each measure and what went wrong in each text', () => {

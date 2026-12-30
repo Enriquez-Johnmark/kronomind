@@ -53,6 +53,13 @@ const llm = createRecordingLlmClient({
 
 for (let run = 1; run <= RUNS; run += 1) {
   const score = await readSupportTexts(texts, llm);
+  // A run in which no text was read says nothing about the model, such as one with a refused key.
+  if (score.textsFailed === score.texts)
+    await exitAfterWriting(
+      process.stderr,
+      `No text was read, so nothing was measured. ${score.problems[0]}\n`,
+      1,
+    );
   process.stdout.write(
     `Run ${run} of ${RUNS}, ${DEFAULT_LLM_MODELS.extraction}\n${formatSupportReport(score)}\n\n`,
   );
