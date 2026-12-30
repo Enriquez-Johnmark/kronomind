@@ -87,10 +87,10 @@ One person types what happened: who works where, what was promised to whom, and 
 | FL-153 | Whether a name can be erased, and what the GDPR says about personal notes | 6 | None | Completed |
 | FL-154 | Purging an entity in every store | 6 | FL-153 | Completed |
 | FL-155 | The command that purges an entity | 6 | FL-154 | Completed |
-| FL-156 | A value rule on a predicate | 6 | None | Pending |
-| FL-157 | The server's time zone | 6 | None | Pending |
-| FL-158 | The personal business domain | 6 | FL-156 | Pending |
-| FL-159 | The due list, and the report of what is late | 6 | FL-157, FL-158 | Pending |
+| FL-156 | A value rule on a predicate | 6 | None | Completed |
+| FL-157 | The server's time zone | 6 | None | Completed |
+| FL-158 | The personal business domain | 6 | FL-156 | Completed |
+| FL-159 | The due list, and the report of what is late | 6 | FL-157, FL-158 | Completed |
 | FL-160 | Six invented stories | 6 | FL-155, FL-158, FL-159 | Pending |
 | FL-161 | A real model reads invented notes | 6 | FL-158 | Pending |
 
@@ -242,7 +242,7 @@ One person types what happened: who works where, what was promised to whom, and 
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | None |
 | Requirements | REQ-34 |
@@ -274,18 +274,20 @@ One person types what happened: who works where, what was promised to whom, and 
 - The recordings of the other domains stay valid.
 
 **Acceptance criteria.**
-- [ ] A test for each requirement.
-- [ ] A test shows a replacement through `changeFact` refused.
+- [x] A test for each requirement.
+- [x] A test shows a replacement through `changeFact` refused.
 
 **Validation.** `pnpm check` with and without Postgres.
 
 **Completion evidence.** The commits and the `pnpm check` output.
 
+**Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64. `70770d5` adds the optional `valueRule` of a predicate and one check, `findValueProblem`, in `packages/core`, which the operations, `recordStructuredFacts`, `changeFact` and `remember` call. `value-rule.test.ts` in `core`, in its `operations/` and in `packages/graph-rag` shows a given fact refused with what is accepted, a fact read from a text skipped with `value_not_accepted` while the others are recorded, `2027-02-30` refused, a predicate with no rule taking anything, and a replacement through `changeFact` refused under both correction policies with no proposal stored. `extract-facts.test.ts` shows the instructions differing only on the line of a predicate with a rule. The recordings of the other domains replay unchanged. `pnpm check` with Postgres: `2162 passed | 7 skipped (2169)`.
+
 ### FL-157: The server's time zone
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | None |
 | Requirements | REQ-34 |
@@ -316,18 +318,20 @@ One person types what happened: who works where, what was promised to whom, and 
 - The recordings of the other domains stay valid.
 
 **Acceptance criteria.**
-- [ ] A test for each requirement.
-- [ ] A test shows the right day on both sides of a change to summer time.
+- [x] A test for each requirement.
+- [x] A test shows the right day on both sides of a change to summer time.
 
 **Validation.** `pnpm check` with and without Postgres.
 
 **Completion evidence.** The commits and the `pnpm check` output.
 
+**Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64. `70770d5` adds `KRONOMIND_TIME_ZONE` and `calendarDayIn`, which asks the `Intl` of Node.js. `read-configuration.test.ts` shows an unknown name stopping the server with a message that names the setting, and none set by default. `calendar-day.test.ts` shows 04:30 UTC on 8 January as 7 January in New York, and the right day in Berlin on both sides of both changes of summer time in 2027. `extract-facts.test.ts` shows the writer's day in the extraction input with a time zone, the day in UTC without one under a domain with a due list, and the input unchanged byte for byte otherwise. `pnpm check` with Postgres: `2162 passed | 7 skipped (2169)`.
+
 ### FL-158: The personal business domain
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | FL-156 |
 | Requirements | REQ-34 |
@@ -362,19 +366,21 @@ One person types what happened: who works where, what was promised to whom, and 
 - Invented data only.
 
 **Acceptance criteria.**
-- [ ] A test for each requirement.
-- [ ] The other three domains behave as before.
-- [ ] A search of `core`, `graph-rag`, `maintenance` and the stores finds no name of the domain outside test data.
+- [x] A test for each requirement.
+- [x] The other three domains behave as before.
+- [x] A search of `core`, `graph-rag`, `maintenance` and the stores finds no name of the domain outside test data.
 
 **Validation.** `pnpm check` with and without Postgres.
 
 **Completion evidence.** The commits and the `pnpm check` output.
 
+**Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64. `ff4f751` adds `personalBusinessDomain`, chosen with `KRONOMIND_DOMAIN=personal_business`, and the optional field `keepsEntityTypesApart` of a domain. `personal-business-domain.test.ts` shows which values `due_on` and `has_status` take, every predicate automatic with the domain itself under human approval, a person and a company of one name as two entities, and the rules the instructions state. `resolve-entities.test.ts` and `find-duplicate-entities.test.ts` show both sides of `keepsEntityTypesApart`. A search of `core`, `graph-rag`, `maintenance` and `storage` for `personal_business`, `promised`, `due_on`, `deal_with` and `commitment` finds nothing outside test data. That the model follows the instructions is not shown here: FL-161 measures it. `pnpm check` with Postgres: `2185 passed | 7 skipped (2192)`.
+
 ### FL-159: The due list, and the report of what is late
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | FL-157, FL-158 |
 | Requirements | REQ-34 |
@@ -408,13 +414,15 @@ One person types what happened: who works where, what was promised to whom, and 
 - The six other tools do not change.
 
 **Acceptance criteria.**
-- [ ] A test for each requirement.
-- [ ] A test shows more things than one page of the store, all returned.
-- [ ] `MCP-TOOLS.md` describes the tool, and its parity test covers it.
+- [x] A test for each requirement.
+- [x] A test shows more things than one page of the store, all returned.
+- [x] `MCP-TOOLS.md` describes the tool, and its parity test covers it.
 
 **Validation.** `pnpm check` with and without Postgres.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64. `ff4f751` adds the due list of a domain, `listUnfinishedEntities` in `packages/core`, the use case `listDue`, the tool `list_due` and the maintenance job `report_late_entities`. `list-due.test.ts` in `packages/graph-rag` shows requirements 1 to 4, with 1,201 things in one answer and the same moment late in UTC and not in New York. `list-due.test.ts` in `apps/mcp-server` shows, on SQLite, the tool offered only under `personal_business`, its answer, a refused day, two merged commitments listed once with the facts of both, and the job flagging the one late commitment and changing no fact. `MCP-TOOLS.md` describes the tool. The parity test the epic speaks of did not exist, so `kronomind-tools.test.ts` gained one: every tool, its annotations and its input fields are those of the document. `pnpm check` with Postgres: `2185 passed | 7 skipped (2192)`.
 
 ### FL-160: Six invented stories
 
