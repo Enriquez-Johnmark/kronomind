@@ -84,7 +84,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 | FL-147 | Feedback over the HTTP API | 6 | FL-146 | Completed |
 | FL-148 | Erasure read in the official text, and what a purge leaves in Postgres | 6 | None | Completed |
 | FL-149 | The purge command on Postgres | 6 | FL-148 | Completed |
-| FL-150 | The customer support domain | 6 | FL-146 | Pending |
+| FL-150 | The customer support domain | 6 | FL-146 | Completed |
 | FL-151 | Five invented support scenarios on both stores | 6 | FL-147, FL-149, FL-150 | Pending |
 
 ### FL-146: A correction policy per predicate
@@ -275,7 +275,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | FL-146 |
 | Requirements | REQ-34 |
@@ -306,12 +306,14 @@ A support desk's memory: what a customer's account is, what the company's **busi
 - REQ-31.
 
 **Acceptance criteria.**
-- [ ] Tests cover the policy of each predicate and the two conflicts of requirement 2.
-- [ ] Both apps start with the domain, and refuse an unknown one with a message that lists it.
+- [x] Tests cover the policy of each predicate and the two conflicts of requirement 2.
+- [x] Both apps start with the domain, and refuse an unknown one with a message that lists it.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64. In `54c8833`. `customer-support-domain.test.ts` covers the policy of each predicate and both conflicts of requirement 2; each app's configuration test starts it under the domain and reads the name in the message that refuses an unknown one. The list of known domains was a copy in each app and is now one, `KNOWN_DOMAINS` of `packages/adapters`. That a customer is named by number rests on the extraction instructions alone (Q-98). `pnpm check` with Postgres, its four parts run side by side: `Tests  2058 passed | 7 skipped (2065)`.
 
 ### FL-151: Five invented support scenarios on both stores
 
