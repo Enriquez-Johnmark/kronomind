@@ -1,6 +1,6 @@
 # An explanation never widens who reads a fact
 
-Status: accepted by the author on 2026-12-30, for the owner's review. Found by the code review of [EPIC-20](../../roadmap/epics/EPIC-20.md). It refines [ADR 0031](0031-access-labels-sit-on-sources-and-facts-inherit-them.md) and [ADR 0034](0034-what-a-caller-sees-of-a-fact-it-may-read.md).
+Status: accepted, by the owner on 2026-12-30, after review. The author wrote it while building EPIC-20. Found by the code review of [EPIC-20](../../roadmap/epics/EPIC-20.md). It refines [ADR 0031](0031-access-labels-sit-on-sources-and-facts-inherit-them.md) and [ADR 0034](0034-what-a-caller-sees-of-a-fact-it-may-read.md).
 
 When a fact ends, or its valid time is revised, a copy takes its place. The copy kept the fact's sources and always gained the source that explained the change. A fact is visible through any one of its sources (ADR 0031), so an explanation with no access label made the copy of a labelled fact visible to every caller of the namespace.
 

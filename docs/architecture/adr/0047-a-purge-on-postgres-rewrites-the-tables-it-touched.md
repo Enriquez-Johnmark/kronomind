@@ -1,6 +1,6 @@
 # A purge on Postgres rewrites the tables it touched
 
-Status: accepted by the author on 2026-12-30, for the owner's review. The owner had agreed, in `grilling` round 3 of [EPIC-12](../../roadmap/epics/EPIC-12.md), that the purge command learns Postgres and that the API gets no purge route. Built as FL-149 in [EPIC-20](../../roadmap/epics/EPIC-20.md).
+Status: accepted, by the owner on 2026-12-30, after review. The author wrote it while building EPIC-20. The owner had agreed, in `grilling` round 3 of [EPIC-12](../../roadmap/epics/EPIC-12.md), that the purge command learns Postgres and that the API gets no purge route. Built as FL-149 in [EPIC-20](../../roadmap/epics/EPIC-20.md).
 
 The purge itself is the same on every store ([ADR 0012](0012-purge-is-the-one-exception.md)): one commit that replaces the text with a marker. On Postgres, the old text is still in the database's files after that commit. The purge command therefore clears it, in a second step.
 
