@@ -73,6 +73,8 @@ Completed on 2026-11-17. Each answer is labelled **confirmed** (run in the [purg
 
 ## What purge does not remove
 
+This is the list for a SQLite file. [ADR 0047](0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md) has the one for Postgres.
+
 - **Backups and copies** of the database file made outside Factloom, and earlier versions kept by the file system or the storage device.
 - **The write-ahead log, while another connection reads.** If another process holds a read transaction when the purge runs, the checkpoint does not finish and old pages can stay in the log until it does. The command reports this; running it again when the server is stopped finishes it.
 - **Entity names** (question 7).
