@@ -28,6 +28,7 @@ const HUMAN_APPROVAL: Domain = { ...TEST_DOMAIN, correctionPolicy: 'human_approv
 async function recordPostgres(options: {
   readonly domain: Domain;
   readonly confidence: number;
+  readonly validFrom?: string;
   readonly validTo?: string;
 }) {
   let count = 0;
@@ -58,7 +59,7 @@ async function recordPostgres(options: {
           object: { kind: 'value', value: 'Postgres 15' },
           statement: 'shop-api runs on Postgres 15.',
           confidence: options.confidence,
-          validFrom: null,
+          validFrom: options.validFrom === undefined ? null : toTimestamp(new Date(options.validFrom)),
           validTo: options.validTo === undefined ? null : toTimestamp(new Date(options.validTo)),
         },
         newEntities: [{ id: 'e-shop-api', type: 'repository', name: 'shop-api' }],
@@ -295,6 +296,22 @@ describe('actOnFeedback', () => {
     });
 
     expect(followUp.ok ? null : followUp.error.code).toBe('not_found');
+  });
+
+  it('lowers the confidence of a fact not yet true when it is called outdated, since it cannot end before it starts', async () => {
+    const { store, on, factId } = await recordPostgres({
+      domain: TEST_DOMAIN,
+      confidence: 0.5,
+      validFrom: '2026-06-01',
+    });
+
+    const { followUp } = await giveAndAct(on(FEEDBACK_ON), factId, 'outdated');
+
+    expect(followUp).toEqual({ ok: true, value: 'confidence_lowered' });
+    expect(await readFact(store, factId)).toMatchObject({
+      confidence: 0.5 - FEEDBACK_CONFIDENCE_DROP,
+      invalidatedAt: null,
+    });
   });
 
   it('keeps a retracted fact visible at a known-at date before the feedback, and gone for now', async () => {

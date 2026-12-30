@@ -61,7 +61,7 @@ async function retract(
   return ok('retracted');
 }
 
-/** Ends the fact at the moment the feedback was given, with no successor. */
+/** Ends the fact at the moment the feedback was given, with no successor, or doubts it if it has not started. */
 async function endAt(
   deps: OperationDeps,
   context: ChangeContext,
@@ -71,6 +71,9 @@ async function endAt(
 ): Promise<Result<FeedbackFollowUp>> {
   // A record that already ends by then agrees with the feedback; ending it later would extend it.
   if (fact.validTo !== null && fact.validTo <= feedback.recordedAt) return ok('none');
+  // A fact cannot end before it starts, and calling a coming change outdated is doubt about it.
+  if (fact.validFrom !== null && fact.validFrom >= feedback.recordedAt)
+    return moveConfidence(deps, context, fact, -FEEDBACK_CONFIDENCE_DROP);
   const ended = await endFact(deps, {
     ...context,
     factId: fact.id,
@@ -85,7 +88,8 @@ async function endAt(
 /**
  * Acts on one recorded feedback by a fixed table. `right` raises the fact's confidence by
  * `FEEDBACK_CONFIDENCE_RAISE`, to at most 1. Where the predicate's correction policy is `automatic`,
- * `wrong` retracts the fact and `outdated` ends it at the moment of the feedback; under
+ * `wrong` retracts the fact and `outdated` ends it at the moment of the feedback, or lowers its
+ * confidence if it is not yet true; under
  * `human_approval` each lowers its confidence by `FEEDBACK_CONFIDENCE_DROP`, to at least 0.
  * A fact that is no longer live is left as it is. Every change is a fact operation with the
  * trigger `feedback` and a reason code that names the signal; a retraction or an end is
