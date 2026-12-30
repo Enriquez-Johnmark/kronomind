@@ -20,8 +20,8 @@ export type ArchiveUnusedFactsDeps = Pick<OperationDeps, 'store' | 'domain' | 'n
 /**
  * The archiving job: archives the current facts that were recorded more than a period ago and
  * not recalled within it, with the reason `unused`, one commit per fact. The store returns no
- * fact until usage tracking has run for a whole period. Under the domain's policy
- * `human_approval` it archives nothing and reports each fact it would have archived.
+ * fact until usage tracking has run for a whole period. A fact whose
+ * predicate's correction policy is `human_approval` (ADR 0046) is reported, not archived.
  */
 export async function archiveUnusedFacts(
   deps: ArchiveUnusedFactsDeps,

@@ -44,7 +44,7 @@ describe('the customer support domain', () => {
     expect(chooseCorrectionPolicy(customerSupportDomain, predicate)).toBe(policy);
   });
 
-  it('holds a merge of two customers for a person, by the policy of the domain itself', () => {
+  it('is itself under human approval, the policy that a merge of two customers follows', () => {
     expect(customerSupportDomain.correctionPolicy).toBe('human_approval');
   });
 

@@ -114,8 +114,8 @@ async function readConflictingFacts(
 /**
  * Sorts one fact against the live facts with its subject and predicate. A conflict goes to the
  * judge when there is one; otherwise, and whenever the judge leaves it uncertain, the fact is
- * skipped as in phase 1. The domain's correction policy decides later whether a supersession is
- * made or proposed (FL-070).
+ * skipped as in phase 1. The correction policy of the stored fact's predicate decides later
+ * whether a supersession is made or proposed (FL-070, ADR 0046).
  */
 async function sortAgainstMemory(
   deps: RememberDeps,

@@ -114,9 +114,9 @@ Each of these adds a dependency or a model. It is added when a measurement shows
 
 ## Removing content: purge
 
-Kronomind never deletes a fact. The one exception is a **purge**, for a secret stored by mistake or a request to erase personal data ([ADR 0012](docs/architecture/adr/0012-purge-is-the-one-exception.md)). It replaces the text of a source, of the facts that came only from it and their copies, and of the notes that explained changes to them, with `[purged]`. It then clears the freed pages of the database file. The rows, their dates and their audit entries stay.
+Kronomind never deletes a fact. The one exception is a **purge**, for a secret stored by mistake or a request to erase personal data ([ADR 0012](docs/architecture/adr/0012-purge-is-the-one-exception.md)). It replaces the text of a source, of the facts that came only from it and their copies, and of the notes that explained changes to them, with `[purged]`. It then clears what the change left in the database's files. The rows, their dates and their audit entries stay.
 
-A purge is a command a person runs, never an MCP tool, so an agent cannot remove content. It uses the same `KRONOMIND_DB` and `KRONOMIND_NAMESPACE` as the server, from `apps/mcp-server`. First list the sources behind a fact, by the fact identifier that `recall` returned. It prints each source's identifier, kind, locator and observed time, never its content:
+A purge is a command a person runs, never an MCP tool, so an agent cannot remove content. It uses the same `KRONOMIND_DB` and `KRONOMIND_NAMESPACE` as the server, from `apps/mcp-server`. For an HTTP API on Postgres, set `KRONOMIND_POSTGRES_URL` and `KRONOMIND_POSTGRES_SCHEMA` as for the API instead. First list the sources behind a fact, by the fact identifier that `recall` returned. It prints each source's identifier, kind, locator and observed time, never its content:
 
 ```sh
 node src/main.ts purge sources <fact-id>
@@ -128,7 +128,7 @@ Then purge one source, with the reason `secret_stored` or `erasure_requested`:
 node src/main.ts purge source <source-id> --reason secret_stored
 ```
 
-Stop the server first. If another process is reading the database, the write-ahead log keeps old pages until it stops, and the command says so; run it again then. A purge does not reach backups or copies of the file, entity names, or text already sent to the LLM provider.
+On SQLite, stop the server first. If another process is reading the database, the write-ahead log keeps old pages until it stops, and the command says so; run it again then. On Postgres the API may keep running, but its requests wait while each table is rewritten; the command names any table it could not clear and exits with 1 ([ADR 0047](docs/architecture/adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md)). A purge does not reach backups or copies of the database, Postgres's write-ahead log and server log, entity names, or text already sent to the LLM provider.
 
 ## Roadmap
 

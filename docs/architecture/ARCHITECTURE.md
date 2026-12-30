@@ -60,7 +60,7 @@ agent ── remember(text) ──► mcp-server handler
 
 A restated fact gains the source and no new row. A conflicting fact is returned to the agent as skipped. The store enforces the **single-value rule** inside the commit, so a conflict that step 4 could not see, because another process wrote in between, still fails the commit.
 
-Phase 2 replaces the deterministic sorting in step 4 with conflict handling: product 2 compares each new fact with the candidates, judges the pair, and either acts or proposes, according to the domain's **correction policy**. It then calls the same operations an agent reaches today through `changeFact`: `endFact` for a **succession**, `invalidateFact` for a **correction**.
+Phase 2 replaces the deterministic sorting in step 4 with conflict handling: product 2 compares each new fact with the candidates, judges the pair, and either acts or proposes, according to the **correction policy** of the stored fact's predicate, which is the domain's unless the predicate names its own. It then calls the same operations an agent reaches today through `changeFact`: `endFact` for a **succession**, `invalidateFact` for a **correction**.
 
 ### Recall
 
