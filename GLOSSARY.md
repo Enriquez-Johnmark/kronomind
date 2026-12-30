@@ -165,8 +165,12 @@ Fixing damaged structure on a schedule: merging duplicate entities, repairing li
 _Avoid_: cleanup, garbage collection
 
 **Correction policy**:
-A domain's rule for what happens when a conflict is found: resolve it automatically, or propose the change for a person to approve.
-_Avoid_: conflict strategy, approval mode
+A domain's rule for what happens when a conflict is found: resolve it automatically, or propose the change for a person to approve. One predicate may have a different rule from its domain.
+_Avoid_: conflict strategy, approval mode, policy (on its own)
+
+**Business policy**:
+A company's rule for its customers, such as its refund terms or its warranty. It is something facts are about, and has nothing to do with how memory is corrected.
+_Avoid_: policy (on its own), terms (reserved for what a business policy says)
 
 **Feedback**:
 A signal from a user or agent that a recalled fact was wrong or right.
