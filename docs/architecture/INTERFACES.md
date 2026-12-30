@@ -1056,16 +1056,17 @@ export type UnfinishedEntity = {
   readonly entity: Entity;
   /** The last day on which it is on time, or null when no day is known. */
   readonly dueOn: CalendarDay | null;
-  /** Every fact that is current and touches it. */
   /** Whether that day has passed: it is late from the day after. */
   readonly isLate: boolean;
+  /** Every fact that is current and touches it. */
   readonly facts: readonly FactWithSources[];
 };
 
 /**
  * Phase 6 (FL-159). Every entity of the due list's type that is not in a finished state, soonest
  * first. One with no state is unfinished; one that no current fact is about is left out; archived
- * facts count, and so does what is dated today, from the start of the owner's day. `invalid_input` for a domain with no due list.
+ * facts count, and so does what is dated today, from the start of the owner's day. `invalid_input`
+ * for a domain with no due list.
  */
 export declare function listUnfinishedEntities(
   deps: Pick<OperationDeps, 'store' | 'domain' | 'now'> & { readonly timeZone?: string },

@@ -232,7 +232,7 @@ A phase is a capability that can be demonstrated on a real system, not a list of
 | [FL-150](epics/EPIC-20.md#fl-150-the-customer-support-domain) | The customer support domain | EPIC-20 | FL-146 | Completed |
 | [FL-151](epics/EPIC-20.md#fl-151-five-invented-support-scenarios-on-both-stores) | Five invented support scenarios on both stores | EPIC-20 | FL-147, FL-149, FL-150 | Completed |
 | [FL-152](epics/EPIC-20.md#fl-152-a-real-model-reads-invented-support-texts) | A real model reads invented support texts | EPIC-20 | FL-150 | Pending |
-| [FL-153](epics/EPIC-21.md#fl-153-whether-a-name-can-be-erased-and-what-the-gdpr-says-about-personal-notes) | Whether a name can be erased, and what the GDPR says about personal notes | EPIC-21 | None | Completed |
+| [FL-153](epics/EPIC-21.md#fl-153-whether-a-name-can-be-purged-and-what-the-gdpr-says-about-personal-notes) | Whether a name can be purged, and what the GDPR says about personal notes | EPIC-21 | None | Completed |
 | [FL-154](epics/EPIC-21.md#fl-154-purging-an-entity-in-every-store) | Purging an entity in every store | EPIC-21 | FL-153 | Completed |
 | [FL-155](epics/EPIC-21.md#fl-155-the-command-that-purges-an-entity) | The command that purges an entity | EPIC-21 | FL-154 | Completed |
 | [FL-156](epics/EPIC-21.md#fl-156-a-value-rule-on-a-predicate) | A value rule on a predicate | EPIC-21 | None | Completed |

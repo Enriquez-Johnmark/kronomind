@@ -84,7 +84,7 @@ One person types what happened: who works where, what was promised to whom, and 
 
 | ID | Title | Phase | Depends on | Status |
 |---|---|---|---|---|
-| FL-153 | Whether a name can be erased, and what the GDPR says about personal notes | 6 | None | Completed |
+| FL-153 | Whether a name can be purged, and what the GDPR says about personal notes | 6 | None | Completed |
 | FL-154 | Purging an entity in every store | 6 | FL-153 | Completed |
 | FL-155 | The command that purges an entity | 6 | FL-154 | Completed |
 | FL-156 | A value rule on a predicate | 6 | None | Completed |
@@ -94,7 +94,7 @@ One person types what happened: who works where, what was promised to whom, and 
 | FL-160 | Six invented stories | 6 | FL-155, FL-158, FL-159 | Completed |
 | FL-161 | A real model reads invented notes | 6 | FL-158 | Pending |
 
-### FL-153: Whether a name can be erased, and what the GDPR says about personal notes
+### FL-153: Whether a name can be purged, and what the GDPR says about personal notes
 
 | | |
 |---|---|
@@ -216,7 +216,7 @@ One person types what happened: who works where, what was promised to whom, and 
 - A question on the terminal: a second run with `--confirm` is the confirmation, so that a script and a person do the same.
 
 **Functional requirements.**
-1. Without `--confirm` it changes nothing, and prints what would be erased, what would be kept from the same texts, and what else holds a name.
+1. Without `--confirm` it changes nothing, and prints what would be purged, what would be kept from the same texts, and what else holds a name.
 2. With it, it purges, prints identifiers and no text, clears the files, and says what it could not reach.
 3. An unknown entity answers `not_found`.
 4. It says that it looked only for the names given.
@@ -228,7 +228,7 @@ One person types what happened: who works where, what was promised to whom, and 
 - No agent can call it.
 
 **Acceptance criteria.**
-- [x] A child-process test shows that a preview changes nothing and that `--confirm` erases.
+- [x] A child-process test shows that a preview changes nothing and that `--confirm` purges.
 - [x] After the command, the name is in no file of the SQLite database, and in no table of the Postgres one.
 - [x] The README describes the command and its limits.
 
@@ -470,6 +470,8 @@ One person types what happened: who works where, what was promised to whom, and 
 **Completion evidence.** The commits, the rates and the `pnpm check` output.
 
 **Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64. `16d9955` adds the six stories in `apps/mcp-server/evals/scenarios-personal-business/`, each starting with `# INVENTED DATA.`, with answers written by hand. They pass on SQLite and on PostgreSQL 18.7, with a staleness rate and a false invalidation rate of 0. Each was then run with its rule broken by hand, and failed: the due day held as many values, late from the day itself, done no longer a finished state, the rule on ideas taken out of the instructions, the day counted in UTC for the model and again for the list, names compared without their part in brackets, and every fact of a purged note purged. The story of the idea shows that the rule is sent to the model and that nothing else stores one; whether a model obeys it is FL-161. `pnpm check` with Postgres: `2212 passed | 7 skipped (2219)`.
+
+The epic's code review, by two agents on the standards and the specification, found five defects, each first shown by a failing test and then fixed in `591029c` and `0966d62`. `purge entity --confirm` reported success without saying which texts still held the name; it now lists them, and what it could not reach. East of UTC, something done in the morning stayed late until 00:00 UTC. A day that moved twice on one day kept the first of the two; the fix is in `remember` and applies in every domain. The preview called a kept fact something else although it held the name without its part in brackets. The scorer of FL-161 counted a right day as wrong when only the name of the commitment was, and did not look for the word "ill". `pnpm check` with Postgres: `2218 passed | 7 skipped (2225)`.
 
 ### FL-161: A real model reads invented notes
 
