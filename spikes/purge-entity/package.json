@@ -1,0 +1,18 @@
+{
+  "name": "kronomind-spike-purge-entity",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Standalone spike: whether the name of an entity can be erased from the files of a SQLite and a PostgreSQL 18 database. Not part of the workspace.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "spike": "node spike.mjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.1.1",
+    "pg": "8.23.1",
+    "sqlite-vec": "0.1.9"
+  }
+}
