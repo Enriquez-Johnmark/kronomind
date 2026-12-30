@@ -1,13 +1,13 @@
 import { giveFeedback } from '@kronomind/graph-rag';
+import {
+  GiveFeedbackInputShape,
+  GiveFeedbackOutputSchema,
+  toGiveFeedbackOutput,
+} from '@kronomind/transport-json';
 import { z } from 'zod';
 import type { RegisterTool } from './create-kronomind-server.ts';
 import { toToolError } from './to-tool-error.ts';
 import { toToolSuccess } from './to-tool-success.ts';
-
-const GiveFeedbackOutputSchema = z.object({
-  feedback_id: z.string(),
-  follow_up: z.enum(['confidence_raised', 'confidence_lowered', 'retracted', 'ended', 'none']),
-});
 
 /**
  * Registers `give_feedback`: passes on that a recalled fact was found right, wrong or out of
@@ -24,15 +24,7 @@ export const registerGiveFeedbackTool: RegisterTool = (server, deps) => {
         'Records that a recalled fact was found right, wrong or out of date, with what was said. Use it when you only know that; when you know what replaced the fact or when it stopped being true, use invalidate_fact instead. follow_up says what Kronomind did about it.',
       inputSchema: z.object({
         fact_id: z.string().min(1).describe('The fact, as recall returned it.'),
-        signal: z
-          .enum(['right', 'wrong', 'outdated'])
-          .describe('right: confirmed. wrong: it was never true. outdated: it was true and no longer is.'),
-        comment: z
-          .string()
-          .min(1)
-          .max(1000)
-          .optional()
-          .describe('What was said, up to 1,000 characters. Kept as the source of the feedback.'),
+        ...GiveFeedbackInputShape,
       }),
       outputSchema: GiveFeedbackOutputSchema,
       annotations: {
@@ -51,7 +43,7 @@ export const registerGiveFeedbackTool: RegisterTool = (server, deps) => {
         trigger: 'agent',
       });
       if (!given.ok) return toToolError(given.error);
-      return toToolSuccess({ feedback_id: given.value.feedbackId, follow_up: given.value.followUp });
+      return toToolSuccess(toGiveFeedbackOutput(given.value));
     },
   );
 };
