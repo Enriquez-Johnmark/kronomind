@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createTestCaller } from '../create-test-caller.ts';
 import { createTestDeps, TEST_DOMAIN } from '../create-test-deps.ts';
 import { createInMemoryStore } from '../in-memory-store.ts';
 import type { MemoryStore } from '../memory-store.ts';
@@ -23,7 +24,7 @@ function note(content: string): NewSource {
 }
 
 /** A memory holding PostgreSQL 14, with a clock that each step sets. */
-async function recordDatabase() {
+async function recordDatabase(options: { readonly accessLabel?: string } = {}) {
   const store = createInMemoryStore();
   let count = 0;
   const newId = (): string => {
@@ -36,7 +37,7 @@ async function recordDatabase() {
     namespace: NAMESPACE,
     trigger: 'agent',
     reasonCode: 'stated',
-    source: note('We run PostgreSQL 14.'),
+    source: { ...note('We run PostgreSQL 14.'), ...options },
     drafts: [
       {
         fact: {
@@ -135,6 +136,19 @@ describe('recordFeedback', () => {
     });
 
     expect(await store.getFact({ namespace: NAMESPACE, factId, access: null })).toEqual(before);
+  });
+
+  it('returns not_found for a fact the caller may not read, and records nothing', async () => {
+    const { store, on, factId } = await recordDatabase({ accessLabel: 'desk:billing' });
+    const caller = await createTestCaller(store, { namespace: NAMESPACE, accessLabels: ['desk:sales'] });
+
+    const recorded = await recordFeedback(
+      { ...on('2026-03-01'), caller },
+      { ...given, factId, signal: 'wrong', source: note('This is wrong.') },
+    );
+
+    expect(recorded.ok ? null : recorded.error.code).toBe('not_found');
+    expect(await store.listFeedback({ namespace: NAMESPACE, factId })).toEqual({ ok: true, value: [] });
   });
 
   it('returns not_found for a fact that does not exist', async () => {
