@@ -1,6 +1,6 @@
 // The purge command of FL-072, run as a child process of the real entry point on a temporary
 // database: it lists a fact's sources, purges one with a reason, and prints no content.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type ChangeSet, createInMemoryStore, type MemoryStore, parseDateInput } from '@kronomind/core';
@@ -36,7 +36,9 @@ function day(text: string) {
 }
 
 /** A database with one fact about a deploy key, from a source that holds the marker. */
-async function createDatabase(): Promise<{ directory: string; path: string }> {
+async function createDatabase(
+  record: typeof recordDeployKey = recordDeployKey,
+): Promise<{ directory: string; path: string }> {
   const directory = mkdtempSync(join(tmpdir(), 'kronomind-purge-'));
   directories.push(directory);
   const path = join(directory, 'kronomind.db');
@@ -49,7 +51,7 @@ async function createDatabase(): Promise<{ directory: string; path: string }> {
     embeddingDimensions: embedder.dimensions,
   });
   if (!opened.ok) throw new Error(opened.error.message);
-  await recordDeployKey(opened.value, embedder.dimensions);
+  await record(opened.value, embedder.dimensions);
   await opened.value.close();
   return { directory, path };
 }
@@ -166,6 +168,163 @@ function purgeEntries(path: string) {
   }
 }
 
+/** Two people of one name, one of them told apart by a company, and a text about both. All invented. */
+async function recordPeople(store: MemoryStore, dimensions: number): Promise<void> {
+  const at = day('2026-01-10');
+  const person = (id: string, name: string) =>
+    ({
+      kind: 'create_entity',
+      entity: { id, namespace: NAMESPACE, type: 'person', name, createdAt: at },
+    }) as const;
+  const source = (id: string, content: string) =>
+    ({
+      kind: 'record_source',
+      source: {
+        id,
+        namespace: NAMESPACE,
+        kind: 'agent_note',
+        locator: null,
+        version: null,
+        content,
+        contentHash: null,
+        observedAt: at,
+        createdAt: at,
+        purgedAt: null,
+        accessLabel: null,
+      },
+    }) as const;
+  const fact = (id: string, subjectEntityId: string, statement: string, sourceId: string) =>
+    ({
+      kind: 'record_fact',
+      fact: {
+        id,
+        namespace: NAMESPACE,
+        subjectEntityId,
+        predicate: 'said',
+        object: { kind: 'value', value: 'yes' },
+        statement,
+        confidence: 0.9,
+        validFrom: null,
+        validTo: null,
+        createdAt: at,
+        invalidatedAt: null,
+        supersededByFactId: null,
+        purgedAt: null,
+      },
+      sourceIds: [sourceId],
+      embedding: new Float32Array(dimensions).fill(0.01),
+      singleValued: false,
+    }) as const;
+  const committed = await store.commit({
+    namespace: NAMESPACE,
+    operationId: 'op-people',
+    operation: 'remember',
+    trigger: 'agent',
+    callerId: null,
+    reasonCode: 'stated',
+    explainedBySourceId: null,
+    occurredAt: at,
+    changes: [
+      person('e-zebra', `${MARKER} Reyes`),
+      person('e-other', `${MARKER} Reyes (Contoso)`),
+      person('e-ben', 'Ben Okoro'),
+      source('s-both', `${MARKER} Reyes and Ben said yes.`),
+      source('s-other', `${MARKER} Reyes (Contoso) said yes.`),
+      fact('f-zebra', 'e-zebra', `${MARKER} Reyes said yes.`, 's-both'),
+      fact('f-ben', 'e-ben', 'Ben Okoro said yes.', 's-both'),
+      fact('f-other', 'e-other', `${MARKER} Reyes (Contoso) said yes.`, 's-other'),
+    ],
+  });
+  if (!committed.ok) throw new Error(committed.error.message);
+}
+
+// FL-155, ADR 0049.
+describe('the command that purges an entity', () => {
+  const PURGE_OTHER = [
+    'purge',
+    'entity',
+    'person',
+    `${MARKER.toLowerCase()} reyes (contoso)`,
+    '--reason',
+    'erasure_requested',
+  ];
+  const PURGE_ZEBRA = ['purge', 'entity', 'person', `${MARKER} Reyes`, '--reason', 'erasure_requested'];
+
+  it('shows what it would erase, keep and leave, and changes nothing without --confirm', async () => {
+    const { directory, path } = await createDatabase(recordPeople);
+    const before = findMarkerInTables(path);
+
+    const shown = await run(directory, path, PURGE_ZEBRA);
+
+    expect(shown.code).toBe(0);
+    const [erased = '', kept = '', left = ''] = shown.standardOutput.split(/\n(?=Kept|Left)/u);
+    expect(erased).toContain(`person ${MARKER} Reyes`);
+    expect(erased).toContain(`f-zebra\t${MARKER} Reyes said yes.`);
+    expect(erased).toContain('s-both');
+    expect(kept).toContain('f-ben\tBen Okoro said yes.');
+    expect(left).toContain(`e-other\tperson\t${MARKER} Reyes (Contoso)`);
+    expect(left).toContain('f-other');
+    expect(left).toContain('s-other');
+    expect(shown.standardOutput).toContain('Only these names were looked for');
+    expect(shown.standardOutput).toContain('Nothing was changed.');
+    expect(findMarkerInTables(path)).toEqual(before);
+    expect(purgeEntries(path)).toEqual([]);
+  }, 30_000);
+
+  it('erases with --confirm, prints no text, and leaves the name in no table or file', async () => {
+    const { directory, path } = await createDatabase(recordPeople);
+
+    const other = await run(directory, path, [...PURGE_OTHER, '--confirm']);
+    const zebra = await run(directory, path, [...PURGE_ZEBRA, '--confirm']);
+
+    expect([other.code, zebra.code]).toEqual([0, 0]);
+    expect(zebra.standardOutput).toContain('Purged entities: e-zebra');
+    expect(zebra.standardOutput).toContain('Purged facts: f-zebra');
+    expect(zebra.standardOutput).toContain('Purged sources: s-both');
+    expect(zebra.standardOutput).toContain('Freed pages cleared.');
+    for (const output of [other, zebra])
+      expect(`${output.standardOutput}${output.standardError}`).not.toMatch(new RegExp(MARKER, 'iu'));
+    expect(findMarkerInTables(path)).toEqual([]);
+    expect(readFileSync(path).includes(MARKER)).toBe(false);
+  }, 30_000);
+
+  it('answers not_found for a name it does not know, and clears what an earlier purge left when confirmed', async () => {
+    const { directory, path } = await createDatabase(recordPeople);
+
+    const shown = await run(directory, path, [
+      'purge',
+      'entity',
+      'company',
+      'x',
+      '--reason',
+      'secret_stored',
+    ]);
+    const confirmed = await run(directory, path, [
+      'purge',
+      'entity',
+      'person',
+      'x',
+      '--reason',
+      'secret_stored',
+      '--confirm',
+    ]);
+
+    expect([shown.code, confirmed.code]).toEqual([1, 1]);
+    expect(shown.standardOutput).toMatch(/^not_found: /u);
+    expect(shown.standardOutput).not.toContain('Freed pages');
+    expect(confirmed.standardOutput).toContain('Freed pages cleared.');
+  }, 30_000);
+
+  it('also looks for the other names it is given', async () => {
+    const { directory, path } = await createDatabase(recordPeople);
+
+    const shown = await run(directory, path, [...PURGE_ZEBRA, '--also-named', 'Ben Okoro']);
+
+    expect(shown.standardOutput).toContain(`Only these names were looked for: ${MARKER} Reyes, Ben Okoro.`);
+    expect(shown.standardOutput.split('\nKept')[0]).toContain('f-ben');
+  }, 30_000);
+});
+
 describe('the purge command', () => {
   it('lists the sources of a fact, purges one with a reason, and prints no content', async () => {
     const { directory, path } = await createDatabase();
@@ -227,7 +386,7 @@ describe('the purge command', () => {
 
 // FL-149, ADR 0047. Each test has a Postgres database of its own.
 describe.skipIf(POSTGRES_TEST_URL === null)('the purge command on Postgres', () => {
-  async function createPostgresDatabase() {
+  async function createPostgresDatabase(record: typeof recordDeployKey = recordDeployKey) {
     if (POSTGRES_TEST_URL === null) throw new Error('No Postgres database is given for the tests.');
     const directory = mkdtempSync(join(tmpdir(), 'kronomind-purge-'));
     directories.push(directory);
@@ -240,7 +399,7 @@ describe.skipIf(POSTGRES_TEST_URL === null)('the purge command on Postgres', () 
       embeddingDimensions: embedder.dimensions,
     });
     if (!opened.ok) throw new Error(opened.error.message);
-    await recordDeployKey(opened.value, embedder.dimensions);
+    await record(opened.value, embedder.dimensions);
     await opened.value.close();
     await database.query('ANALYZE');
     const runOnPostgres = async (args: readonly string[]) => {
@@ -281,6 +440,20 @@ describe.skipIf(POSTGRES_TEST_URL === null)('the purge command on Postgres', () 
       expect(said).not.toContain(MARKER);
       expect(said).not.toContain(new URL(database.connectionString).pathname.slice(1));
     }
+  }, 60_000);
+
+  it('purges two entities of one name, and leaves the name in no file of the database', async () => {
+    const { database, run: runOnPostgres } = await createPostgresDatabase(recordPeople);
+    const purge = (name: string) =>
+      runOnPostgres(['purge', 'entity', 'person', name, '--reason', 'erasure_requested', '--confirm']);
+
+    const other = await purge(`${MARKER} Reyes (Contoso)`);
+    const zebra = await purge(`${MARKER} Reyes`);
+
+    expect([other.code, zebra.code]).toEqual([0, 0]);
+    expect(zebra.standardOutput).toContain('Purged entities: e-zebra');
+    expect(zebra.standardOutput).toContain('write-ahead log');
+    expect(await database.findInFiles(MARKER)).toEqual([]);
   }, 60_000);
 
   it('exits with 1 when a table could not be cleared, and finishes when the same purge is run again', async () => {

@@ -128,7 +128,13 @@ Then purge one source, with the reason `secret_stored` or `erasure_requested`:
 node src/main.ts purge source <source-id> --reason secret_stored
 ```
 
-On SQLite, stop the server first. If another process is reading the database, the write-ahead log keeps old pages until it stops, and the command says so; run it again then. On Postgres the API may keep running, but its requests wait while each table is rewritten; the command names any table it could not clear and exits with 1 ([ADR 0047](docs/architecture/adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md)). A purge does not reach backups or copies of the database, Postgres's write-ahead log and server log, entity names, or text already sent to the LLM provider.
+To remove everything about one entity, such as a person, purge the entity by its type and name. Without `--confirm` the command only shows what it would erase, what it would keep and what else holds the name ([ADR 0049](docs/architecture/adr/0049-an-entity-can-be-purged-by-name.md)):
+
+```sh
+node src/main.ts purge entity person "Anna Reyes" --reason erasure_requested
+```
+
+On SQLite, stop the server first. If another process is reading the database, the write-ahead log keeps old pages until it stops, and the command says so; run it again then. On Postgres the API may keep running, but its requests wait while each table is rewritten; the command names any table it could not clear and exits with 1 ([ADR 0047](docs/architecture/adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md)). A purge does not reach backups or copies of the database, Postgres's write-ahead log and server log, the names of entities that were not themselves purged, or text already sent to the LLM provider.
 
 ## Roadmap
 

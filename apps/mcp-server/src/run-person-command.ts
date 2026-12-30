@@ -3,10 +3,11 @@ import { type CallersCommandDeps, runCallersCommand } from './run-callers-comman
 import { type ImportCommandDeps, runImportCommand } from './run-import-command.ts';
 import { type ProposalsCommandDeps, runProposalsCommand } from './run-proposals-command.ts';
 import { type PurgeCommandDeps, runPurgeCommand } from './run-purge-command.ts';
+import { runPurgeEntityCommand } from './run-purge-entity-command.ts';
 import { type AnnotationsCommandDeps, runAnnotationsCommand } from './run-annotations-command.ts';
 import { type ReadsCommandDeps, runReadsCommand } from './run-reads-command.ts';
 
-/** A command a person runs, which is not an MCP server: purge (FL-072), proposals (FL-070), the FHIR import (FL-092), callers (FL-106), reads (FL-109) or annotations (FL-116). */
+/** A command a person runs, which is not an MCP server: purge (FL-072, FL-155), proposals (FL-070), the FHIR import (FL-092), callers (FL-106), reads (FL-109) or annotations (FL-116). */
 export type PersonCommand = Exclude<
   Command,
   | { readonly kind: 'serve' }
@@ -43,6 +44,8 @@ export function runPersonCommand(
     case 'add_annotation':
     case 'list_annotations':
       return runAnnotationsCommand(deps, command);
+    case 'purge_entity':
+      return runPurgeEntityCommand(deps, command);
     case 'list_sources':
     case 'purge':
     case 'invalid':

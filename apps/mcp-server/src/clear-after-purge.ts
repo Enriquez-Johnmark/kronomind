@@ -14,7 +14,7 @@ const WHAT_TO_DO: Record<UnfinishedTable['reason'], string> = {
 
 /** ADR 0047, "What a purge on Postgres does not remove". */
 const NOT_REACHED =
-  "Not reached, and for you to see to: the write-ahead log until it is overwritten, its archives, standbys, backups, and the server's log. Entity names and what was sent to the LLM provider also stay (ADR 0047).";
+  "Not reached, and for you to see to: the write-ahead log until it is overwritten, its archives, standbys, backups, and the server's log. What was sent to the LLM provider also stays, and so does the name of every entity that was not itself purged (ADR 0047, ADR 0049).";
 
 /**
  * Clears what a purge leaves in the database's files (ADR 0012 for SQLite, ADR 0047 for Postgres)

@@ -2,6 +2,35 @@ import { describe, expect, it } from 'vitest';
 import { readCommand } from './read-command.ts';
 
 describe('readCommand', () => {
+  it('reads purge entity with a type, a name and a reason, any number of other names, and a confirmation', () => {
+    const purge = ['purge', 'entity', 'person', 'Anna Reyes', '--reason', 'erasure_requested'];
+    const read = {
+      kind: 'purge_entity',
+      entityType: 'person',
+      name: 'Anna Reyes',
+      reason: 'erasure_requested',
+      alsoNamed: [],
+      isConfirmed: false,
+    };
+
+    expect(readCommand(purge)).toEqual(read);
+    expect(readCommand([...purge, '--also-named', 'Anna', '--confirm', '--also-named', 'Ann'])).toEqual({
+      ...read,
+      alsoNamed: ['Anna', 'Ann'],
+      isConfirmed: true,
+    });
+    for (const refused of [
+      purge.slice(0, 4),
+      ['purge', 'entity', 'person', ' ', '--reason', 'erasure_requested'],
+      [...purge.slice(0, 5), 'because'],
+      [...purge, '--also-named'],
+      [...purge, '--force', 'yes'],
+      [...purge, '--reason', 'secret_stored'],
+    ]) {
+      expect(readCommand(refused).kind, refused.join(' ')).toBe('invalid');
+    }
+  });
+
   it('reads import fhir with a file as the FHIR import, and refuses it without one', () => {
     expect(readCommand(['import', 'fhir', 'bundle.json'])).toEqual({
       kind: 'import_fhir',

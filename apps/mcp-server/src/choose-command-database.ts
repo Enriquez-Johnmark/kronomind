@@ -30,6 +30,7 @@ const COMMANDS_OF_THE_API: ReadonlySet<Command['kind']> = new Set([
   'list_annotations',
   'list_sources',
   'purge',
+  'purge_entity',
 ]);
 
 /**

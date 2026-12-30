@@ -130,6 +130,7 @@ The agent's own plan and Kronomind's key are separate ([`MCP-TOOLS.md`](../../do
 | `node src/main.ts hook recall` | The prompt hook: reads a host's hook input on standard input and prints the facts that match its prompt as the hook's context (FL-080) |
 | `node src/main.ts purge sources <fact-id>` | Lists the sources behind a fact, without their content (FL-072) |
 | `node src/main.ts purge source <source-id> --reason secret_stored\|erasure_requested` | Purges one source ([ADR 0012](../../docs/architecture/adr/0012-purge-is-the-one-exception.md)), then clears its old text from the database's files. See "Purging a source of an API on Postgres" below |
+| `node src/main.ts purge entity <type> <name> --reason secret_stored\|erasure_requested [--also-named <name>]... [--confirm]` | Shows, and with `--confirm` erases, one entity's name and everything about it (FL-155). See "Purging an entity" below |
 | `node src/main.ts proposals list` | Lists the pending proposals, oldest first (FL-070) |
 | `node src/main.ts proposals approve <proposal-id>` | Makes the proposed change, as a person |
 | `node src/main.ts proposals reject <proposal-id>` | Rejects the proposal; no fact changes |
@@ -142,17 +143,30 @@ The agent's own plan and Kronomind's key are separate ([`MCP-TOOLS.md`](../../do
 | `node src/main.ts annotations add <fact-id> --kind <kind> --file <file>` and `annotations list <fact-id>` | Adds an annotation to a fact, with the text of the file and the trigger `person`, or lists a fact's annotations, one tab-separated line each: when, the kind, the identifier and the text. The kinds are `amendment_request`, `amendment_denial`, `statement_of_disagreement` and `rebuttal`, in that order on a fact; one out of order exits with 1 (FL-116, ADR 0036) |
 | `node src/main.ts demo healthcare` | Runs the healthcare demo on invented records, in a temporary database it removes afterwards (FL-094) |
 
+## Purging an entity
+
+`purge entity` removes an entity's name, every fact about it and the texts they came from, in any domain ([ADR 0049](../../docs/architecture/adr/0049-an-entity-can-be-purged-by-name.md)). Run it first without `--confirm`:
+
+```sh
+node src/main.ts purge entity person "Anna Reyes" --reason erasure_requested --also-named "Anna"
+```
+
+- **It shows and changes nothing.** It prints what would be erased, what would be kept although its text goes, and what else holds the name, with its text. A name is common: look whether it is the same person. Then run the same command with `--confirm`. It cannot be undone.
+- **It looks only for the names it is given.** "my sister", a nickname or a spelling mistake is found only when you give it with `--also-named`. That erases more: every fact, from the erased texts, that holds that word.
+- **A fact about someone else is kept** when it does not hold a name, although nobody can read the text it came from any more. Once erased, the same name in a later text makes a new entity.
+- **With `--confirm` it prints identifiers and no text**, and clears the database's files as `purge source` does, with the same limits. Stop the server first on SQLite. A name it does not know is `not_found`; with `--confirm` it still clears the files, so running the same purge again finishes a clearing that could not finish.
+
 ## Purging a source of an API on Postgres
 
-With `KRONOMIND_POSTGRES_URL` set, as for the API, both `purge` commands work on its database (FL-149, [ADR 0047](../../docs/architecture/adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md)):
+With `KRONOMIND_POSTGRES_URL` set, as for the API, all three `purge` commands work on its database (FL-149, [ADR 0047](../../docs/architecture/adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md)):
 
 ```sh
 KRONOMIND_POSTGRES_URL=postgres://db.example/kronomind KRONOMIND_NAMESPACE=support:invented node apps/mcp-server/src/main.ts purge source <source-id> --reason erasure_requested
 ```
 
-- **It rewrites four tables and the planner's statistics.** Each table is locked while it is rewritten, so the API waits, and the server needs free disk space for a second copy of the largest one. Run it as the role that owns the database.
+- **It rewrites five tables and the planner's statistics.** Each table is locked while it is rewritten, so the API waits, and the server needs free disk space for a second copy of the largest one. Run it as the role that owns the database.
 - **It exits with 1 when a table may still hold the text**, names the table and says what to do: another transaction still keeps old rows after 5 seconds, the table stayed locked for 30 seconds, or the role may not vacuum it. The purge itself is done. Running the same purge again clears what is left.
-- **It names what it cannot reach**: the write-ahead log, its archives, standbys, backups, the server's log, entity names, and what was sent to the LLM provider. Kronomind makes no claim that a purge satisfies any law (Q-64).
+- **It names what it cannot reach**: the write-ahead log, its archives, standbys, backups, the server's log, the names of entities that were not themselves purged, and what was sent to the LLM provider. Kronomind makes no claim that a purge satisfies any law (Q-64).
 
 ## Importing FHIR records, on invented data only
 

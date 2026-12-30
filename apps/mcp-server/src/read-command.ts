@@ -3,6 +3,8 @@ import type { AnnotationsCommand } from './run-annotations-command.ts';
 import type { CallersCommand } from './run-callers-command.ts';
 import type { ReadsCommand } from './run-reads-command.ts';
 
+type PurgeReason = 'erasure_requested' | 'secret_stored';
+
 /** What the entry point is asked to do, from its arguments. */
 export type Command =
   | { readonly kind: 'serve' }
@@ -12,7 +14,16 @@ export type Command =
   | {
       readonly kind: 'purge';
       readonly sourceId: string;
-      readonly reason: 'erasure_requested' | 'secret_stored';
+      readonly reason: PurgeReason;
+    }
+  | {
+      readonly kind: 'purge_entity';
+      readonly entityType: string;
+      readonly name: string;
+      readonly reason: PurgeReason;
+      readonly alsoNamed: readonly string[];
+      /** Without it, the command only shows what it would do. */
+      readonly isConfirmed: boolean;
     }
   | { readonly kind: 'list_proposals' }
   | { readonly kind: 'approve_proposal'; readonly proposalId: string }
@@ -25,12 +36,13 @@ export type Command =
   | { readonly kind: 'invalid'; readonly message: string };
 
 const USAGE =
-  'Usage: kronomind maintenance | kronomind hook recall | kronomind purge sources <fact-id> | kronomind purge source <source-id> --reason erasure_requested|secret_stored | kronomind proposals list | kronomind proposals approve|reject <proposal-id> | kronomind import fhir <file> [--label-system <uri>] | kronomind demo healthcare | kronomind callers add <name> [--approver] [--label <label>]... | kronomind callers token|revoke <caller-id> | kronomind callers revoke-token <token-id> | kronomind callers list | kronomind annotations add <fact-id> --kind amendment_request|amendment_denial|statement_of_disagreement|rebuttal --file <file> | kronomind annotations list <fact-id> | kronomind reads list [--caller <caller-id>] [--fact <fact-id>] [--since <date>] [--until <date>] [--limit <n>]';
+  'Usage: kronomind maintenance | kronomind hook recall | kronomind purge sources <fact-id> | kronomind purge source <source-id> --reason erasure_requested|secret_stored | kronomind purge entity <type> <name> --reason erasure_requested|secret_stored [--also-named <name>]... [--confirm] | kronomind proposals list | kronomind proposals approve|reject <proposal-id> | kronomind import fhir <file> [--label-system <uri>] | kronomind demo healthcare | kronomind callers add <name> [--approver] [--label <label>]... | kronomind callers token|revoke <caller-id> | kronomind callers revoke-token <token-id> | kronomind callers list | kronomind annotations add <fact-id> --kind amendment_request|amendment_denial|statement_of_disagreement|rebuttal --file <file> | kronomind annotations list <fact-id> | kronomind reads list [--caller <caller-id>] [--fact <fact-id>] [--since <date>] [--until <date>] [--limit <n>]';
 
 /**
  * Reads the command from the arguments after the script. No argument serves MCP over stdio;
  * `maintenance` runs the maintenance jobs once (FL-048); `purge` lists the sources behind a
- * fact or purges one source (ADR 0012, FL-072). `hook recall` is the prompt hook a host runs,
+ * fact, purges one source (ADR 0012, FL-072), or shows and then purges everything about one entity
+ * (ADR 0049, FL-155). `hook recall` is the prompt hook a host runs,
  * with the prompt on standard input (FL-080). Purge is a command a person runs, never an
  * MCP tool. `proposals` lists pending proposals, or approves or rejects one (FL-070): a person
  * decides them, so it is never an MCP tool either. `import fhir` imports FHIR R4 resources from a
@@ -65,21 +77,52 @@ export function readCommand(args: readonly string[]): Command {
   if (form === 'sources' && id !== undefined && args.length === 3)
     return { kind: 'list_sources', factId: id };
   if (form === 'source' && id !== undefined) {
-    if (flag !== '--reason' || reason === undefined || args.length !== 5) {
-      return {
-        kind: 'invalid',
-        message: `A purge needs a reason: --reason erasure_requested or --reason secret_stored. ${USAGE}`,
-      };
-    }
-    if (reason !== 'erasure_requested' && reason !== 'secret_stored') {
-      return {
-        kind: 'invalid',
-        message: `The reason "${reason}" is not one of erasure_requested, secret_stored.`,
-      };
-    }
-    return { kind: 'purge', sourceId: id, reason };
+    if (flag !== '--reason' || reason === undefined || args.length !== 5) return NO_REASON;
+    return isPurgeReason(reason) ? { kind: 'purge', sourceId: id, reason } : unknownReason(reason);
   }
+  if (form === 'entity') return readPurgeEntityCommand(args.slice(2));
   return { kind: 'invalid', message: USAGE };
+}
+
+const NO_REASON: Command = {
+  kind: 'invalid',
+  message: `A purge needs a reason: --reason erasure_requested or --reason secret_stored. ${USAGE}`,
+};
+
+function isPurgeReason(reason: string): reason is PurgeReason {
+  return reason === 'erasure_requested' || reason === 'secret_stored';
+}
+
+function unknownReason(reason: string): Command {
+  return {
+    kind: 'invalid',
+    message: `The reason "${reason}" is not one of erasure_requested, secret_stored.`,
+  };
+}
+
+/** `purge entity`: a type and a name, then a reason once, any number of other names, and `--confirm`. */
+function readPurgeEntityCommand(args: readonly string[]): Command {
+  const [entityType, name, ...flags] = args;
+  if (!entityType || !name?.trim()) return { kind: 'invalid', message: USAGE };
+  const alsoNamed: string[] = [];
+  let reason: string | null = null;
+  let isConfirmed = false;
+  for (let index = 0; index < flags.length; index += 1) {
+    const flag = flags[index];
+    if (flag === '--confirm' && !isConfirmed) {
+      isConfirmed = true;
+      continue;
+    }
+    index += 1;
+    const value = flags[index];
+    if (!value?.trim()) return { kind: 'invalid', message: USAGE };
+    if (flag === '--reason' && reason === null) reason = value;
+    else if (flag === '--also-named') alsoNamed.push(value);
+    else return { kind: 'invalid', message: USAGE };
+  }
+  if (reason === null) return NO_REASON;
+  if (!isPurgeReason(reason)) return unknownReason(reason);
+  return { kind: 'purge_entity', entityType, name, reason, alsoNamed, isConfirmed };
 }
 
 /**

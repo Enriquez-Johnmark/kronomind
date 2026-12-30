@@ -4,7 +4,7 @@ Status: accepted, by the owner on 2026-12-30, after review. The author wrote it 
 
 The purge itself is the same on every store ([ADR 0012](0012-purge-is-the-one-exception.md)): one commit that replaces the text with a marker. On Postgres, the old text is still in the database's files after that commit. The purge command therefore clears it, in a second step.
 
-1. **The step is `VACUUM (FULL)` of the four tables a purge touches** (`source`, `fact`, `proposed_change`, `fact_embedding`), then `ANALYZE` of each, then `VACUUM (FULL) pg_statistic`. It runs outside a transaction, on a connection of its own.
+1. **The step is `VACUUM (FULL)` of the four tables a purge touches** (`source`, `fact`, `proposed_change`, `fact_embedding`; since [ADR 0049](0049-an-entity-can-be-purged-by-name.md) also `entity`), then `ANALYZE` of each, then `VACUUM (FULL) pg_statistic`. It runs outside a transaction, on a connection of its own.
 2. **It says whether it finished.** It did not when
    - another transaction still keeps old rows after 5 seconds of waiting. A read that began just before is enough to keep them, so the step tries again for that long,
    - a table stayed locked for 30 seconds, or
