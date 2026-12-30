@@ -14,12 +14,14 @@ The script makes a database of its own, `spike_purge`, applies the project's mig
 
 ## How to run
 
-From this folder, with a PostgreSQL 18 server that has the `vector` extension, and a superuser's connection:
+From this folder, with a PostgreSQL 18 server that has the `vector` extension, and a superuser's account:
 
 ```sh
 npm ci
-KRONOMIND_TEST_POSTGRES_URL=postgres://user:password@127.0.0.1:5432/postgres node spike.mjs
+KRONOMIND_TEST_POSTGRES_URL=postgres://127.0.0.1:5432/postgres node spike.mjs
 ```
+
+The user and the password come from `PGUSER` and `PGPASSWORD`.
 
 ## Result
 
