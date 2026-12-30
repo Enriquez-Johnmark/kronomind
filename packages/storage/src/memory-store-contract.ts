@@ -3014,8 +3014,12 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
   test('N7: purgeEntity leaves no text that names the entity, and only what is about something else', async () => {
     await buildTeam();
     let count = 0;
+    const newId = (): string => {
+      count += 1;
+      return `n7-${count}`;
+    };
     const result = await purgeEntity(
-      { store, caller: null, now: () => at('2026-06-05'), newId: () => `n7-${(count += 1)}` },
+      { store, caller: null, now: () => at('2026-06-05'), newId },
       { namespace: NAMESPACE, trigger: 'person', reasonCode: 'erasure_requested', entityId: 'e-team' },
     );
 
