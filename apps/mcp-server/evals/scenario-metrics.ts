@@ -102,6 +102,8 @@ function describeEntry(entry: ExpectationResult): string {
       return `entities named ${entry.entry.entities.name}: expected ${entry.entry.count}, found ${entry.found}`;
     case 'pending':
       return `pending ${entry.entry.pending.subject.name} ${entry.entry.pending.predicate}: expected [${entry.entry.kinds.join(', ')}], found [${entry.found.join(', ')}]`;
+    case 'texts':
+      return `texts containing "${entry.entry.texts.containing}": expected ${entry.entry.count}, found ${entry.found}`;
     default: {
       const unhandled: never = entry;
       throw new Error(`Unhandled expectation: ${JSON.stringify(unhandled)}`);

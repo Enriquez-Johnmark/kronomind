@@ -39,6 +39,7 @@ steps:
       predicate: has_terms
       value: within 30 days of delivery
       decision: approve
+      by_approver: true
 expect:
   - ask: { subject: { name: refunds, type: business_policy }, predicate: has_terms }
     returns: [within 14 days of delivery]

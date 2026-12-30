@@ -1,4 +1,4 @@
-import type { FeedbackFollowUp } from '@kronomind/core';
+import { type FeedbackFollowUp, FeedbackSignalSchema } from '@kronomind/core';
 import { z } from 'zod';
 
 /** The longest comment feedback takes, from the MCP tool and the API's route alike. */
@@ -6,9 +6,9 @@ const FEEDBACK_COMMENT_LIMIT = 1000;
 
 /** What a caller says about a recalled fact, in the field names of MCP-TOOLS.md. */
 export const GiveFeedbackInputShape = {
-  signal: z
-    .enum(['right', 'wrong', 'outdated'])
-    .describe('right: confirmed. wrong: it was never true. outdated: it was true and no longer is.'),
+  signal: FeedbackSignalSchema.describe(
+    'right: confirmed. wrong: it was never true. outdated: it was true and no longer is.',
+  ),
   comment: z
     .string()
     .min(1)

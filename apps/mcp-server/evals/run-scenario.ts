@@ -8,6 +8,7 @@ import {
   approveProposedChange,
   type ConflictJudge,
   createFakeEmbedder,
+  createTestCaller,
   type Domain,
   type Entity,
   err,
@@ -20,6 +21,7 @@ import {
   purgeContent,
   type Result,
   rejectProposedChange,
+  type Source,
   type TimeFilter,
   type Timestamp,
   toTimestamp,
@@ -53,6 +55,7 @@ type Ask = Extract<Scenario['expect'][number], { ask: unknown }>;
 type History = Extract<Scenario['expect'][number], { history: unknown }>;
 type Entities = Extract<Scenario['expect'][number], { entities: unknown }>;
 type Pending = Extract<Scenario['expect'][number], { pending: unknown }>;
+type Texts = Extract<Scenario['expect'][number], { texts: unknown }>;
 type Subject = Ask['ask']['subject'];
 type SupersededPair = History['superseded'][number];
 
@@ -94,7 +97,14 @@ export type PendingResult = {
   readonly passed: boolean;
 };
 
-export type ExpectationResult = AskResult | HistoryResult | EntitiesResult | PendingResult;
+export type TextsResult = {
+  readonly kind: 'texts';
+  readonly entry: Texts;
+  readonly found: number;
+  readonly passed: boolean;
+};
+
+export type ExpectationResult = AskResult | HistoryResult | EntitiesResult | PendingResult | TextsResult;
 
 export type ScenarioResult = {
   readonly name: string;
@@ -197,15 +207,19 @@ async function decideProposal(
     };
   }
   const input = { namespace: NAMESPACE, proposalId: found.proposal.id, trigger: 'person' } as const;
+  const caller =
+    decision.by_approver === true
+      ? await createTestCaller(deps.store, { namespace: NAMESPACE, accessLabels: [], canApprove: true })
+      : null;
   const decided =
     decision.decision === 'approve'
-      ? await approveProposedChange(deps, input)
-      : await rejectProposedChange(deps, input);
+      ? await approveProposedChange({ ...deps, caller }, input)
+      : await rejectProposedChange({ ...deps, caller }, input);
   return decided.ok ? null : decided.error;
 }
 
 /** The fact of a subject and predicate that is current at a moment and has the value named. */
-async function findLiveFact(
+async function findCurrentFact(
   deps: Deps,
   named: { readonly subject: Subject; readonly predicate: string; readonly value: string },
   at: Timestamp,
@@ -216,17 +230,14 @@ async function findLiveFact(
     (fact) => normaliseEntityName(readFactValue(fact)) === normaliseEntityName(named.value),
   );
   if (found === undefined)
-    return err('not_found', `No live fact of ${named.predicate} with the value "${named.value}".`);
+    return err('not_found', `No current fact of ${named.predicate} with the value "${named.value}".`);
   return ok(found);
 }
 
 type Purge = Extract<Scenario['steps'][number], { purge: unknown }>['purge'];
 
-/** A person purges the source with the locator named. The source is found through the facts it supports. */
-async function purgeByLocator(
-  deps: Deps & { readonly now: () => Timestamp },
-  purge: Purge,
-): Promise<{ code: string; message: string } | null> {
+/** The sources behind every fact ever recorded, each once. */
+async function listSourcesOfFacts(deps: Deps): Promise<Result<readonly Source[]>> {
   const facts = await deps.store.listFacts({
     namespace: NAMESPACE,
     subjectEntityId: null,
@@ -237,8 +248,19 @@ async function purgeByLocator(
     limit: READ_LIMIT,
     access: null,
   });
-  if (!facts.ok) return facts.error;
-  const source = facts.value.flatMap((fact) => fact.sources).find(({ locator }) => locator === purge.locator);
+  if (!facts.ok) return facts;
+  const byId = new Map(facts.value.flatMap(({ sources }) => sources.map((source) => [source.id, source])));
+  return ok([...byId.values()]);
+}
+
+/** A person purges the source with the locator named. The source is found through the facts it supports. */
+async function purgeByLocator(
+  deps: Deps & { readonly now: () => Timestamp },
+  purge: Purge,
+): Promise<{ code: string; message: string } | null> {
+  const sources = await listSourcesOfFacts(deps);
+  if (!sources.ok) return sources.error;
+  const source = sources.value.find(({ locator }) => locator === purge.locator);
   if (source === undefined)
     return { code: 'not_found', message: `No fact has a source with the locator "${purge.locator}".` };
   const purged = await purgeContent(deps, {
@@ -280,7 +302,7 @@ async function applyStep(
   if ('purge' in step) return purgeByLocator(timed, step.purge);
   if ('give_feedback' in step) {
     const feedback = step.give_feedback;
-    const reported = await findLiveFact(deps, feedback, at);
+    const reported = await findCurrentFact(deps, feedback, at);
     if (!reported.ok) return reported.error;
     const given = await giveFeedback(
       { ...timed, feedbackResponder: actOnFeedback },
@@ -295,7 +317,7 @@ async function applyStep(
     return given.ok ? null : given.error;
   }
   const change = step.change_fact;
-  const target = await findLiveFact(deps, change, at);
+  const target = await findCurrentFact(deps, change, at);
   if (!target.ok) return target.error;
   const changed = await changeFact(timed, {
     namespace: NAMESPACE,
@@ -433,6 +455,13 @@ async function checkEntities(deps: Deps, entry: Entities): Promise<Result<Entiti
   return ok({ kind: 'entities', entry, found, passed: found === entry.count });
 }
 
+async function checkTexts(deps: Deps, entry: Texts): Promise<Result<TextsResult>> {
+  const sources = await listSourcesOfFacts(deps);
+  if (!sources.ok) return sources;
+  const found = sources.value.filter(({ content }) => content?.includes(entry.texts.containing)).length;
+  return ok({ kind: 'texts', entry, found, passed: found === entry.count });
+}
+
 /**
  * Runs one scenario on a new store, a SQLite database unless another is given, and checks every expectation after the last
  * step, at the moment just after it. A step whose use case fails is recorded and ends the
@@ -477,7 +506,9 @@ export async function runScenario(scenario: Scenario, options: ScenarioRunOption
             ? await checkHistory(deps, entry)
             : 'pending' in entry
               ? await checkPending(deps, entry)
-              : await checkEntities(deps, entry);
+              : 'texts' in entry
+                ? await checkTexts(deps, entry)
+                : await checkEntities(deps, entry);
       if (!checked.ok)
         throw new Error(`A read failed while checking "${scenario.name}": ${checked.error.message}`);
       expectations.push(checked.value);

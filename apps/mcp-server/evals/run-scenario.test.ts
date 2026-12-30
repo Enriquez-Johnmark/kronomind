@@ -117,7 +117,7 @@ expect:
     expect(judgeScenarioOutcome(result, true).acceptable).toBe(true);
   });
 
-  it('gives feedback on the live fact with the value named, and the responder then acts on it', async () => {
+  it('gives feedback on the current fact with the value named, and the responder then acts on it', async () => {
     const scenario = scenarioOf(`
 name: "a wrong fact reported"
 steps:
@@ -138,8 +138,9 @@ expect:
     expect(result).toMatchObject({ stepFailure: null, passed: true });
   });
 
-  it('purges the source a step names by its locator, and fails the step when no source has it', async () => {
-    const purging = (locator: string) =>
+  /** A text recorded, and then the source with a locator purged. */
+  const runPurgeOf = (locator: string) =>
+    runScenario(
       scenarioOf(`
 name: "a text purged"
 steps:
@@ -151,18 +152,23 @@ steps:
 expect:
   - ask: { subject: { name: shop-api, type: repository }, predicate: uses_package_manager, known_at: 2026-01-15 }
     returns: ["[purged]"]
-`);
-    const run = (scenario: Scenario) =>
-      runScenario(scenario, {
+`),
+      {
         llm: createScriptedLlm([extraction({ ...PNPM_FACT, object: { value: 'pnpm' } })]),
         domain: softwareDevelopmentDomain,
-      });
+      },
+    );
 
-    const purged = await run(purging('notes/tools'));
-    const missing = await run(purging('notes/other'));
+  it('purges the source a step names by its locator', async () => {
+    const result = await runPurgeOf('notes/tools');
 
-    expect(purged).toMatchObject({ stepFailure: null, passed: true });
-    expect(missing.stepFailure).toMatchObject({ step: 2, code: 'not_found' });
+    expect(result).toMatchObject({ stepFailure: null, passed: true });
+  });
+
+  it('fails a purge step whose locator no source has', async () => {
+    const result = await runPurgeOf('notes/other');
+
+    expect(result.stepFailure).toMatchObject({ step: 2, code: 'not_found' });
   });
 
   it('records the error code of a step whose use case fails, and fails the scenario', async () => {

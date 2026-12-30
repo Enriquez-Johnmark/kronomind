@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Domain, err, ok, parseDateInput, type Result } from '@kronomind/core';
+import { type Domain, err, FeedbackSignalSchema, ok, parseDateInput, type Result } from '@kronomind/core';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 
@@ -51,6 +51,8 @@ const DecideProposalStepSchema = z.strictObject({
     predicate: TextSchema,
     value: TextSchema,
     decision: z.enum(['approve', 'reject']),
+    /** FL-151: decided by a caller that is an approver, as over the API, and not by the command. */
+    by_approver: z.literal(true).optional(),
   }),
 });
 
@@ -61,7 +63,7 @@ const GiveFeedbackStepSchema = z.strictObject({
     subject: SubjectSchema,
     predicate: TextSchema,
     value: TextSchema,
-    signal: z.enum(['right', 'wrong', 'outdated']),
+    signal: FeedbackSignalSchema,
     comment: TextSchema.optional(),
   }),
 });
@@ -120,7 +122,13 @@ const PendingSchema = z.strictObject({
   kinds: z.array(z.enum(['succession', 'correction', 'retraction'])),
 });
 
-const ExpectSchema = z.union([AskSchema, HistorySchema, EntitiesSchema, PendingSchema]);
+/** FL-151: how many of the sources behind any fact still have a text in their content. */
+const TextsSchema = z.strictObject({
+  texts: z.strictObject({ containing: TextSchema }),
+  count: z.number().int().nonnegative(),
+});
+
+const ExpectSchema = z.union([AskSchema, HistorySchema, EntitiesSchema, PendingSchema, TextsSchema]);
 
 /** One timeline scenario: dated inputs, then what memory must hold afterwards. */
 export const ScenarioSchema = z

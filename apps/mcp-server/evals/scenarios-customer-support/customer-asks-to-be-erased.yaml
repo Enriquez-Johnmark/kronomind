@@ -51,6 +51,9 @@ expect:
       { subject: { name: "Can a parcel be left with a neighbour?", type: question }, predicate: has_answer }
     returns: []
     must_not_return: ["Yes, with the neighbour at number 12"]
+  # The transcript itself is gone too.
+  - texts: { containing: number 12 }
+    count: 0
   # A question about the past gives the marker, not the text: that something was here stays on record.
   - ask:
       {
