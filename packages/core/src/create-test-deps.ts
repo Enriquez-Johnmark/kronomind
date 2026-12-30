@@ -24,6 +24,20 @@ export const TEST_DOMAIN: Domain = {
   correctionPolicy: 'automatic',
 };
 
+/** The domain with one predicate given a correction policy of its own (ADR 0046), for a test. */
+export function withPredicatePolicy(
+  domain: Domain,
+  predicateName: string,
+  correctionPolicy: Domain['correctionPolicy'],
+): Domain {
+  return {
+    ...domain,
+    predicates: domain.predicates.map((predicate) =>
+      predicate.name === predicateName ? { ...predicate, correctionPolicy } : predicate,
+    ),
+  };
+}
+
 export type TestDepsOptions = {
   /** The moment the fixed clock shows: a full timestamp or a calendar date. */
   readonly now?: string;

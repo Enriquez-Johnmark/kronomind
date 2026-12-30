@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+/** What happens when a conflict is found: it is resolved at once, or waits for a person. */
+export const CorrectionPolicySchema = z.enum(['automatic', 'human_approval']);
+export type CorrectionPolicy = z.infer<typeof CorrectionPolicySchema>;
+
 /** One named relationship a fact can assert, and whether a subject can hold one value of it at a time. */
 export const PredicateDefinitionSchema = z
   .strictObject({
@@ -7,6 +11,8 @@ export const PredicateDefinitionSchema = z
     description: z.string().min(1),
     /** A single-valued predicate has one value per subject at any moment. */
     cardinality: z.enum(['single', 'multi']),
+    /** The correction policy of this predicate's facts, where it is not the domain's (ADR 0046). */
+    correctionPolicy: CorrectionPolicySchema.exactOptional(),
   })
   .readonly();
 export type PredicateDefinition = z.infer<typeof PredicateDefinitionSchema>;
@@ -18,7 +24,8 @@ export const DomainSchema = z
     entityTypes: z.array(z.string().min(1)).min(1).readonly(),
     predicates: z.array(PredicateDefinitionSchema).readonly(),
     extractionInstructions: z.string(),
-    correctionPolicy: z.enum(['automatic', 'human_approval']),
+    /** What applies to a predicate that names no policy of its own, and to every entity merge. */
+    correctionPolicy: CorrectionPolicySchema,
   })
   .check((context) => {
     const seen = new Set<string>();

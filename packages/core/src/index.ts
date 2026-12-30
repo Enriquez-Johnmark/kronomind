@@ -20,8 +20,9 @@ export {
 } from './audit.ts';
 export type { Change, ChangeSet, CommitReceipt } from './change-set.ts';
 export { ChangeSchema, ChangeSetSchema, CommitReceiptSchema } from './change-set.ts';
-export type { Domain, PredicateDefinition } from './domain.ts';
+export type { CorrectionPolicy, Domain, PredicateDefinition } from './domain.ts';
 export { DomainSchema, PredicateDefinitionSchema } from './domain.ts';
+export { chooseCorrectionPolicy } from './choose-correction-policy.ts';
 export type { Embedder } from './embedder.ts';
 export type { EntityMerge } from './entity-merge.ts';
 export { EntityMergeSchema } from './entity-merge.ts';
@@ -83,7 +84,7 @@ export { createFakeEmbedder } from './create-fake-embedder.ts';
 export { createScriptedLlm } from './create-scripted-llm.ts';
 export type { TestDepsOptions } from './create-test-deps.ts';
 export { createTestCaller } from './create-test-caller.ts';
-export { createTestDeps, TEST_DOMAIN } from './create-test-deps.ts';
+export { createTestDeps, TEST_DOMAIN, withPredicatePolicy } from './create-test-deps.ts';
 export type {
   ChangeContext,
   FactDraft,

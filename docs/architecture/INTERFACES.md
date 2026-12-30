@@ -715,6 +715,8 @@ export type PredicateDefinition = {
   readonly description: string;
   /** A single-valued predicate has one value per subject at any moment. */
   readonly cardinality: 'single' | 'multi';
+  /** Phase 6 (FL-146, ADR 0046). The correction policy of this predicate's facts, where it is not the domain's. */
+  readonly correctionPolicy?: 'automatic' | 'human_approval';
 };
 
 export type Domain = {
@@ -722,11 +724,17 @@ export type Domain = {
   readonly entityTypes: readonly string[];
   readonly predicates: readonly PredicateDefinition[];
   readonly extractionInstructions: string;
+  /** What applies to a predicate that names no policy of its own, and to every entity merge. */
   readonly correctionPolicy: 'automatic' | 'human_approval';
 };
+
+/** Which policy applies to the facts of a predicate: its own where it names one, the domain's otherwise. */
+export declare function chooseCorrectionPolicy(domain: Domain, predicateName: string): 'automatic' | 'human_approval';
 ```
 
 There is one domain at first, software development, defined in `@kronomind/graph-rag`. It moves to its own adapter package in phase 4.
+
+Wherever this document says what happens under a correction policy, it means the policy `chooseCorrectionPolicy` gives for the predicate of the stored fact. An entity merge alone follows the domain's ([ADR 0046](adr/0046-a-predicate-may-override-its-domains-correction-policy.md)).
 
 ## Fact operations
 

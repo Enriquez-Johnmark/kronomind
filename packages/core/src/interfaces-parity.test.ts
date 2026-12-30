@@ -320,6 +320,7 @@ type RefPredicateDefinition = {
   readonly name: string;
   readonly description: string;
   readonly cardinality: 'single' | 'multi';
+  readonly correctionPolicy?: 'automatic' | 'human_approval';
 };
 
 type RefDomain = {
