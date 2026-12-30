@@ -107,7 +107,9 @@ export async function clearPurgedPostgresRows(
     await runOnPostgresConnection(options, async (client) => {
       // A role may be set to hear errors only, and the warnings say whether a table was skipped.
       await client.query('SET client_min_messages = notice');
-      await client.query(`SET lock_timeout = ${Math.trunc(lockTimeoutMs)}`);
+      // A server or role may limit how long a statement runs, which a large table's rewrite can exceed.
+      await client.query('SET statement_timeout = 0');
+      await client.query("SELECT set_config('lock_timeout', $1, false)", [String(Math.trunc(lockTimeoutMs))]);
       for (const table of PURGED_TABLES)
         note(table, await rewriteWithPatience(client, `"${schema}"."${table}"`, patience));
       for (const table of PURGED_TABLES) note(table, await renewStatistics(client, `"${schema}"."${table}"`));

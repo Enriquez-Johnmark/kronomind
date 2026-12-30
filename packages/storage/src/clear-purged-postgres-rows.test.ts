@@ -119,7 +119,7 @@ describe.skipIf(POSTGRES_TEST_URL === null)('clearPurgedPostgresRows', () => {
     expect(await database.findInFiles(MARKER)).toEqual([]);
   }, 30_000);
 
-  it('names every table whose old rows an open transaction keeps, and finishes once it has ended', async () => {
+  it('names a table whose old rows an open transaction keeps, and finishes once it has ended', async () => {
     const database = await createPurgedDatabase();
     const address = { connectionString: database.connectionString, schema: SCHEMA };
     // The transaction must be older than the rows' end, so the purge is made again under it.
@@ -148,6 +148,8 @@ describe.skipIf(POSTGRES_TEST_URL === null)('clearPurgedPostgresRows', () => {
   it('waits a moment for a transaction that ends soon, such as a read of a busy API', async () => {
     const database = await createPurgedDatabase();
     const reader = await database.holdSnapshot();
+    // Real time, unlike any other test: what is tested is waiting for Postgres. The reader ends well
+    // within the five seconds the clearing waits.
     const released = new Promise<void>((resolve) => {
       setTimeout(() => void reader.release().then(resolve), 700);
     });
@@ -178,7 +180,30 @@ describe.skipIf(POSTGRES_TEST_URL === null)('clearPurgedPostgresRows', () => {
     await reader.end();
 
     expect(cleared).toEqual({ ok: true, value: { unfinished: [{ table: 'source', reason: 'locked' }] } });
-    expect(await database.findInFiles(MARKER)).toEqual(expect.not.arrayContaining(['fact']));
+    const found = await database.findInFiles(MARKER);
+    expect(found).toContain('source');
+    for (const cleared of ['fact', 'fact_statement_tsv', 'proposed_change'])
+      expect(found).not.toContain(cleared);
+  }, 30_000);
+
+  it('waits as long as it must on a server that limits how long a statement may run', async () => {
+    const database = await createPurgedDatabase();
+    const name = new URL(database.connectionString).pathname.slice(1);
+    await database.query(`ALTER DATABASE "${name}" SET statement_timeout = '100ms'`);
+    const reader = new pg.Client({ connectionString: database.connectionString });
+    await reader.connect();
+    await reader.query('BEGIN');
+    await reader.query('LOCK TABLE source IN ACCESS SHARE MODE');
+
+    const cleared = await clearPurgedPostgresRows({
+      connectionString: database.connectionString,
+      schema: SCHEMA,
+      lockTimeoutMs: 400,
+    });
+    await reader.end();
+
+    // Without a limit of its own, the wait for the lock would end as an error that names no table.
+    expect(cleared).toEqual({ ok: true, value: { unfinished: [{ table: 'source', reason: 'locked' }] } });
   }, 30_000);
 
   it('names a table the role may not vacuum, such as the statistics of a database it does not own', async () => {
