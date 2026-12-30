@@ -41,7 +41,7 @@ w("\n## Epics\n")
 w("| Epic | Name | Phases | Work items | Status |\n|---|---|---|---|---|")
 for e,v in epics.items():
     n=sum(1 for i in items if i['epic']==e)
-    w(f"| [{e}]({v['file']}) | {v['title']} | {v['phases']} | {n if n else 'Written when the phase is near'} | {v['status']} |")
+    w(f"| [{e}]({v['file']}) | {v['title']} | {v['phases']} | {n if n else 'In an epic per adapter'} | {v['status']} |")
 w("\n## Work items\n")
 # A later phase is listed once it has work items, such as the healthcare proof brought forward into phase 6.
 for k,n in [(k,v[0]) for k,v in PH.items()]+[(k,v[0]) for k,v in LATER.items() if any(i['phase']==k for i in items)]:
