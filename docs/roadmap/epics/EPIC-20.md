@@ -80,7 +80,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 
 | ID | Title | Phase | Depends on | Status |
 |---|---|---|---|---|
-| FL-146 | A correction policy per predicate | 6 | None | Pending |
+| FL-146 | A correction policy per predicate | 6 | None | Completed |
 | FL-147 | Feedback over the HTTP API | 6 | FL-146 | Pending |
 | FL-148 | Erasure read in the official text, and what a purge leaves in Postgres | 6 | None | Pending |
 | FL-149 | The purge command on Postgres | 6 | FL-148 | Pending |
@@ -91,7 +91,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | None |
 | Requirements | REQ-34 |
@@ -124,13 +124,15 @@ A support desk's memory: what a customer's account is, what the company's **busi
 - `INTERFACES.md` shows the field, and `interfaces-parity.test.ts` holds it to the schema.
 
 **Acceptance criteria.**
-- [ ] A test in each of the five places shows the predicate's policy winning over the domain's, both ways.
-- [ ] A test shows one `remember` that supersedes one fact and proposes a change to another.
-- [ ] A test shows a merge following the domain when a predicate differs.
+- [x] A test in each of the five places shows the predicate's policy winning over the domain's, both ways.
+- [x] A test shows one `remember` that supersedes one fact and proposes a change to another.
+- [x] A test shows a merge following the domain when a predicate differs.
 
 **Validation.** `pnpm check`.
 
 **Completion evidence.** The commits and the `pnpm check` output.
+
+**Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64 with PostgreSQL 18.7 and pgvector 0.8.7. In `50c6aec`, `c295560`, `e65ae10`. `chooseCorrectionPolicy` answers for the five places that decide about one fact; `findDuplicateEntities` keeps the domain's policy. `changeFact` now reads the stored fact before it decides, because the policy is that of the stored fact's predicate, not the replacement's. Seen to fail: with the function answering the domain's policy, 14 tests failed; with a merge following a predicate, its test failed. `pnpm check` with Postgres, its four parts run side by side: `Tests  2026 passed | 7 skipped (2033)`.
 
 ### FL-147: Feedback over the HTTP API
 
