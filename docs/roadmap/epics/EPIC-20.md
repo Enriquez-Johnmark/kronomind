@@ -83,7 +83,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 | FL-146 | A correction policy per predicate | 6 | None | Completed |
 | FL-147 | Feedback over the HTTP API | 6 | FL-146 | Completed |
 | FL-148 | Erasure read in the official text, and what a purge leaves in Postgres | 6 | None | Completed |
-| FL-149 | The purge command on Postgres | 6 | FL-148 | Pending |
+| FL-149 | The purge command on Postgres | 6 | FL-148 | Completed |
 | FL-150 | The customer support domain | 6 | FL-146 | Pending |
 | FL-151 | Five invented support scenarios on both stores | 6 | FL-147, FL-149, FL-150 | Pending |
 
@@ -228,7 +228,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | FL-148 |
 | Requirements | REQ-34 |
@@ -261,13 +261,15 @@ A support desk's memory: what a customer's account is, what the company's **busi
 - [ADR 0012](../../architecture/adr/0012-purge-is-the-one-exception.md), [ADR 0039](../../architecture/adr/0039-the-postgres-store-lives-in-packages-storage.md).
 
 **Acceptance criteria.**
-- [ ] A test on Postgres searches the files of the database for the purged text and finds it nowhere.
-- [ ] A test holds a snapshot open and sees the clearing reported as unfinished, then finished once it closes.
-- [ ] The command, run as a child process on Postgres, purges and reports.
+- [x] A test on Postgres searches the files of the database for the purged text and finds it nowhere.
+- [x] A test holds a snapshot open and sees the clearing reported as unfinished, then finished once it closes.
+- [x] The command, run as a child process on Postgres, purges and reports.
 
 **Validation.** `pnpm check` with a Postgres database.
 
 **Completion evidence.** The commits and the `pnpm check` output with Postgres.
+
+**Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64 with PostgreSQL 18.7 and pgvector 0.8.7. In `dbb70c0`, `0c8c591`. `clear-purged-postgres-rows.test.ts` searches every file of a database of its own before and after; `purge-command.test.ts` runs the command as a child process, once with nothing in the way and once under an open snapshot, where it exits with 1 and finishes when run again. Seen to fail, each broken once by hand: a plain `VACUUM`, statistics not renewed, statistics not rewritten, old rows not reported, a skipped table not named. Under the load of the full suite the first version reported the statistics as unfinished, because a transaction that began a moment before keeps the newest old rows; the clearing now waits up to 5 seconds. The time it takes on a large memory was not measured.
 
 ### FL-150: The customer support domain
 
