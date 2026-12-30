@@ -1,0 +1,16 @@
+{
+  "name": "kronomind-spike-purge-postgres",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Standalone spike: what a purge leaves in the files of a PostgreSQL 18 database, and which commands remove it. Not part of the workspace.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "spike": "node spike.mjs"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}
