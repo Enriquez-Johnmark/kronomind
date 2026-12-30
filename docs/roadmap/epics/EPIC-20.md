@@ -1,0 +1,353 @@
+# EPIC-20: Customer support on invented data
+
+| | |
+|---|---|
+| Status | Pending |
+| Phases | 6 |
+| Packages | `packages/core`, `packages/graph-rag`, `packages/maintenance`, `packages/storage`, `packages/adapters`, `apps/api`, `apps/mcp-server` |
+| Requirements | REQ-34 |
+
+Terms in bold are defined in [`GLOSSARY.md`](../../../GLOSSARY.md). Where another document disagrees with [`INTERFACES.md`](../../architecture/INTERFACES.md), `INTERFACES.md` wins.
+
+The second **domain adapter** of [EPIC-12](EPIC-12.md) for a new field of use, after healthcare. Planned with the owner in `grilling` rounds 1 to 5 of EPIC-12, from 2026-12-23 to 2026-12-30; the owner accepted every recommendation. **Every company, customer and document is invented**, and nothing here establishes that a deployment complies with any regulation.
+
+## Outcome
+
+A support desk's memory: what a customer's account is, what the company's **business policies** say, and what the current answer to a question is. A new answer replaces the old one at once; a change to a business policy waits for an **approver**. An answer an agent reports as wrong is withdrawn. When a customer asks to be erased, a person can **purge** their transcript on Postgres as well as on SQLite, and the command says what it could not remove.
+
+## What was decided
+
+| Decision | Where |
+|---|---|
+| A predicate may override its domain's **correction policy** | [ADR 0046](../../architecture/adr/0046-a-predicate-may-override-its-domains-correction-policy.md) |
+| The domain is `human_approval`; `works_at` and `has_answer` are `automatic`. Two customers or two accounts are then never merged without a person, and a predicate added later waits for a person until someone decides otherwise | Round 5, which changed an answer of round 3 |
+| One entity for each kind of business policy, and one for each question, so that the conflict key needs no qualifier | Rounds 3 and 4, as [ADR 0045](../../architecture/adr/0045-a-dose-is-a-fact-about-one-patients-use-of-one-medication.md) did for a dose |
+| A customer is named by customer number, never by personal name, because a purge leaves entity names (Q-84) | Round 5 |
+| Feedback comes from a caller, never from a customer. The support system decides whether a customer's report is worth passing on | Round 3 |
+| Purge stays a command a person runs, and gains Postgres. It is not a route of the API | Round 3 |
+| No new kind of source: articles and policies use the documents route, and a transcript is a text | Round 3 |
+
+## Scope
+
+- A correction policy per predicate (FL-146).
+- Feedback over the HTTP API (FL-147).
+- The GDPR articles on correction and erasure read in the official text, a spike on what a purge leaves in a Postgres database, and an ADR (FL-148).
+- The `purge` command on Postgres (FL-149).
+- The customer support domain (FL-150).
+- Five invented scenarios, run on both stores (FL-151), and a review of the epic.
+
+## Out of scope
+
+- Purging an entity's name (Q-84).
+- A route that purges, and feedback from a customer directly.
+- Tickets, products, product versions, plans and agents as entities: no scenario uses them yet.
+- Measuring a real model on support texts, which needs an API key (Q-98).
+- Maintenance jobs on Postgres ([ADR 0039](../../architecture/adr/0039-the-postgres-store-lives-in-packages-storage.md)).
+- Connectors to a ticket system.
+
+## Boundaries and constraints
+
+- **Only the adapter knows the domain** (REQ-31). No customer support name appears in `core`, `graph-rag` or a store.
+- **No schema change.** A domain is data in code, and purge changes rows as it does today.
+- **Writes go through one door** ([architecture rules](../../../.claude/rules/architecture.md)). Clearing old row versions is upkeep of the files, not a change to memory.
+- **Invented data only.**
+
+## Dependencies
+
+| Epic | Why |
+|---|---|
+| [EPIC-08](EPIC-08.md) | Feedback, proposals and purge |
+| [EPIC-10](EPIC-10.md) | The HTTP API and Postgres |
+| [EPIC-11](EPIC-11.md) | Approvers |
+| [EPIC-19](EPIC-19.md) | The documents route |
+
+## Success criteria
+
+- The five scenarios pass in replay on every check, on SQLite and on Postgres, with a staleness rate and a false invalidation rate of 0.
+- In one domain, a new answer supersedes the old one at once while a new refund policy waits for an approver.
+- After a purge on Postgres and the clearing that follows it, the purged text is in no file of the database, and the command names what it could not reach.
+- A search of `core`, `graph-rag` and the stores finds no customer support name outside test data.
+- `pnpm check` passes with and without a Postgres database.
+
+## Open decisions
+
+| Decision | What is known |
+|---|---|
+| How an entity's name is erased | Q-84. The domain names customers by number, but an instruction to a model is not a guarantee |
+| How well a real model reads support texts into this domain | Q-98. No API key was available, so the scenarios use answers written by hand |
+
+## Work items
+
+| ID | Title | Phase | Depends on | Status |
+|---|---|---|---|---|
+| FL-146 | A correction policy per predicate | 6 | None | Pending |
+| FL-147 | Feedback over the HTTP API | 6 | FL-146 | Pending |
+| FL-148 | Erasure read in the official text, and what a purge leaves in Postgres | 6 | None | Pending |
+| FL-149 | The purge command on Postgres | 6 | FL-148 | Pending |
+| FL-150 | The customer support domain | 6 | FL-146 | Pending |
+| FL-151 | Five invented support scenarios on both stores | 6 | FL-147, FL-149, FL-150 | Pending |
+
+### FL-146: A correction policy per predicate
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 6 |
+| Depends on | None |
+| Requirements | REQ-34 |
+| Components | `packages/core`, `packages/graph-rag`, `packages/maintenance` |
+
+**Objective.** One domain can correct some facts at once and have a person approve changes to others.
+
+**Background.** [ADR 0046](../../architecture/adr/0046-a-predicate-may-override-its-domains-correction-policy.md). The policy is read in six places today, each from `Domain.correctionPolicy`: `remember`, `changeFact`, `actOnFeedback`, `verifyAnchoredFacts`, `archiveUnusedFacts` and `findDuplicateEntities`.
+
+**Outcome.** A predicate definition may carry a `correctionPolicy`. Every decision about one fact follows its predicate; an entity merge follows the domain.
+
+**Scope.**
+- The optional field on `PredicateDefinitionSchema`, and one function in `core` that answers which policy applies to a predicate.
+- The five places that decide about one fact.
+
+**Non-goals.**
+- A policy per entity type or per source.
+- Any change to the two existing domains.
+
+**Functional requirements.**
+1. With no policy on the predicate, the domain's applies.
+2. With one, it applies to a conflict found by `remember`, a report through `changeFact`, feedback, a verification that contradicts a fact, and archiving, whichever way it differs from the domain's.
+3. One text that changes two facts under different policies applies the one and proposes the other.
+4. A merge follows the domain's policy.
+
+**Technical requirements.**
+- The five places call the function; none reads the two fields itself.
+
+**Constraints.**
+- `INTERFACES.md` shows the field, and `interfaces-parity.test.ts` holds it to the schema.
+
+**Acceptance criteria.**
+- [ ] A test in each of the five places shows the predicate's policy winning over the domain's, both ways.
+- [ ] A test shows one `remember` that supersedes one fact and proposes a change to another.
+- [ ] A test shows a merge following the domain when a predicate differs.
+
+**Validation.** `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+### FL-147: Feedback over the HTTP API
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 6 |
+| Depends on | FL-146 |
+| Requirements | REQ-34 |
+| Components | `apps/api`, `packages/transport-json` |
+
+**Objective.** A support system can report that a recalled fact was right, wrong or out of date.
+
+**Background.** Feedback exists through the MCP tool `give_feedback` only. A support desk is a server and uses the API.
+
+**Outcome.** `POST /n/:namespace/facts/:factId/feedback` does for a caller what the tool does for an agent.
+
+**Scope.**
+- The route, with the feedback responder in the API's dependencies.
+- The README of the API.
+
+**Non-goals.**
+- Feedback without a token, and any change to what feedback does.
+
+**Functional requirements.**
+1. The body is `{ signal, comment? }`, with the tool's limits. The answer is 201 with `feedback_id` and `follow_up`.
+2. A fact the caller may not read answers as one that does not exist, and nothing is recorded.
+3. The changes that follow name the caller in the fact's history.
+4. The comment is recorded under the fact's own access: a caller who may not read the fact cannot read the comment.
+
+**Technical requirements.**
+- The handler translates, calls `giveFeedback`, and translates back. The shape is shared with the MCP tool through `transport-json`.
+
+**Constraints.**
+- [ADR 0034](../../architecture/adr/0034-what-a-caller-sees-of-a-fact-it-may-read.md) and [ADR 0038](../../architecture/adr/0038-a-change-names-the-caller-it-was-made-for.md).
+
+**Acceptance criteria.**
+- [ ] Tests of the route cover each signal, the two policies, an unreadable fact, a missing fact and a body that is not valid.
+- [ ] The history of a fact retracted this way names the caller.
+
+**Validation.** `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+### FL-148: Erasure read in the official text, and what a purge leaves in Postgres
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 6 |
+| Depends on | None |
+| Requirements | REQ-34 |
+| Components | `docs/research`, `spikes/purge-postgres`, `docs/architecture/adr` |
+
+**Objective.** The purge on Postgres rests on what the regulation says and on what was measured, not on what is commonly believed.
+
+**Background.** Q-59 asks whether the GDPR articles match their mirrors. ADR 0012 measured what a purge leaves in a SQLite file; nobody has measured it for Postgres.
+
+**Outcome.** A research document on GDPR Art. 16, 17 and 19, a spike, and [ADR 0047](../../architecture/DECISIONS.md) on purge in Postgres.
+
+**Scope.**
+- The three articles, read in the Official Journal text.
+- A spike that searches the files of a database for a purged text after each step.
+- The ADR, with the list of what a purge does not reach.
+
+**Non-goals.**
+- Whether a purge satisfies Art. 17 (Q-64). That needs a professional.
+
+**Functional requirements.**
+1. The spike says where the text is after the purge, after `VACUUM`, after `VACUUM (FULL)`, and after the statistics are rebuilt.
+2. It says what a program can learn when old rows could not be removed.
+
+**Technical requirements.**
+- PostgreSQL 18, with the project's own migrations read unchanged.
+
+**Constraints.**
+- [Engineering principles](../../../.claude/rules/engineering-principles.md), "Accuracy".
+
+**Acceptance criteria.**
+- [ ] The spike runs with one command, and its README records the output.
+- [ ] Q-59 says what was read, and what was not.
+- [ ] The ADR is in `DECISIONS.md`.
+
+**Validation.** Running the spike.
+
+**Completion evidence.** The spike's output and the commits.
+
+### FL-149: The purge command on Postgres
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 6 |
+| Depends on | FL-148 |
+| Requirements | REQ-34 |
+| Components | `packages/storage`, `apps/mcp-server` |
+
+**Objective.** A person can purge a source of an API that runs on Postgres.
+
+**Background.** ADR 0047. The store already purges on Postgres, which the contract suite covers; the command refuses to open one.
+
+**Outcome.** `purge sources` and `purge source` work with `KRONOMIND_POSTGRES_URL`, and a purge is followed by the clearing ADR 0047 describes.
+
+**Scope.**
+- A function of `packages/storage` that clears what a purge leaves in the files of a Postgres schema, and says whether it finished.
+- The command, its messages and the README.
+
+**Non-goals.**
+- The write-ahead log, backups and standbys, which a client cannot reach. The command names them.
+- Maintenance or the MCP server on Postgres.
+
+**Functional requirements.**
+1. After a purge with no other transaction open, the text is in no file of the database.
+2. When another transaction keeps old rows, or a table is locked or may not be cleared, the command says so, says what to do, and exits with 1. The purge itself stands.
+3. Running the purge again on a purged source runs the clearing again.
+4. On success it says what it cannot reach.
+
+**Technical requirements.**
+- SQL stays in `packages/storage`. The command never prints the connection string.
+
+**Constraints.**
+- [ADR 0012](../../architecture/adr/0012-purge-is-the-one-exception.md), [ADR 0039](../../architecture/adr/0039-the-postgres-store-lives-in-packages-storage.md).
+
+**Acceptance criteria.**
+- [ ] A test on Postgres searches the files of the database for the purged text and finds it nowhere.
+- [ ] A test holds a snapshot open and sees the clearing reported as unfinished, then finished once it closes.
+- [ ] The command, run as a child process on Postgres, purges and reports.
+
+**Validation.** `pnpm check` with a Postgres database.
+
+**Completion evidence.** The commits and the `pnpm check` output with Postgres.
+
+### FL-150: The customer support domain
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 6 |
+| Depends on | FL-146 |
+| Requirements | REQ-34 |
+| Components | `packages/adapters`, `apps/api`, `apps/mcp-server` |
+
+**Objective.** A server can be started for customer support.
+
+**Background.** Rounds 3 to 5. The domain is data, as the two before it are.
+
+**Outcome.** `KRONOMIND_DOMAIN=customer_support` selects it, in the API and in the MCP server.
+
+**Scope.**
+- Entity types `customer`, `account`, `business_policy` and `question`.
+- Predicates, all single-valued: `works_at`, `has_terms` and `has_answer`.
+- Extraction instructions: a customer is named by customer number, and a date is taken only from what the text says of the event.
+
+**Non-goals.**
+- The research's other names, until a scenario uses them.
+
+**Functional requirements.**
+1. The domain is `human_approval`; `works_at` and `has_answer` are `automatic`; `has_terms` follows the domain.
+2. A new answer conflicts with the old one, and new refund terms never conflict with shipping terms.
+
+**Technical requirements.**
+- One module in `packages/adapters`.
+
+**Constraints.**
+- REQ-31.
+
+**Acceptance criteria.**
+- [ ] Tests cover the policy of each predicate and the two conflicts of requirement 2.
+- [ ] Both apps start with the domain, and refuse an unknown one with a message that lists it.
+
+**Validation.** `pnpm check`.
+
+**Completion evidence.** The commits and the `pnpm check` output.
+
+### FL-151: Five invented support scenarios on both stores
+
+| | |
+|---|---|
+| Status | Pending |
+| Phase | 6 |
+| Depends on | FL-147, FL-149, FL-150 |
+| Requirements | REQ-34 |
+| Components | `apps/mcp-server/evals`, `apps/api` |
+
+**Objective.** The adapter is shown to keep a support desk's memory true.
+
+**Background.** [`TESTING.md`](../../architecture/TESTING.md), the scenario format. EPIC-12 asks each adapter for a scenario set.
+
+**Outcome.** Five scenarios about Example Co, an invented company, in `apps/mcp-server/evals/scenarios-customer-support/`.
+
+**Scope.**
+1. A new version of the refund policy waits for an approver, and the old terms hold until then.
+2. An agent reports an answer as wrong, and it is retracted.
+3. A release note gives a new answer from a date, and the old answer holds before it.
+4. A customer moves to another account.
+5. A customer asks to be erased, and every fact taken only from their transcript is purged.
+- The steps `give_feedback` and `purge`, which the format does not have.
+
+**Non-goals.**
+- A real model's answers (Q-98). The scripted ones are written by hand and say so.
+
+**Functional requirements.**
+1. Each file starts with `# INVENTED DATA.`.
+2. A purge step names its source by the text's locator.
+3. The set reports a staleness rate and a false invalidation rate.
+
+**Technical requirements.**
+- The runner calls the use cases the server calls.
+
+**Constraints.**
+- [Testing rules](../../../.claude/rules/testing.md): a scenario asserts on memory.
+
+**Acceptance criteria.**
+- [ ] The five pass on SQLite, and on Postgres when a database is given.
+- [ ] Each fails when the rule it shows is broken by hand.
+- [ ] A search finds no customer support name in `core`, `graph-rag` or a store.
+
+**Validation.** `pnpm check` with and without Postgres.
+
+**Completion evidence.** The commits, the rates and the `pnpm check` output.

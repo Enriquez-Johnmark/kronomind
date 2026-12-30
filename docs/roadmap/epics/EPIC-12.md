@@ -10,7 +10,7 @@
 This epic is the overview of phase 6 and has no work items of its own. Each domain adapter is planned and built in an epic of its own. Brought up to date on 2026-12-30, after the `grilling` rounds 1 to 4 of this epic, in which the owner accepted every recommendation:
 
 - **Healthcare is built, on invented data only**, by [EPIC-13](EPIC-13.md) to [EPIC-17](EPIC-17.md) and [EPIC-19](EPIC-19.md). It is not ready for patient data; what is missing is under "Healthcare" below.
-- **Customer support and CRM is next**, as EPIC-20. Only that adapter is committed to. The order of the others is the research's forecast, and each is chosen when the one before it is done.
+- **Customer support and CRM is next**, as [EPIC-20](EPIC-20.md). Only that adapter is committed to. The order of the others is the research's forecast, and each is chosen when the one before it is done.
 - **Invented data only, in every domain**, as in healthcare. No adapter establishes that a deployment complies with anything, and its documentation says so.
 
 Terms are used as defined in [`GLOSSARY.md`](../../../GLOSSARY.md). A field of use is a **domain**, and the module that serves one is a **domain adapter**.
@@ -159,7 +159,7 @@ Regulations that bear on it: the HIPAA right to amend, 45 CFR 164.526 (R5), unde
 Needs from the core beyond phases 0 to 5:
 
 - Nothing new in kind. The research's verdict is "adapter alone, with one core dependency": purge of personal data, covering customer facts, transcripts and embeddings, which phase 2 provides.
-- A correction policy that differs by predicate inside one domain. The `Domain` type has one policy per domain today ([`INTERFACES.md`](../../architecture/INTERFACES.md)). Decided for EPIC-20: a predicate may override its domain's policy.
+- A correction policy that differs by predicate inside one domain. The `Domain` type has one policy per domain today ([`INTERFACES.md`](../../architecture/INTERFACES.md)). Decided for [EPIC-20](EPIC-20.md): a predicate may override its domain's policy.
 - Two things the research did not see, found in the code while planning EPIC-20: feedback can be given through the MCP server only, not over the HTTP API; and purge runs on SQLite only ([ADR 0039](../../architecture/adr/0039-the-postgres-store-lives-in-packages-storage.md)).
 
 Regulations that bear on it: GDPR Art. 16 and 17 (R1 to R3); the research names this as the domain with the most erasure requests in practice. SOC 2 and ISO/IEC 27001 (R18) are expected by business customers of a hosted service. The EU AI Act Annex III(5) (R15) covers credit scoring and insurance pricing, not ordinary support; its transparency duties for chatbots were not read (Q-60). Support in finance or health inherits those sectors' rules.
