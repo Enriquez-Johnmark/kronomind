@@ -23,7 +23,7 @@ The purge itself is the same on every store ([ADR 0012](0012-purge-is-the-one-ex
 
 - **The write-ahead log.** The text was still there after three segment switches with checkpoints. Old segments are "recycled or removed" ([WAL configuration](https://www.postgresql.org/docs/18/wal-configuration.html), read 2026-12-30), and a recycled one keeps its bytes until it is overwritten. No client command overwrites them.
 - **Archived write-ahead log, standbys, backups and copies** of the database. Each has its own life.
-- **The server's log**, when the server is set to log statements with their parameters.
+- **The server's log**, when the server is set to log statements: by default their parameters are then logged in full ([logging](https://www.postgresql.org/docs/18/runtime-config-logging.html), read 2026-12-30).
 - **Earlier versions kept by the file system or the storage device.**
 - **Entity names** (ADR 0012, question 7; Q-84), **what was sent to the LLM provider**, and **audit entries and identifiers**, as on SQLite.
 

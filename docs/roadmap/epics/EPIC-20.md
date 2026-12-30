@@ -82,7 +82,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 |---|---|---|---|---|
 | FL-146 | A correction policy per predicate | 6 | None | Completed |
 | FL-147 | Feedback over the HTTP API | 6 | FL-146 | Completed |
-| FL-148 | Erasure read in the official text, and what a purge leaves in Postgres | 6 | None | Pending |
+| FL-148 | Erasure read in the official text, and what a purge leaves in Postgres | 6 | None | Completed |
 | FL-149 | The purge command on Postgres | 6 | FL-148 | Pending |
 | FL-150 | The customer support domain | 6 | FL-146 | Pending |
 | FL-151 | Five invented support scenarios on both stores | 6 | FL-147, FL-149, FL-150 | Pending |
@@ -183,7 +183,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | None |
 | Requirements | REQ-34 |
@@ -193,7 +193,7 @@ A support desk's memory: what a customer's account is, what the company's **busi
 
 **Background.** Q-59 asks whether the GDPR articles match their mirrors. ADR 0012 measured what a purge leaves in a SQLite file; nobody has measured it for Postgres.
 
-**Outcome.** A research document on GDPR Art. 16, 17 and 19, a spike, and [ADR 0047](../../architecture/DECISIONS.md) on purge in Postgres.
+**Outcome.** A research document on GDPR Art. 16, 17 and 19, a spike, and [ADR 0047](../../architecture/adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md) on purge in Postgres.
 
 **Scope.**
 - The three articles, read in the Official Journal text.
@@ -214,13 +214,15 @@ A support desk's memory: what a customer's account is, what the company's **busi
 - [Engineering principles](../../../.claude/rules/engineering-principles.md), "Accuracy".
 
 **Acceptance criteria.**
-- [ ] The spike runs with one command, and its README records the output.
-- [ ] Q-59 says what was read, and what was not.
-- [ ] The ADR is in `DECISIONS.md`.
+- [x] The spike runs with one command, and its README records the output.
+- [x] Q-59 says what was read, and what was not.
+- [x] The ADR is in `DECISIONS.md`.
 
 **Validation.** Running the spike.
 
 **Completion evidence.** The spike's output and the commits.
+
+**Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64 with PostgreSQL 18.7. In `c251b32`, `86f55c2`, `19ec0a2`. The [spike's README](../../../spikes/purge-postgres/README.md) has the output. A plain `VACUUM` left the text in `fact`, its keyword index and the statistics, against what was assumed when this item was planned. The articles were read in the Official Journal text from the EU Publications Office ([correction-and-erasure.md](../../research/industries/correction-and-erasure.md)), and Q-59 says so. [ADR 0047](../../architecture/adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md).
 
 ### FL-149: The purge command on Postgres
 
