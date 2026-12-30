@@ -1,6 +1,9 @@
 import {
   type Annotation,
   canReadSource,
+  createNameFinder,
+  type NameMentions,
+  textsOfProposal,
   err,
   type FactWithSources,
   type MemoryStore,
@@ -112,15 +115,18 @@ function toAccessArray(access: ReadAccess): readonly string[] | null {
   return access === null ? null : access;
 }
 
+/** How many rows one page of the search of names reads. */
+const NAME_SEARCH_PAGE_SIZE = 1_000;
+
 const STATEMENTS = {
   entitiesByName: postgresStatement(
     'entities_by_name',
-    'SELECT id, namespace, type, name, created_at FROM entity WHERE namespace = @namespace AND name_key = @nameKey ORDER BY seq',
+    'SELECT id, namespace, type, name, created_at FROM entity WHERE namespace = @namespace AND name_key = @nameKey AND purged_at IS NULL ORDER BY seq',
   ),
   entitiesByNameAndType: postgresStatement(
     'entities_by_name_and_type',
     `SELECT id, namespace, type, name, created_at FROM entity
-     WHERE namespace = @namespace AND name_key = @nameKey AND type = @type`,
+     WHERE namespace = @namespace AND name_key = @nameKey AND type = @type AND purged_at IS NULL`,
   ),
   entitiesByIds: postgresStatement(
     'entities_by_ids',
@@ -198,6 +204,29 @@ const STATEMENTS = {
        SELECT fs.fact_id FROM fact_source fs WHERE fs.source_id = ANY (@sourceIds::text[]))
      ORDER BY f.created_at, f.seq`,
   ),
+  // For the search of names, which runs in this process so that both stores decide alike (ADR 0049).
+  // Paged, so that a large memory's texts are never all held at once.
+  unpurgedEntities: postgresStatement(
+    'unpurged_entities',
+    `SELECT id, namespace, type, name, created_at, seq AS row_order FROM entity
+     WHERE namespace = @namespace AND purged_at IS NULL AND seq > @after ORDER BY seq LIMIT @limit`,
+  ),
+  unpurgedFacts: postgresStatement(
+    'unpurged_facts',
+    `SELECT ${FACT_COLUMNS_LATEST}, f.seq AS row_order FROM fact f
+     WHERE f.namespace = @namespace AND f.purged_at IS NULL AND f.seq > @after ORDER BY f.seq LIMIT @limit`,
+  ),
+  unpurgedSources: postgresStatement(
+    'unpurged_sources',
+    `SELECT ${SOURCE_COLUMNS}, seq AS row_order FROM source
+     WHERE namespace = @namespace AND purged_at IS NULL AND seq > @after ORDER BY seq LIMIT @limit`,
+  ),
+  proposals: postgresStatement(
+    'proposals',
+    `SELECT id, namespace, stored_fact_id, kind, changed_at, new_fact, source_id, reason_code,
+            proposed_at, state, decided_at, seq AS row_order
+     FROM proposed_change WHERE namespace = @namespace AND seq > @after ORDER BY seq LIMIT @limit`,
+  ),
   sourcesByHash: postgresStatement(
     'sources_by_hash',
     `SELECT ${SOURCE_COLUMNS} FROM source WHERE namespace = @namespace AND content_hash = @contentHash
@@ -236,7 +265,7 @@ const STATEMENTS = {
   entityPage: postgresStatement(
     'entity_page',
     `SELECT id, namespace, type, name, created_at FROM entity
-     WHERE namespace = @namespace AND (@after::text IS NULL OR id COLLATE "C" > @after::text)
+     WHERE namespace = @namespace AND purged_at IS NULL AND (@after::text IS NULL OR id COLLATE "C" > @after::text)
      ORDER BY id COLLATE "C" LIMIT @limit`,
   ),
   unusedFacts: postgresStatement(
@@ -463,6 +492,49 @@ export function createPostgresReads(db: PostgresQueryable, embeddingModel: Embed
         access: toAccessArray(query.access),
       });
       return ok(await withSources(rows, query.namespace, query.access));
+    },
+
+    async findNameMentions(
+      query: Parameters<MemoryStore['findNameMentions']>[0],
+    ): Promise<Result<NameMentions>> {
+      const { namespace } = query;
+      const holdsName = createNameFinder(query.names);
+      const keepNamed = async <Row>(
+        statement: PostgresStatement,
+        textsOf: (row: Row) => readonly (string | null)[],
+      ): Promise<Row[]> => {
+        const kept: Row[] = [];
+        let after = 0;
+        for (;;) {
+          const page = await queryRows<Row & { readonly row_order: string | number }>(db, statement, {
+            namespace,
+            after,
+            limit: NAME_SEARCH_PAGE_SIZE,
+          });
+          kept.push(...page.filter((row) => textsOf(row).some((text) => text !== null && holdsName(text))));
+          const last = page.at(-1);
+          if (last === undefined || page.length < NAME_SEARCH_PAGE_SIZE) return kept;
+          after = Number(last.row_order);
+        }
+      };
+      const entities = await keepNamed<EntityRow>(STATEMENTS.unpurgedEntities, (row) => [row.name]);
+      const facts = await keepNamed<FactRow>(STATEMENTS.unpurgedFacts, (row) => [
+        row.statement,
+        row.object_value,
+      ]);
+      const sources = await keepNamed<SourceRow>(STATEMENTS.unpurgedSources, (row) => [
+        row.content,
+        row.locator,
+      ]);
+      const proposals = await keepNamed<ProposedChangeRow>(STATEMENTS.proposals, (row) =>
+        textsOfProposal(toProposedChange(row)),
+      );
+      return ok({
+        entities: entities.map(toEntity),
+        facts: await withSources(facts, namespace, null),
+        sources: sources.map(toSource),
+        proposals: proposals.map(toProposedChange),
+      });
     },
 
     async getSource(query: Parameters<MemoryStore['getSource']>[0]) {

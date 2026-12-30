@@ -79,7 +79,7 @@ export function createCommit(
     'SELECT 1 FROM entity WHERE namespace = ? AND type = ? AND name_key = ?',
   );
   const hasEntity = db.prepare<[string, string], unknown>(
-    'SELECT 1 FROM entity WHERE id = ? AND namespace = ?',
+    'SELECT 1 FROM entity WHERE id = ? AND namespace = ? AND purged_at IS NULL',
   );
   const hasSource = db.prepare<[string, string], unknown>(
     'SELECT 1 FROM source WHERE id = ? AND namespace = ?',
@@ -146,13 +146,25 @@ export function createCommit(
     source: db.prepare<[string, string], { readonly purged_at: string | null }>(
       'SELECT purged_at FROM source WHERE id = ? AND namespace = ?',
     ),
+    entity: db.prepare<[string, string], { readonly purged_at: string | null }>(
+      'SELECT purged_at FROM entity WHERE id = ? AND namespace = ?',
+    ),
   };
+  const selectUnpurgedFactsOfEntity = db.prepare<{ id: string }, { readonly id: string }>(
+    `SELECT id FROM fact WHERE (subject_entity_id = @id OR object_entity_id = @id) AND purged_at IS NULL
+     ORDER BY rowid`,
+  );
   // The triggers of the fourth migration permit exactly these two updates, and the fact's
   // keyword entry is removed by its trigger, with the old text.
   const purgeFact = db.prepare(
     `UPDATE fact SET statement = @marker,
        object_value = CASE WHEN object_value IS NULL THEN NULL ELSE @marker END, object_unit = NULL,
        purged_at = @purgedAt
+     WHERE id = @id AND namespace = @namespace AND purged_at IS NULL`,
+  );
+  // The twenty-first migration's trigger permits exactly this update: the key becomes one no name has.
+  const purgeEntity = db.prepare(
+    `UPDATE entity SET name = @marker, name_key = @marker || ' ' || id, purged_at = @purgedAt
      WHERE id = @id AND namespace = @namespace AND purged_at IS NULL`,
   );
   const removeVector = db.prepare('DELETE FROM fact_embedding WHERE fact_id = ?');
@@ -195,13 +207,16 @@ export function createCommit(
   const undoMerge = db.prepare(
     'UPDATE entity_merge SET undone_at = @undoneAt WHERE id = @id AND namespace = @namespace AND undone_at IS NULL',
   );
-  // A proposal's new fact quotes its source: its statement, and its value when the object is a
-  // value, become the marker when that source is purged (Q-85).
+  // A proposal's new fact quotes its source: its statement, its value when the object is a value,
+  // and the names of the entities it would create become the marker when that source is purged
+  // (Q-85, FL-154).
   const purgeProposalsOfSource = db.prepare(
-    `UPDATE proposed_change SET new_fact = CASE
-       WHEN json_extract(new_fact, '$.fact.object.kind') = 'value'
+    `UPDATE proposed_change SET new_fact = json_set(
+       CASE WHEN json_extract(new_fact, '$.fact.object.kind') = 'value'
          THEN json_set(new_fact, '$.fact.statement', @marker, '$.fact.object.value', @marker)
-       ELSE json_set(new_fact, '$.fact.statement', @marker) END
+         ELSE json_set(new_fact, '$.fact.statement', @marker) END,
+       '$.newEntities', json((SELECT json_group_array(json_set(e.value, '$.name', @marker))
+                              FROM json_each(new_fact, '$.newEntities') e)))
      WHERE source_id = @id AND namespace = @namespace AND new_fact IS NOT NULL`,
   );
   const insertProposal = db.prepare(
@@ -533,6 +548,18 @@ export function createCommit(
         if (targetKind === 'source') {
           purgeSource.run(values);
           purgeProposalsOfSource.run({ id: targetId, namespace, marker: PURGED_MARKER });
+          return null;
+        }
+        if (targetKind === 'entity') {
+          const remaining = selectUnpurgedFactsOfEntity.all({ id: targetId });
+          if (remaining.length > 0) {
+            refuse(
+              'conflict',
+              `The entity ${targetId} still has facts that are not purged. Purge it again.`,
+              { relatedFactIds: remaining.map((fact) => fact.id) },
+            );
+          }
+          purgeEntity.run(values);
           return null;
         }
         purgeFact.run(values);

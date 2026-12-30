@@ -61,6 +61,7 @@ export const AuditActionSchema = z.enum([
   'feedback.recorded',
   'source.purged',
   'fact.purged',
+  'entity.purged',
   'entity.merged',
   'entity.merge_undone',
   'fact.verified',

@@ -57,7 +57,7 @@ Completed on 2026-11-17. Each answer is labelled **confirmed** (run in the [purg
    - **Source.** `source_never_updated` is replaced by `source_changes_only_by_purge`, which permits one update: `purged_at` from `NULL` to a time, `content` to `[purged]` if it was set and `NULL` if not, `content_hash` and `locator` to `NULL`, and every other column unchanged.
    - **Vector.** `fact_embedding_removed_only_by_purge` lets a vector be deleted only when its fact is purged.
    - **Confirmed**: the spike's eight attempts outside these conditions were refused. They included editing a statement, purging with another text, purging an already purged fact, clearing a locator alone, purging a source while changing its kind, clearing its content to `NULL`, and deleting the vector of a fact that is not purged.
-7. **An entity name that is itself the sensitive value.** Not covered by `purgeContent`, which works from a source. An entity has no source link, and other facts may name it. A name that is a credential is refused at write time by the secret check of FL-022, which checks entity names. A personal name that must be erased needs a separate entity operation, not designed here. It is listed under "What purge does not remove" and in [open questions](../../research/OPEN-QUESTIONS.md), Q-84. **Unverified** whether any adapter will need it.
+7. **An entity name that is itself the sensitive value.** Not covered by `purgeContent`, which works from a source. An entity has no source link, and other facts may name it. A name that is a credential is refused at write time by the secret check of FL-022, which checks entity names. A personal name that must be erased needs a separate entity operation, not designed here (since designed in [ADR 0049](0049-an-entity-can-be-purged-by-name.md)). It is listed under "What purge does not remove" and in [open questions](../../research/OPEN-QUESTIONS.md), Q-84. **Unverified** whether any adapter will need it.
 8. **Freed pages.** The purge transaction is followed, on the same connection, by `VACUUM` and then `PRAGMA wal_checkpoint(TRUNCATE)`.
    - **Confirmed** in the spike: without them, the old page images were in the write-ahead log while the connection was open, and in the database file after it closed (runs A and B). With them, the bytes of both held no trace (run D).
    - `PRAGMA secure_delete` is not needed and not used: it does not reach the text that earlier invalidations left in freed space, and with `VACUUM` it adds nothing (runs B and E).
@@ -77,7 +77,7 @@ This is the list for a SQLite file. [ADR 0047](0047-a-purge-on-postgres-rewrites
 
 - **Backups and copies** of the database file made outside Factloom, and earlier versions kept by the file system or the storage device.
 - **The write-ahead log, while another connection reads.** If another process holds a read transaction when the purge runs, the checkpoint does not finish and old pages can stay in the log until it does. The command reports this; running it again when the server is stopped finishes it.
-- **Entity names** (question 7).
+- **Entity names** (question 7), unless the entity itself is purged ([ADR 0049](0049-an-entity-can-be-purged-by-name.md)).
 - **What was sent to the LLM provider** by `remember` before the purge, which is outside this database.
 - **Audit entries and identifiers.** They stay, by design, and hold no text.
 

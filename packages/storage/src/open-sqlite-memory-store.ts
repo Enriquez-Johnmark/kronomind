@@ -85,6 +85,7 @@ export function openSqliteMemoryStore(options: SqliteMemoryStoreOptions): Result
       listAuditEntries: (query) => read(() => ok(reads.listAuditEntries(query))),
       listFactsOfSources: (query) => read(() => ok(reads.listFactsOfSources(query))),
       findSourcesByContentHash: (query) => read(() => ok(reads.findSourcesByContentHash(query))),
+      findNameMentions: (query) => read(() => ok(reads.findNameMentions(query))),
       listFeedback: (query) => read(() => ok(reads.listFeedback(query))),
       listEntities: (query) => read(() => reads.listEntities(query)),
       listUnusedFacts: (query) => read(() => reads.listUnusedFacts(query)),

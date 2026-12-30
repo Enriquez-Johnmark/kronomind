@@ -10,7 +10,7 @@ A **purge** can have an entity as its target, in every **domain** and on every s
    - every fact, live or not, whose subject or object is the entity is purged, with the copies of it, its sources, the sources that explained a change to it, and the sources of proposals to change it;
    - of the other facts taken from a purged source, those whose statement or value holds one of the names are purged too.
 4. **A fact about someone else is kept**, when it does not hold a name, although the text it came from is gone. It is then an **orphaned fact**.
-5. **What is only listed:** every other entity, fact, source and proposal that holds one of the names, for the person to judge. A name is matched as whole words, whatever its case and spacing.
+5. **What is only listed:** every other entity, fact, source and proposal that holds one of the names, for the person to judge. A name is matched as whole words, whatever its case and spacing, and here also without its part in brackets, which only tells two people of one name apart.
 6. **The database holds the rule.** An entity row changes only by being purged once, and only when no unpurged fact names it. Its type, its identifier and its time of creation stay. A purged entity is found by no name, is never merged, and takes no new fact.
 7. **The command shows first.** Without `--confirm` it prints what it would erase, what it would keep from the same texts, and what else holds a name, and changes nothing.
 8. **The old name is cleared from the files** as [ADR 0047](0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md) describes, which on Postgres now covers the `entity` table.

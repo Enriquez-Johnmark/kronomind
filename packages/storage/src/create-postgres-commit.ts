@@ -90,7 +90,10 @@ const STATEMENTS = {
     'has_entity_named',
     'SELECT 1 FROM entity WHERE namespace = @namespace AND type = @type AND name_key = @nameKey',
   ),
-  hasEntity: commitStatement('has_entity', 'SELECT 1 FROM entity WHERE id = @id AND namespace = @namespace'),
+  hasEntity: commitStatement(
+    'has_entity',
+    'SELECT 1 FROM entity WHERE id = @id AND namespace = @namespace AND purged_at IS NULL',
+  ),
   hasSource: commitStatement('has_source', 'SELECT 1 FROM source WHERE id = @id AND namespace = @namespace'),
   hasFactSource: commitStatement(
     'has_fact_source',
@@ -175,15 +178,34 @@ const STATEMENTS = {
        content_hash = NULL, locator = NULL, purged_at = @purgedAt
      WHERE id = @id AND namespace = @namespace AND purged_at IS NULL`,
   ),
-  // A proposal's new fact quotes its source: its statement, and its value when the object is a
-  // value, become the marker when that source is purged (Q-85).
+  entityPurgedAt: commitStatement(
+    'entity_purged_at',
+    'SELECT purged_at FROM entity WHERE id = @id AND namespace = @namespace',
+  ),
+  unpurgedFactsOfEntity: commitStatement(
+    'unpurged_facts_of_entity',
+    `SELECT id FROM fact WHERE (subject_entity_id = @id OR object_entity_id = @id) AND purged_at IS NULL
+     ORDER BY seq`,
+  ),
+  // The twenty-first migration's trigger permits exactly this update: the key becomes one no name has.
+  purgeEntity: commitStatement(
+    'purge_entity',
+    `UPDATE entity SET name = @marker::text, name_key = @marker::text || ' ' || id, purged_at = @purgedAt
+     WHERE id = @id AND namespace = @namespace AND purged_at IS NULL`,
+  ),
+  // A proposal's new fact quotes its source: its statement, its value when the object is a value,
+  // and the names of the entities it would create become the marker when that source is purged
+  // (Q-85, FL-154).
   purgeProposalsOfSource: commitStatement(
     'purge_proposals_of_source',
-    `UPDATE proposed_change SET new_fact = CASE
-       WHEN new_fact #>> '{fact,object,kind}' = 'value'
+    `UPDATE proposed_change SET new_fact = jsonb_set(
+       CASE WHEN new_fact #>> '{fact,object,kind}' = 'value'
          THEN jsonb_set(jsonb_set(new_fact, '{fact,statement}', to_jsonb(@marker::text)),
                         '{fact,object,value}', to_jsonb(@marker::text))
-       ELSE jsonb_set(new_fact, '{fact,statement}', to_jsonb(@marker::text)) END
+         ELSE jsonb_set(new_fact, '{fact,statement}', to_jsonb(@marker::text)) END,
+       '{newEntities}',
+       (SELECT COALESCE(jsonb_agg(jsonb_set(e.entity, '{name}', to_jsonb(@marker::text)) ORDER BY e.place), '[]'::jsonb)
+        FROM jsonb_array_elements(new_fact -> 'newEntities') WITH ORDINALITY AS e(entity, place)))
      WHERE source_id = @id AND namespace = @namespace AND new_fact IS NOT NULL`,
   ),
   insertMerge: commitStatement(
@@ -284,6 +306,12 @@ const STATEMENTS = {
      VALUES (@namespace, @operationId, @operation, @action, @targetKind, @targetId,
              @trigger, @reasonCode, @sourceId, @detail::jsonb, @occurredAt)`,
   ),
+} as const;
+
+const PURGED_AT_OF_TARGET = {
+  source: STATEMENTS.sourcePurgedAt,
+  fact: STATEMENTS.factPurgedAt,
+  entity: STATEMENTS.entityPurgedAt,
 } as const;
 
 /**
@@ -723,7 +751,7 @@ async function applyChange(scope: CommitScope, change: Change): Promise<AuditEnt
     }
     case 'purge_content': {
       const { targetKind, targetId } = change;
-      const statement = targetKind === 'source' ? STATEMENTS.sourcePurgedAt : STATEMENTS.factPurgedAt;
+      const statement = PURGED_AT_OF_TARGET[targetKind];
       const [state] = await queryRows<{ purged_at: string | null }>(client, statement, {
         id: targetId,
         namespace,
@@ -739,6 +767,18 @@ async function applyChange(scope: CommitScope, change: Change): Promise<AuditEnt
           namespace,
           marker: PURGED_MARKER,
         });
+        return null;
+      }
+      if (targetKind === 'entity') {
+        const remaining = await queryRows<{ id: string }>(client, STATEMENTS.unpurgedFactsOfEntity, {
+          id: targetId,
+        });
+        if (remaining.length > 0) {
+          refuse('conflict', `The entity ${targetId} still has facts that are not purged. Purge it again.`, {
+            relatedFactIds: remaining.map((fact) => fact.id),
+          });
+        }
+        await runStatement(client, STATEMENTS.purgeEntity, values);
         return null;
       }
       await runStatement(client, STATEMENTS.purgeFact, values);

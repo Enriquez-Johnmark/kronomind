@@ -5,7 +5,7 @@ import { isPostgresSchemaName } from './is-postgres-schema-name.ts';
 import { type PostgresSchemaAddress, runOnPostgresConnection } from './run-on-postgres-connection.ts';
 
 /** The tables whose text or rows a purge replaces or deletes. */
-const PURGED_TABLES = ['source', 'fact', 'proposed_change', 'fact_embedding'] as const;
+const PURGED_TABLES = ['source', 'fact', 'entity', 'proposed_change', 'fact_embedding'] as const;
 /** The planner's statistics, which hold sample values of every column. */
 const STATISTICS_TABLE = 'pg_statistic';
 /** How long the clearing waits for a table another transaction uses. */
@@ -84,7 +84,7 @@ async function renewStatistics(client: pg.Client, table: string): Promise<Unfini
 /**
  * Removes what a purge leaves in the files of a Postgres database (ADR 0047): rewrites the tables a
  * purge touches with `VACUUM (FULL)`, since a plain `VACUUM` leaves the bytes of old rows, then
- * renews their statistics and rewrites those. Run it after `purgeContent`. Each table is locked
+ * renews their statistics and rewrites those. Run it after `purgeContent` or `purgeEntity`. Each table is locked
  * while it is rewritten. `unfinished` names every table that may still hold purged text, one line
  * per table, and is empty when none does; running this again continues. The write-ahead log,
  * backups and standbys are out of its reach.

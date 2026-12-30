@@ -42,14 +42,9 @@ type FactRow = {
 let db: Database.Database;
 
 function insertEntity(id: string, namespace: string, name: string): void {
-  db.prepare('INSERT INTO entity VALUES (?, ?, ?, ?, ?, ?)').run(
-    id,
-    namespace,
-    'repository',
-    name,
-    name,
-    NOW,
-  );
+  db.prepare(
+    'INSERT INTO entity (id, namespace, type, name, name_key, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run(id, namespace, 'repository', name, name, NOW);
 }
 
 function insertFact(row: FactRow, namespace = NAMESPACE): void {
@@ -225,7 +220,10 @@ describe('what the schema refuses', () => {
   });
 
   it('an entity, a source and a source link cannot be changed or deleted', () => {
-    expect(run("UPDATE entity SET name = 'x' WHERE id = 'e-repo'")).toThrow(/never changed/);
+    // Since the twenty-first migration, an entity changes only by a purge, which this update is not.
+    expect(run("UPDATE entity SET name = 'x' WHERE id = 'e-repo'")).toThrow(
+      /changes only by being purged once/,
+    );
     expect(run("DELETE FROM entity WHERE id = 'e-repo'")).toThrow(/never deleted/);
     // Since the fourth migration, a source changes only by a purge, which this update is not.
     expect(run("UPDATE source SET content = 'x' WHERE id = 's-1'")).toThrow(

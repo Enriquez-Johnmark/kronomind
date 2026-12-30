@@ -1,8 +1,9 @@
 import type { Change } from '../change-set.ts';
-import type { Fact, FactId, FactWithSources, Namespace, SourceId } from '../fact.ts';
+import type { FactId, FactWithSources, Namespace, SourceId } from '../fact.ts';
 import type { MemoryStore } from '../memory-store.ts';
 import type { OperationDeps } from '../operation-deps.ts';
 import { err, ok, type Result } from '../result.ts';
+import { PurgeReadFailed, readCopies, readExplainingSourceIds, unwrapRead } from './collect-purge-set.ts';
 import type { ChangeContext } from './operation-inputs.ts';
 
 export type PurgeContentInput = ChangeContext & { readonly sourceId: SourceId };
@@ -13,56 +14,6 @@ type PurgeSet = {
   readonly facts: readonly FactWithSources[];
   readonly explaining: readonly SourceId[];
 };
-
-const UNLIMITED = 10_000;
-
-function unwrap<Value>(result: Result<Value>): Value {
-  if (!result.ok) throw new PurgeReadFailed(result);
-  return result.value;
-}
-
-/** A failed read while the purge set is collected; turned back into its `Result`. */
-class PurgeReadFailed extends Error {
-  readonly result: Result<never>;
-  constructor(result: Result<never>) {
-    super('A read failed while the purge set was collected.');
-    this.result = result;
-  }
-}
-
-/** Whether two facts state the same thing: the same subject, predicate and object. */
-function isCopy(first: Fact, second: Fact): boolean {
-  return (
-    first.subjectEntityId === second.subjectEntityId &&
-    first.predicate === second.predicate &&
-    JSON.stringify(first.object) === JSON.stringify(second.object)
-  );
-}
-
-/** The facts linked to a fact by supersession in either direction. */
-async function readNeighbours(store: MemoryStore, namespace: Namespace, found: FactWithSources) {
-  const neighbours = [
-    ...unwrap(
-      await store.listFacts({
-        namespace,
-        subjectEntityId: null,
-        predicate: null,
-        touchingEntityIds: null,
-        supersededByFactId: found.fact.id,
-        time: 'all',
-        limit: UNLIMITED,
-        access: null,
-      }),
-    ),
-  ];
-  if (found.fact.supersededByFactId !== null) {
-    const next = unwrap(
-      await store.getFact({ namespace, factId: found.fact.supersededByFactId, access: null }),
-    );
-    if (next !== null) neighbours.push(next);
-  }
-  return neighbours;
-}
 
 /**
  * Collects the purge set of a source: it and every source with the same content hash; every
@@ -77,35 +28,28 @@ async function findPurgeSet(
 ): Promise<PurgeSet> {
   const sources = new Set<SourceId>([target.id]);
   if (target.contentHash !== null) {
-    for (const same of unwrap(
+    for (const same of unwrapRead(
       await store.findSourcesByContentHash({ namespace, contentHash: target.contentHash }),
     )) {
       sources.add(same.id);
     }
   }
   const facts = new Map<FactId, FactWithSources>();
-  for (const found of unwrap(await store.listFactsOfSources({ namespace, sourceIds: [...sources] }))) {
+  for (const found of unwrapRead(await store.listFactsOfSources({ namespace, sourceIds: [...sources] }))) {
     if (found.sources.every((source) => sources.has(source.id))) facts.set(found.fact.id, found);
   }
   const queue = [...facts.values()];
   for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-    for (const neighbour of await readNeighbours(store, namespace, next)) {
-      if (!facts.has(neighbour.fact.id) && isCopy(neighbour.fact, next.fact)) {
-        facts.set(neighbour.fact.id, neighbour);
-        queue.push(neighbour);
+    for (const copy of await readCopies(store, namespace, next)) {
+      if (!facts.has(copy.fact.id)) {
+        facts.set(copy.fact.id, copy);
+        queue.push(copy);
       }
     }
   }
   const explaining = new Set<SourceId>();
   for (const factId of facts.keys()) {
-    for (const entry of unwrap(
-      await store.listAuditEntries({ namespace, targetKind: 'fact', targetId: factId }),
-    )) {
-      if (entry.sourceId !== null) explaining.add(entry.sourceId);
-    }
-    for (const feedback of unwrap(await store.listFeedback({ namespace, factId }))) {
-      if (feedback.sourceId !== null) explaining.add(feedback.sourceId);
-    }
+    for (const id of await readExplainingSourceIds(store, namespace, factId)) explaining.add(id);
   }
   for (const id of sources) explaining.delete(id);
   return { sources: [...sources], facts: [...facts.values()], explaining: [...explaining] };
@@ -122,7 +66,7 @@ async function findPurgeSet(
  *
  * What this does not remove (ADR 0012, "What purge does not remove"): freed pages of the
  * database file and its write-ahead log until `clearFreedPages` of `@kronomind/storage` runs,
- * backups and copies of the file, entity names, and what was sent to the LLM provider.
+ * backups and copies of the file, entity names (`purgeEntity` does), and what was sent to the LLM provider.
  */
 export async function purgeContent(
   deps: Pick<OperationDeps, 'store' | 'now' | 'newId' | 'caller'>,
@@ -134,11 +78,11 @@ export async function purgeContent(
   let set: PurgeSet;
   const sourceStates = new Map<SourceId, boolean>();
   try {
-    const target = unwrap(await deps.store.getSource({ namespace, sourceId: input.sourceId }));
+    const target = unwrapRead(await deps.store.getSource({ namespace, sourceId: input.sourceId }));
     if (target === null) return err('not_found', `No source ${input.sourceId} in this namespace.`);
     set = await findPurgeSet(deps.store, namespace, target);
     for (const sourceId of [...set.sources, ...set.explaining]) {
-      const source = unwrap(await deps.store.getSource({ namespace, sourceId }));
+      const source = unwrapRead(await deps.store.getSource({ namespace, sourceId }));
       sourceStates.set(sourceId, source?.purgedAt !== null);
     }
   } catch (cause) {

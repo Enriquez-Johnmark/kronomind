@@ -17,6 +17,7 @@ import type { EntityMergeProposal } from './entity-merge-proposal.ts';
 import type { FactUsage } from './fact-usage.ts';
 import type { FactVerification } from './fact-verification.ts';
 import type { Feedback } from './feedback.ts';
+import { createNameFinder, textsOfProposal } from './find-names-in-text.ts';
 import type { MemoryStore } from './memory-store.ts';
 import type { ProposedChange } from './proposed-change.ts';
 import { err, type Failure, ok } from './result.ts';
@@ -39,6 +40,8 @@ type ConfidenceRow = { readonly factId: string; readonly confidence: number; rea
 /** Everything the store holds. A commit works on a copy and replaces this only if it succeeds. */
 type State = {
   readonly entities: Map<string, Entity>;
+  /** The entities whose name was purged (FL-154). Nothing finds or lists them. */
+  readonly purgedEntityIds: Set<string>;
   /** Namespace, type and normalised name, to the entity that holds them. */
   readonly entityKeys: Map<string, string>;
   readonly sources: Map<string, Source>;
@@ -69,6 +72,7 @@ type State = {
 function createEmptyState(): State {
   return {
     entities: new Map(),
+    purgedEntityIds: new Set(),
     entityKeys: new Map(),
     sources: new Map(),
     facts: new Map(),
@@ -91,6 +95,7 @@ function createEmptyState(): State {
 function copyState(state: State): State {
   return {
     entities: new Map(state.entities),
+    purgedEntityIds: new Set(state.purgedEntityIds),
     entityKeys: new Map(state.entityKeys),
     sources: new Map(state.sources),
     facts: new Map(state.facts),
@@ -107,6 +112,11 @@ function copyState(state: State): State {
     mergeProposals: [...state.mergeProposals],
     dimensions: state.dimensions,
   };
+}
+
+/** Whether a namespace has an entity that is not purged. */
+function isUsableEntity(state: State, namespace: Namespace, entityId: string): boolean {
+  return state.entities.get(entityId)?.namespace === namespace && !state.purgedEntityIds.has(entityId);
 }
 
 function entityKey(namespace: Namespace, type: string, name: string): string {
@@ -136,10 +146,11 @@ const ACTION_OF_CHANGE: {
   record_merge_proposal: 'proposal.recorded',
 };
 
+const PURGE_ACTION = { source: 'source.purged', fact: 'fact.purged', entity: 'entity.purged' } as const;
+
 /** What happened to the target of a change. A purge's action depends on what it purged. */
 function actionOf(change: Change): AuditAction {
-  if (change.kind === 'purge_content')
-    return change.targetKind === 'source' ? 'source.purged' : 'fact.purged';
+  if (change.kind === 'purge_content') return PURGE_ACTION[change.targetKind];
   if (change.kind === 'decide_proposal' || change.kind === 'decide_merge_proposal')
     return change.decision === 'approved' ? 'proposal.approved' : 'proposal.rejected';
   return ACTION_OF_CHANGE[change.kind];
@@ -372,7 +383,7 @@ function recordMerge(
   singleValuedPredicates: readonly string[],
 ): Failure | null {
   for (const entityId of [merge.fromEntityId, merge.intoEntityId]) {
-    if (draft.entities.get(entityId)?.namespace !== changeSet.namespace) {
+    if (!isUsableEntity(draft, changeSet.namespace, entityId)) {
       return err('not_found', `The entity ${entityId} does not exist.`);
     }
   }
@@ -493,11 +504,43 @@ function purgeSource(draft: State, changeSet: ChangeSet, sourceId: string): Fail
           statement: PURGED_MARKER,
           object: fact.object.kind === 'value' ? { kind: 'value', value: PURGED_MARKER } : fact.object,
         },
+        newEntities: proposal.newFact.newEntities.map((entity) => ({ ...entity, name: PURGED_MARKER })),
       },
     };
   });
   return null;
 }
+
+/**
+ * Replaces an entity's name with the marker (FL-154, ADR 0049), once every fact about it is purged.
+ * Its name is then free for another entity.
+ */
+function purgeEntityName(draft: State, changeSet: ChangeSet, entityId: string): Failure | null {
+  const entity = draft.entities.get(entityId);
+  if (entity === undefined || entity.namespace !== changeSet.namespace) {
+    return err('not_found', `The entity ${entityId} does not exist.`);
+  }
+  if (draft.purgedEntityIds.has(entityId)) {
+    return err('invalid_input', `The entity ${entityId} is already purged.`);
+  }
+  const remaining = [...draft.facts.values()].filter(
+    (fact) =>
+      fact.purgedAt === null &&
+      (fact.subjectEntityId === entityId ||
+        (fact.object.kind === 'entity' && fact.object.entityId === entityId)),
+  );
+  if (remaining.length > 0) {
+    return err('conflict', `The entity ${entityId} still has facts that are not purged. Purge it again.`, {
+      relatedFactIds: remaining.map((fact) => fact.id),
+    });
+  }
+  draft.entityKeys.delete(entityKey(entity.namespace, entity.type, entity.name));
+  draft.entities.set(entityId, { ...entity, name: PURGED_MARKER });
+  draft.purgedEntityIds.add(entityId);
+  return null;
+}
+
+const PURGE_OF_TARGET = { fact: purgeFact, source: purgeSource, entity: purgeEntityName } as const;
 
 /** The archiving of a fact in force, if any. */
 function findOpenArchive(state: State, factId: string): ArchiveRow | undefined {
@@ -511,7 +554,7 @@ function applyChange(draft: State, changeSet: ChangeSet, change: Change): Failur
     const fact = draft.facts.get(factId);
     return fact !== undefined && fact.namespace === namespace ? fact : undefined;
   };
-  const hasEntity = (entityId: string): boolean => draft.entities.get(entityId)?.namespace === namespace;
+  const hasEntity = (entityId: string): boolean => isUsableEntity(draft, namespace, entityId);
   const hasSource = (sourceId: string): boolean => draft.sources.get(sourceId)?.namespace === namespace;
 
   switch (change.kind) {
@@ -687,9 +730,7 @@ function applyChange(draft: State, changeSet: ChangeSet, change: Change): Failur
       return null;
     }
     case 'purge_content':
-      return change.targetKind === 'fact'
-        ? purgeFact(draft, changeSet, change.targetId)
-        : purgeSource(draft, changeSet, change.targetId);
+      return PURGE_OF_TARGET[change.targetKind](draft, changeSet, change.targetId);
     case 'record_proposal': {
       const { proposal } = change;
       if (draft.proposals.some((known) => known.id === proposal.id)) {
@@ -1000,7 +1041,7 @@ export function createInMemoryStore(): MemoryStore {
       const wanted = normaliseEntityName(query.name);
       const found = [...state.entities.values()].filter(
         (entity) =>
-          entity.namespace === query.namespace &&
+          isUsableEntity(state, query.namespace, entity.id) &&
           normaliseEntityName(entity.name) === wanted &&
           (query.type === null || entity.type === query.type),
       );
@@ -1134,6 +1175,37 @@ export function createInMemoryStore(): MemoryStore {
         (source) => source.namespace === query.namespace && source.contentHash === query.contentHash,
       );
       return Promise.resolve(ok(structuredClone(found)));
+    },
+
+    findNameMentions(query) {
+      const holdsName = createNameFinder(query.names);
+      const inNamespace = <Row extends { readonly namespace: string }>(rows: Iterable<Row>): Row[] =>
+        [...rows].filter((row) => row.namespace === query.namespace);
+      return Promise.resolve(
+        ok(
+          structuredClone({
+            entities: inNamespace(state.entities.values()).filter(
+              (entity) => !state.purgedEntityIds.has(entity.id) && holdsName(entity.name),
+            ),
+            facts: inNamespace(state.facts.values())
+              .filter(
+                (fact) =>
+                  fact.purgedAt === null &&
+                  (holdsName(fact.statement) ||
+                    (fact.object.kind === 'value' && holdsName(fact.object.value))),
+              )
+              .flatMap((fact) => withSources(fact, null, null) ?? []),
+            sources: inNamespace(state.sources.values()).filter(
+              (source) =>
+                source.purgedAt === null &&
+                [source.content, source.locator].some((text) => text !== null && holdsName(text)),
+            ),
+            proposals: inNamespace(state.proposals).filter((proposal) =>
+              textsOfProposal(proposal).some(holdsName),
+            ),
+          }),
+        ),
+      );
     },
 
     recordRead(record) {
@@ -1332,7 +1404,8 @@ export function createInMemoryStore(): MemoryStore {
       const page = [...state.entities.values()]
         .filter(
           (entity) =>
-            entity.namespace === query.namespace && (afterEntityId === null || entity.id > afterEntityId),
+            isUsableEntity(state, query.namespace, entity.id) &&
+            (afterEntityId === null || entity.id > afterEntityId),
         )
         .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
         .slice(0, query.limit);

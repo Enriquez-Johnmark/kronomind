@@ -8,6 +8,7 @@ import {
   type MemoryStore,
   proposeChange,
   purgeContent,
+  purgeEntity,
   recordFacts,
 } from '@kronomind/core';
 import pg from 'pg';
@@ -115,6 +116,63 @@ describe.skipIf(POSTGRES_TEST_URL === null)('clearPurgedPostgresRows', () => {
     expect(before).toEqual(
       expect.arrayContaining(['fact', 'fact_statement_tsv', 'pg_statistic', 'proposed_change', 'source']),
     );
+    expect(cleared).toEqual({ ok: true, value: { unfinished: [] } });
+    expect(await database.findInFiles(MARKER)).toEqual([]);
+  }, 30_000);
+
+  it('removes the name of a purged entity from every file of the database, its unique index included', async () => {
+    if (POSTGRES_TEST_URL === null) throw new Error('No Postgres database is given for the tests.');
+    const database = await createThrowawayPostgresDatabase(POSTGRES_TEST_URL);
+    databases.push(database);
+    const embedder = createFakeEmbedder();
+    const opened = await openPostgresMemoryStore({
+      connectionString: database.connectionString,
+      schema: SCHEMA,
+      embeddingModel: embedder.model,
+      embeddingDimensions: embedder.dimensions,
+    });
+    if (!opened.ok) throw new Error(opened.error.message);
+    const store = opened.value;
+    const deps = createTestDeps({ now: '2026-04-02', store, newId: () => randomUUID() });
+    const recorded = await recordFacts(deps, {
+      namespace: NAMESPACE,
+      trigger: 'agent',
+      reasonCode: 'stated',
+      source: { kind: 'agent_note', locator: null, version: null, content: MARKER, observedAt: deps.now() },
+      restatedFactIds: [],
+      drafts: [
+        {
+          fact: {
+            subjectEntityId: 'e-named',
+            predicate: 'uses_database_version',
+            object: { kind: 'value', value: 'none' },
+            statement: `${MARKER} runs none.`,
+            confidence: 1,
+            validFrom: null,
+            validTo: null,
+          },
+          newEntities: [{ id: 'e-named', type: 'repository', name: `Invented ${MARKER}` }],
+        },
+      ],
+    });
+    if (!recorded.ok) throw new Error(recorded.error.message);
+    await database.query('ANALYZE');
+    const purged = await purgeEntity(deps, {
+      namespace: NAMESPACE,
+      trigger: 'person',
+      reasonCode: 'erasure_requested',
+      entityId: 'e-named',
+    });
+    if (!purged.ok) throw new Error(purged.error.message);
+    await store.close();
+    const before = await database.findInFiles(MARKER);
+
+    const cleared = await clearPurgedPostgresRows({
+      connectionString: database.connectionString,
+      schema: SCHEMA,
+    });
+
+    expect(before).toEqual(expect.arrayContaining(['entity', 'entity_namespace_type_name_key_key']));
     expect(cleared).toEqual({ ok: true, value: { unfinished: [] } });
     expect(await database.findInFiles(MARKER)).toEqual([]);
   }, 30_000);

@@ -1,5 +1,8 @@
 import {
   canReadSource,
+  createNameFinder,
+  type NameMentions,
+  textsOfProposal,
   err,
   type FactWithSources,
   type MemoryStore,
@@ -129,6 +132,7 @@ export type SqliteReads = {
   readonly findSourcesByContentHash: (
     query: Parameters<MemoryStore['findSourcesByContentHash']>[0],
   ) => ReturnType<typeof toSource>[];
+  readonly findNameMentions: (query: Parameters<MemoryStore['findNameMentions']>[0]) => NameMentions;
   readonly listEntityMerges: (
     query: Parameters<MemoryStore['listEntityMerges']>[0],
   ) => ReturnType<typeof toEntityMerge>[];
@@ -197,10 +201,10 @@ ORDER BY f.rowid LIMIT @limit`;
  */
 export function createReads(db: Database, embeddingModel: EmbeddingModel): SqliteReads {
   const selectEntitiesByName = db.prepare<[string, string], EntityRow>(
-    'SELECT id, namespace, type, name, created_at FROM entity WHERE namespace = ? AND name_key = ? ORDER BY rowid',
+    'SELECT id, namespace, type, name, created_at FROM entity WHERE namespace = ? AND name_key = ? AND purged_at IS NULL ORDER BY rowid',
   );
   const selectEntitiesByNameAndType = db.prepare<[string, string, string], EntityRow>(
-    'SELECT id, namespace, type, name, created_at FROM entity WHERE namespace = ? AND name_key = ? AND type = ?',
+    'SELECT id, namespace, type, name, created_at FROM entity WHERE namespace = ? AND name_key = ? AND type = ? AND purged_at IS NULL',
   );
   const selectEntitiesByIds = db.prepare<[string, string], EntityRow>(
     `SELECT id, namespace, type, name, created_at FROM entity
@@ -264,6 +268,22 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
        SELECT fs.fact_id FROM fact_source fs WHERE fs.source_id IN (SELECT value FROM json_each(?)))
      ORDER BY f.created_at, f.rowid`,
   );
+  // For the search of names, which runs in this process so that both stores decide alike (ADR 0049).
+  const selectUnpurgedEntities = db.prepare<[string], EntityRow>(
+    `SELECT id, namespace, type, name, created_at FROM entity
+     WHERE namespace = ? AND purged_at IS NULL ORDER BY rowid`,
+  );
+  const selectUnpurgedFacts = db.prepare<[string], FactRow>(
+    `SELECT ${FACT_COLUMNS_LATEST} FROM fact f WHERE f.namespace = ? AND f.purged_at IS NULL ORDER BY f.rowid`,
+  );
+  const selectUnpurgedSources = db.prepare<[string], SourceRow>(
+    `SELECT ${SOURCE_COLUMNS} FROM source WHERE namespace = ? AND purged_at IS NULL ORDER BY rowid`,
+  );
+  const selectProposals = db.prepare<[string], ProposedChangeRow>(
+    `SELECT id, namespace, stored_fact_id, kind, changed_at, new_fact, source_id, reason_code,
+            proposed_at, state, decided_at
+     FROM proposed_change WHERE namespace = ? ORDER BY rowid`,
+  );
   const selectSourcesByHash = db.prepare<[string, string], SourceRow>(
     `SELECT ${SOURCE_COLUMNS} FROM source WHERE namespace = ? AND content_hash = ? ORDER BY created_at, rowid`,
   );
@@ -296,7 +316,8 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
   // Paged by identifier: SQLite orders by the primary key and stops at the limit.
   const selectEntityPage = db.prepare<{ namespace: string; after: string | null; limit: number }, EntityRow>(
     `SELECT id, namespace, type, name, created_at FROM entity
-     WHERE namespace = @namespace AND (@after IS NULL OR id > @after) ORDER BY id LIMIT @limit`,
+     WHERE namespace = @namespace AND purged_at IS NULL AND (@after IS NULL OR id > @after)
+     ORDER BY id LIMIT @limit`,
   );
   // Current, not archived, recorded before the date and not recalled since; nothing until usage
   // tracking began on or before the date (FL-073).
@@ -491,6 +512,33 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
 
     findSourcesByContentHash(query) {
       return selectSourcesByHash.all(query.namespace, query.contentHash).map(toSource);
+    },
+
+    findNameMentions(query) {
+      const holdsName = createNameFinder(query.names);
+      const keepNamed = <Row>(
+        rows: Iterable<Row>,
+        textsOf: (row: Row) => readonly (string | null)[],
+      ): Row[] => {
+        const kept: Row[] = [];
+        // Row by row, so that a large memory's texts are never all held at once.
+        for (const row of rows)
+          if (textsOf(row).some((text) => text !== null && holdsName(text))) kept.push(row);
+        return kept;
+      };
+      const { namespace } = query;
+      return {
+        entities: keepNamed(selectUnpurgedEntities.iterate(namespace), (row) => [row.name]).map(toEntity),
+        facts: withSources(
+          keepNamed(selectUnpurgedFacts.iterate(namespace), (row) => [row.statement, row.object_value]),
+          namespace,
+          null,
+        ),
+        sources: keepNamed(selectUnpurgedSources.iterate(namespace), (row) => [row.content, row.locator]).map(
+          toSource,
+        ),
+        proposals: keepNamed(selectProposals.all(namespace).map(toProposedChange), textsOfProposal),
+      };
     },
 
     listPendingProposals(query) {

@@ -136,6 +136,7 @@ type RefAuditAction =
   | 'feedback.recorded'
   | 'source.purged'
   | 'fact.purged'
+  | 'entity.purged'
   | 'entity.merged'
   | 'entity.merge_undone'
   | 'fact.verified'
@@ -213,7 +214,11 @@ type RefChange =
     }
   | { readonly kind: 'adjust_confidence'; readonly factId: RefFactId; readonly confidence: number }
   | { readonly kind: 'record_feedback'; readonly feedback: RefFeedback }
-  | { readonly kind: 'purge_content'; readonly targetKind: 'source' | 'fact'; readonly targetId: string }
+  | {
+      readonly kind: 'purge_content';
+      readonly targetKind: 'source' | 'fact' | 'entity';
+      readonly targetId: string;
+    }
   | {
       readonly kind: 'merge_entities';
       readonly merge: RefEntityMerge;
@@ -440,6 +445,14 @@ interface RefMemoryStore {
     readonly namespace: RefNamespace;
     readonly contentHash: string;
   }): Promise<Result<readonly RefSource[]>>;
+  findNameMentions(query: { readonly namespace: RefNamespace; readonly names: readonly string[] }): Promise<
+    Result<{
+      readonly entities: readonly RefEntity[];
+      readonly facts: readonly RefFactWithSources[];
+      readonly sources: readonly RefSource[];
+      readonly proposals: readonly RefProposedChange[];
+    }>
+  >;
   recordFactUsage(usage: {
     readonly namespace: RefNamespace;
     readonly factIds: readonly RefFactId[];

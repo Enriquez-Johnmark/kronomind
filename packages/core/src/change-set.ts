@@ -59,8 +59,8 @@ export const ChangeSchema = z.discriminatedUnion('kind', [
   z
     .strictObject({
       kind: z.literal('purge_content'),
-      /** A fact's text, or a source's content and locator, is replaced (ADR 0012). */
-      targetKind: z.enum(['source', 'fact']),
+      /** A fact's text, a source's content and locator, or an entity's name is replaced (ADR 0012, ADR 0049). */
+      targetKind: z.enum(['source', 'fact', 'entity']),
       targetId: z.string().min(1),
     })
     .readonly(),

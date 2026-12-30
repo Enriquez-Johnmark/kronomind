@@ -77,11 +77,16 @@ describe.skipIf(POSTGRES_TEST_URL === null)('openPostgresDatabase', () => {
       `SELECT number, name FROM "${schema}".schema_migration ORDER BY number`,
     );
 
-    expect(first.applied).toEqual(['0019_baseline.sql', '0020_add_caller_can_approve.sql']);
+    expect(first.applied).toEqual([
+      '0019_baseline.sql',
+      '0020_add_caller_can_approve.sql',
+      '0021_purge_entity.sql',
+    ]);
     expect(second.applied).toEqual([]);
     expect(recorded.rows).toEqual([
       { number: 19, name: 'baseline' },
       { number: 20, name: 'add_caller_can_approve' },
+      { number: 21, name: 'purge_entity' },
     ]);
   });
 
@@ -94,6 +99,7 @@ describe.skipIf(POSTGRES_TEST_URL === null)('openPostgresDatabase', () => {
     expect(both.flatMap((result) => (result.ok ? result.value.applied : []))).toEqual([
       '0019_baseline.sql',
       '0020_add_caller_can_approve.sql',
+      '0021_purge_entity.sql',
     ]);
   });
 
@@ -126,7 +132,7 @@ describe.skipIf(POSTGRES_TEST_URL === null)('openPostgresDatabase', () => {
 
   it.each([
     ['DELETE FROM entity', 'entities are never deleted'],
-    ["UPDATE entity SET name = 'other'", 'entities are never changed'],
+    ["UPDATE entity SET name = 'other'", 'an entity changes only by being purged once'],
     ['DELETE FROM source', 'sources are never deleted'],
     ["UPDATE source SET kind = 'file'", 'a source changes only by being purged once'],
     ['DELETE FROM fact', 'facts are never deleted'],

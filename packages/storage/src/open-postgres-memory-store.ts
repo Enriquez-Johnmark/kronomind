@@ -51,6 +51,7 @@ export async function openPostgresMemoryStore(
     listAuditEntries: (query) => read(() => reads.listAuditEntries(query)),
     listFactsOfSources: (query) => read(() => reads.listFactsOfSources(query)),
     findSourcesByContentHash: (query) => read(() => reads.findSourcesByContentHash(query)),
+    findNameMentions: (query) => read(() => reads.findNameMentions(query)),
     listFeedback: (query) => read(() => reads.listFeedback(query)),
     listEntities: (query) => read(() => reads.listEntities(query)),
     listUnusedFacts: (query) => read(() => reads.listUnusedFacts(query)),

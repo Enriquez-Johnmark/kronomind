@@ -2,7 +2,7 @@
 // table, the bytes of the file and its write-ahead log, the triggers, and the inventory that
 // keeps purge complete when a later migration adds a column.
 import { readFileSync } from 'node:fs';
-import { type Change, type MemoryStore, purgeContent } from '@kronomind/core';
+import { type Change, type MemoryStore, purgeContent, purgeEntity } from '@kronomind/core';
 import type Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { clearFreedPages } from './clear-freed-pages.ts';
@@ -32,6 +32,9 @@ const CONTENT_COLUMNS = [
   'fact_fts_idx.term',
   // A proposal's new fact holds a statement and a value from the source (FL-043).
   'proposed_change.new_fact',
+  // Removed by the purge of an entity, not by the purge of a source (FL-154, ADR 0049).
+  'entity.name',
+  'entity.name_key',
 ];
 const NOT_CONTENT_COLUMNS = [
   'audit_log.namespace',
@@ -48,10 +51,8 @@ const NOT_CONTENT_COLUMNS = [
   'entity.id',
   'entity.namespace',
   'entity.type',
-  // Entity names are not covered by purge (ADR 0012, "The phase 2 design", question 7; Q-84).
-  'entity.name',
-  'entity.name_key',
   'entity.created_at',
+  'entity.purged_at',
   'entity_merge.id',
   'entity_merge.namespace',
   'entity_merge.from_entity_id',
@@ -311,6 +312,35 @@ async function buildSecret(store: MemoryStore): Promise<void> {
   }
 }
 
+/** The timeline, and an entity whose name holds the marker, with one fact about it. */
+async function buildTeam(store: MemoryStore): Promise<void> {
+  await writeTimeline(store);
+  const recorded = await store.commit(
+    changeSet('op-team', '2026-05-01', [
+      {
+        kind: 'create_entity',
+        entity: {
+          id: 'e-team',
+          namespace: NAMESPACE,
+          type: 'team',
+          name: `Team ${MARKER}`,
+          createdAt: at('2026-05-01'),
+        },
+      },
+      { kind: 'record_source', source: source('s-team', '2026-05-01', `Team ${MARKER} owns it.`) },
+      recordFact(
+        fact('t-1', 'owns', 'it', {
+          subjectEntityId: 'e-team',
+          statement: `Team ${MARKER} owns it.`,
+          createdAt: at('2026-05-01'),
+        }),
+        { sourceIds: ['s-team'] },
+      ),
+    ]),
+  );
+  if (!recorded.ok) throw new Error(recorded.error.message);
+}
+
 async function purgeKey(store: MemoryStore) {
   let count = 0;
   const newId = (): string => {
@@ -362,6 +392,48 @@ describe('purge in SQLite', () => {
       expect(bytesContain(file, MARKER), file).toBe(false);
       expect(bytesContain(file, STATEMENT), file).toBe(false);
     }
+  });
+
+  it('leaves the name of a purged entity in no column and in no byte of the file or the log', async () => {
+    const { store, rows, path } = openOnFile();
+    await buildTeam(store);
+    expect(findMarker(rows)).toEqual(
+      expect.arrayContaining(['entity.name', 'entity.name_key', 'fact.statement']),
+    );
+
+    const purged = await purgeEntity(
+      { store, caller: null, now: () => at('2026-06-01'), newId: () => 'op-purge-team' },
+      { namespace: NAMESPACE, trigger: 'person', reasonCode: 'erasure_requested', entityId: 'e-team' },
+    );
+
+    if (!purged.ok) throw new Error(purged.error.message);
+    expect(findMarker(rows)).toEqual([]);
+    await store.close();
+    expect(clearFreedPages(path)).toEqual({ ok: true, value: { checkpointComplete: true } });
+    for (const file of [path, `${path}-wal`]) expect(bytesContain(file, MARKER), file).toBe(false);
+  });
+
+  it('refuses every other update of an entity, and its deletion', async () => {
+    const { store, path } = openOnFile();
+    await buildTeam(store);
+    const db = openConnection(path);
+    closeLater(() => db.close());
+    const purge = (id: string, extra = '') =>
+      `UPDATE entity SET name = '[purged]', name_key = '[purged] ' || id, purged_at = '2026-06-02T00:00:00.000Z'${extra} WHERE id = '${id}'`;
+    db.exec(`INSERT INTO entity (id, namespace, type, name, name_key, created_at)
+             VALUES ('e-free', 'repo:example', 'team', 'Free', 'free', '2026-06-01T00:00:00.000Z')`);
+
+    for (const sql of [
+      "UPDATE entity SET name = 'Other' WHERE id = 'e-free'",
+      "UPDATE entity SET name = '[purged]', name_key = '[purged] e-free' WHERE id = 'e-free'",
+      purge('e-free', ", type = 'person'"),
+      purge('e-team'),
+    ]) {
+      expect(() => db.exec(sql), sql).toThrow('an entity changes only by being purged once');
+    }
+    db.exec(purge('e-free'));
+    expect(() => db.exec(purge('e-free'))).toThrow('an entity changes only by being purged once');
+    expect(() => db.exec("DELETE FROM entity WHERE id = 'e-free'")).toThrow('entities are never deleted');
   });
 
   it('refuses an update of statement, object_value, content or locator outside the purge condition', async () => {

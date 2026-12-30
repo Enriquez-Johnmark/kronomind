@@ -24,10 +24,11 @@ const ACTION_OF_CHANGE: {
   record_merge_proposal: 'proposal.recorded',
 };
 
+const ACTION_OF_PURGE = { source: 'source.purged', fact: 'fact.purged', entity: 'entity.purged' } as const;
+
 /** What happened to the target of a change. A purge's action depends on what it purged. */
 function actionOf(change: Change): AuditAction {
-  if (change.kind === 'purge_content')
-    return change.targetKind === 'source' ? 'source.purged' : 'fact.purged';
+  if (change.kind === 'purge_content') return ACTION_OF_PURGE[change.targetKind];
   if (change.kind === 'decide_proposal' || change.kind === 'decide_merge_proposal')
     return change.decision === 'approved' ? 'proposal.approved' : 'proposal.rejected';
   return ACTION_OF_CHANGE[change.kind];

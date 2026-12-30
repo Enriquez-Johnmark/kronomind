@@ -25,7 +25,7 @@ The purge itself is the same on every store ([ADR 0012](0012-purge-is-the-one-ex
 - **Archived write-ahead log, standbys, backups and copies** of the database. Each has its own life.
 - **The server's log**, when the server is set to log statements: by default their parameters are then logged in full ([logging](https://www.postgresql.org/docs/18/runtime-config-logging.html), read 2026-12-30).
 - **Earlier versions kept by the file system or the storage device.**
-- **Entity names** (ADR 0012, question 7; Q-84), **what was sent to the LLM provider**, and **audit entries and identifiers**, as on SQLite.
+- **Entity names** (ADR 0012, question 7; Q-84), unless the entity itself is purged ([ADR 0049](0049-an-entity-can-be-purged-by-name.md)), **what was sent to the LLM provider**, and **audit entries and identifiers**, as on SQLite.
 
 Whoever runs the server must deal with the first four. Whether what remains is acceptable for a person's request to erase is a question for a professional (Q-64).
 

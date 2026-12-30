@@ -22,7 +22,7 @@ import type {
   TimeFilter,
   Timestamp,
 } from '@kronomind/core';
-import { parseDateInput, purgeContent } from '@kronomind/core';
+import { parseDateInput, purgeContent, purgeEntity } from '@kronomind/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 /** The groups of the suite. An adapter under construction turns them on one by one. */
@@ -2780,6 +2780,257 @@ function registerTimeReadsCommitAndRefusals(createStore: () => Promise<MemorySto
     const result = await purgeKey('2026-06-01', 'repo:other');
 
     expect(result.ok ? null : result.error.code).toBe('not_found');
+  });
+
+  // --- Purge of an entity (FL-154, ADR 0049) ---
+  // The fixture's repository "example" has every fact of the timeline. e-team is another entity,
+  // named in a fact, a source and a proposal, and has a fact of its own.
+  const TEAM = 'Zebra Crossing';
+  const buildTeam = async (): Promise<void> => {
+    const about = (id: string, statement: string, fields: Partial<Fact>): Change =>
+      recordFact(fact(id, `about_${id}`, 'x', { statement, createdAt: at('2026-06-01'), ...fields }), {
+        sourceIds: ['s-team'],
+        singleValued: false,
+      });
+    const recorded = await store.commit(
+      changeSet('op-team', '2026-06-01', [
+        { kind: 'create_entity', entity: { ...entity('e-team', TEAM, 'team'), createdAt: at('2026-06-01') } },
+        teamSource('s-team', `The ${TEAM} team owns it.`),
+        about('t-own', 'It meets on Monday.', { subjectEntityId: 'e-team' }),
+        about('t-link', 'Example is owned by the team.', { object: { kind: 'entity', entityId: 'e-team' } }),
+        about('t-named', `Example was built by ZEBRA  crossing.`, {}),
+        about('t-value', 'Example has an owner.', { object: { kind: 'value', value: `ask ${TEAM}` } }),
+        about('t-other', 'Example uses Zebra Crossings paint.', {}),
+      ]),
+    );
+    if (!recorded.ok) throw new Error(recorded.error.message);
+  };
+  const teamSource = (id: string, content: string, locator: string | null = null): Change => ({
+    kind: 'record_source',
+    source: { ...source(id, '2026-06-01', content), locator },
+  });
+  const purgeTargets = (operationId: string, ...targets: readonly ['fact' | 'source' | 'entity', string][]) =>
+    changeSet(
+      operationId,
+      '2026-06-05',
+      targets.map(([targetKind, targetId]) => ({ kind: 'purge_content', targetKind, targetId })),
+      { operation: 'purge', trigger: 'person', reasonCode: 'erasure_requested' },
+    );
+  const mentions = async (...names: readonly string[]) => {
+    const found = await store.findNameMentions({ namespace: NAMESPACE, names });
+    if (!found.ok) throw new Error(found.error.message);
+    return {
+      entities: found.value.entities.map(({ id }) => id),
+      facts: found.value.facts.map(({ fact }) => fact.id),
+      sources: found.value.sources.map(({ id }) => id),
+      proposals: found.value.proposals.map(({ id }) => id),
+    };
+  };
+
+  test('N1: every row that holds a name is found, whatever the case and spacing, and a longer word is not', async () => {
+    await buildTeam();
+    await store.commit(
+      changeSet('op-n1', '2026-06-02', [
+        teamSource('s-n1', 'Nothing here.', 'notes/zebra crossing.md'),
+        {
+          kind: 'record_proposal',
+          proposal: {
+            ...proposal('p-n1', '2026-06-02'),
+            sourceId: 's-n1',
+            newFact: {
+              fact: {
+                subjectEntityId: 'e-repo',
+                predicate: 'owned_by',
+                object: { kind: 'entity', entityId: 'planned' },
+                statement: 'Another team owns it.',
+                confidence: 1,
+                validFrom: null,
+                validTo: null,
+              },
+              newEntities: [{ id: 'planned', type: 'team', name: 'Zebra Crossing (North)' }],
+            },
+          },
+        },
+      ]),
+    );
+
+    expect(await mentions(TEAM)).toEqual({
+      entities: ['e-team'],
+      facts: ['t-named', 't-value'],
+      sources: ['s-team', 's-n1'],
+      proposals: ['p-n1'],
+    });
+    expect(await mentions('no such name', 'zebra crossing (north)')).toEqual({
+      entities: [],
+      facts: [],
+      sources: [],
+      proposals: ['p-n1'],
+    });
+    expect(await mentions()).toEqual({ entities: [], facts: [], sources: [], proposals: [] });
+  });
+  test('N2: purging the source of a proposal also removes the names of the entities it would create', async () => {
+    await buildTeam();
+    await store.commit(
+      changeSet('op-n2', '2026-06-02', [
+        teamSource('s-n2', 'Two teams.'),
+        {
+          kind: 'record_proposal',
+          proposal: {
+            ...proposal('p-n2', '2026-06-02'),
+            sourceId: 's-n2',
+            newFact: {
+              fact: {
+                subjectEntityId: 'planned-1',
+                predicate: 'works_with',
+                object: { kind: 'entity', entityId: 'planned-2' },
+                statement: 'They work together.',
+                confidence: 1,
+                validFrom: null,
+                validTo: null,
+              },
+              newEntities: [
+                { id: 'planned-1', type: 'team', name: 'North' },
+                { id: 'planned-2', type: 'team', name: 'South' },
+              ],
+            },
+          },
+        },
+      ]),
+    );
+
+    const purged = await store.commit(purgeTargets('op-n2p', ['source', 's-n2']));
+
+    expect(purged.ok).toBe(true);
+    const listed = await store.listProposalsOfFact({ namespace: NAMESPACE, factId: 'pg16' });
+    expect(listed.ok && listed.value.map(({ newFact }) => newFact?.newEntities)).toEqual([
+      [
+        { id: 'planned-1', type: 'team', name: '[purged]' },
+        { id: 'planned-2', type: 'team', name: '[purged]' },
+      ],
+    ]);
+  });
+  test('N3: an entity with a fact that is not purged is refused, whichever side of the fact it is on', async () => {
+    await buildTeam();
+
+    const before = await store.commit(purgeTargets('op-n3a', ['entity', 'e-team']));
+    const withSubject = await store.commit(purgeTargets('op-n3b', ['fact', 't-own'], ['entity', 'e-team']));
+
+    expect(before.ok ? null : [before.error.code, before.error.relatedFactIds]).toEqual([
+      'conflict',
+      ['t-own', 't-link'],
+    ]);
+    expect(withSubject.ok ? null : withSubject.error.code).toBe('conflict');
+    expect((await mentions(TEAM)).entities).toEqual(['e-team']);
+  });
+  test('N4: a purged entity is not found or listed, keeps its identifier in its facts, and is audited once', async () => {
+    await buildTeam();
+
+    const purged = await store.commit(
+      purgeTargets('op-n4', ['fact', 't-own'], ['fact', 't-link'], ['entity', 'e-team']),
+    );
+
+    expect(purged.ok).toBe(true);
+    expect((await mentions(TEAM, '[purged]')).entities).toEqual([]);
+    for (const name of [TEAM, '[purged]', '[purged] e-team']) {
+      expect(await store.findEntities({ namespace: NAMESPACE, name, type: null })).toEqual({
+        ok: true,
+        value: [],
+      });
+      expect(await store.findEntities({ namespace: NAMESPACE, name, type: 'team' })).toEqual({
+        ok: true,
+        value: [],
+      });
+    }
+    const listed = await store.listEntities({ namespace: NAMESPACE, afterEntityId: null, limit: 10 });
+    expect(listed.ok && listed.value.map(({ id }) => id)).toEqual(['e-repo']);
+    const read = await store.getFact({ namespace: NAMESPACE, factId: 't-own', access: null });
+    expect(read.ok && [read.value?.subject.id, read.value?.subject.name]).toEqual(['e-team', '[purged]']);
+    expect((await auditEntries(store, 'entity', 'e-team')).map((entry) => entry.action)).toEqual([
+      'entity.created',
+      'entity.purged',
+    ]);
+  });
+  test('N5: no fact, merge or merge proposal can name a purged entity, and it cannot be purged again', async () => {
+    await buildTeam();
+    await store.commit(purgeTargets('op-n5', ['fact', 't-own'], ['fact', 't-link'], ['entity', 'e-team']));
+    const link = { fromEntityId: 'e-team', intoEntityId: 'e-repo' };
+    const attempts: readonly [string, Change][] = [
+      [
+        'fact',
+        recordFact(fact('t-new', 'p', 'v', { subjectEntityId: 'e-team', createdAt: at('2026-06-06') })),
+      ],
+      [
+        'merge',
+        {
+          kind: 'merge_entities',
+          merge: { id: 'm-n5', namespace: NAMESPACE, ...link, mergedAt: at('2026-06-06'), undoneAt: null },
+          singleValuedPredicates: [],
+        },
+      ],
+      [
+        'proposal',
+        {
+          kind: 'record_merge_proposal',
+          proposal: {
+            id: 'mp-n5',
+            namespace: NAMESPACE,
+            ...link,
+            reasonCode: 'same_entity',
+            proposedAt: at('2026-06-06'),
+            state: 'pending',
+            decidedAt: null,
+          },
+        },
+      ],
+    ];
+    const codes = [];
+    for (const [name, change] of attempts) {
+      const result = await store.commit(changeSet(`op-n5-${name}`, '2026-06-06', [change]));
+      codes.push(result.ok ? 'ok' : result.error.code);
+    }
+    const again = await store.commit(purgeTargets('op-n5-again', ['entity', 'e-team']));
+    const missing = await store.commit(purgeTargets('op-n5-missing', ['entity', 'e-none']));
+
+    expect(codes).toEqual(['not_found', 'not_found', 'not_found']);
+    expect(again.ok ? null : again.error.code).toBe('invalid_input');
+    expect(missing.ok ? null : missing.error.code).toBe('not_found');
+  });
+  test('N6: the name of a purged entity can be recorded again as another entity, and purged again', async () => {
+    await buildTeam();
+    await store.commit(purgeTargets('op-n6', ['fact', 't-own'], ['fact', 't-link'], ['entity', 'e-team']));
+
+    const recorded = await store.commit(
+      changeSet('op-n6b', '2026-06-06', [
+        {
+          kind: 'create_entity',
+          entity: { ...entity('e-team-2', TEAM, 'team'), createdAt: at('2026-06-06') },
+        },
+      ]),
+    );
+    const purged = await store.commit(purgeTargets('op-n6c', ['entity', 'e-team-2']));
+
+    expect([recorded.ok, purged.ok]).toEqual([true, true]);
+  });
+  test('N7: purgeEntity leaves no text that names the entity, and only what is about something else', async () => {
+    await buildTeam();
+    let count = 0;
+    const result = await purgeEntity(
+      { store, caller: null, now: () => at('2026-06-05'), newId: () => `n7-${(count += 1)}` },
+      { namespace: NAMESPACE, trigger: 'person', reasonCode: 'erasure_requested', entityId: 'e-team' },
+    );
+
+    expect(result.ok && [...result.value.purgedFactIds].sort()).toEqual([
+      't-link',
+      't-named',
+      't-own',
+      't-value',
+    ]);
+    expect(await mentions(TEAM)).toEqual({ entities: [], facts: [], sources: [], proposals: [] });
+    const kept = await store.getFact({ namespace: NAMESPACE, factId: 't-other', access: null });
+    expect(kept.ok && [kept.value?.fact.purgedAt, kept.value?.sources[0]?.content]).toEqual([
+      null,
+      '[purged]',
+    ]);
   });
 
   // --- Usage (FL-055) ---

@@ -60,7 +60,7 @@ Each package exports only what another package needs. Everything else stays priv
 | Correction policy | `CorrectionPolicy` and `chooseCorrectionPolicy`, which says which policy applies to the facts of a predicate (FL-146, ADR 0046) |
 | Interfaces | `MemoryStore`, `LlmClient`, `Embedder` |
 | Fact operations, phase 1 | `recordFacts`, `invalidateFact`, `endFact`, `findConflictCandidates`, with `OperationDeps`, `ChangeContext`, `NewSource`, `NewEntity`, `NewFact`, `FactDraft` |
-| Fact operations, phase 2 | `reviseValidTime`, with `ReviseValidTimeInput` and `ValidTimeRevision`; `adjustConfidence`, with `AdjustConfidenceInput`; `recordFeedback`, with `RecordFeedbackInput`; `purgeContent`, with `PurgeContentInput`, and `PURGED_MARKER` |
+| Fact operations, phase 2 | `reviseValidTime`, with `ReviseValidTimeInput` and `ValidTimeRevision`; `adjustConfidence`, with `AdjustConfidenceInput`; `recordFeedback`, with `RecordFeedbackInput`; `purgeContent`, with `PurgeContentInput`, and `PURGED_MARKER`; since FL-154 `purgeEntity` and `planEntityPurge`, with `PurgeEntityInput`, `PlanEntityPurgeInput` and `EntityPurgePlan`; `createNameFinder`, `textsOfProposal` and `NameMentions`, so that every store finds a name in the same way |
 | Fact operations, phase 3 | `mergeEntities`, with `MergeEntitiesInput`, `undoEntityMerge`, with `UndoEntityMergeInput`, and `EntityMerge`; `FactUsage`, the usage that `MemoryStore.recordFactUsage` writes |
 | Conflict judge, phase 2 | `ConflictJudge`, `ConflictJudgeInput`, `ConflictVerdict`, `JUDGE_CANDIDATE_LIMIT` |
 | Feedback responder, phase 2 | `FeedbackResponder`, and `FeedbackFollowUp`, what it did (FL-060) |

@@ -273,6 +273,7 @@ export type AuditAction =
   | 'feedback.recorded'
   | 'source.purged'
   | 'fact.purged'
+  | 'entity.purged'
   | 'entity.merged'
   | 'entity.merge_undone'
   | 'fact.verified'
@@ -404,6 +405,17 @@ export interface MemoryStore {
     readonly namespace: Namespace;
     readonly contentHash: string;
   }): Promise<Result<readonly Source[]>>;
+
+  /**
+   * FL-154, ADR 0049, for the purge of an entity. Every row that is not purged and whose text holds
+   * one of the names, as whole words, whatever the case and the spacing: an entity's name, a fact's
+   * statement or value, a source's content or locator, and a proposal's new fact and the names of the
+   * entities it would create. `NameMentions` is these four lists.
+   */
+  findNameMentions(query: {
+    readonly namespace: Namespace;
+    readonly names: readonly string[];
+  }): Promise<Result<NameMentions>>;
 
   /**
    * Phase 3. Records that recall returned these facts: for each, the time and a count raised
@@ -605,8 +617,12 @@ export type Change =
   | { readonly kind: 'adjust_confidence'; readonly factId: FactId; readonly confidence: number }
   /** Phase 2. Changes no fact. The fact may be invalidated. */
   | { readonly kind: 'record_feedback'; readonly feedback: Feedback }
-  /** Phase 2. Replaces a fact's text, or a source's content and locator (ADR 0012). */
-  | { readonly kind: 'purge_content'; readonly targetKind: 'source' | 'fact'; readonly targetId: string }
+  /** Phase 2. Replaces a fact's text, a source's content and locator (ADR 0012), or an entity's name (ADR 0049). */
+  | {
+      readonly kind: 'purge_content';
+      readonly targetKind: 'source' | 'fact' | 'entity';
+      readonly targetId: string;
+    }
   /** Phase 3. Records that one entity is the same as another; no entity or fact is rewritten. */
   | {
       readonly kind: 'merge_entities';
@@ -915,7 +931,8 @@ export declare function purgeContent(
 - **`reviseValidTime`** exists for the case one fact at a time cannot express: moving the date of a succession means changing the end of one fact and the start of the next together. Each fact is invalidated and superseded by a copy with the new period, and the single-value rule is checked once, on the result. Each copy keeps the original's sources, gains the given one, and copies the original's vector, so the embedder is not called. `revisedFactIds` lists the copies in the order of the input. Errors: as `endFact`, and `invalid_input` for an empty list, a fact listed twice, or a period that does not end after it starts.
 - **`adjustConfidence` does not copy the fact.** It commits one `adjust_confidence` change under the operation `confidence_adjustment`, which appends a row to the `fact_confidence` table (fact, confidence, time), and reads return the latest confidence recorded at or before the known-at date; `getFact` and `listFacts` with `live` or `all` return the latest. `previousConfidence` is the confidence a read returned just before the call. A copy per adjustment would change the fact's identifier and its recorded date every time. Confidence changes on feedback or on a failed verification, never on a timer. Errors: `invalid_input`, `not_found`, `already_invalidated`, `storage_failed`.
 - **`recordFeedback` decides nothing.** Product 2 reads feedback and then calls `invalidateFact`, `endFact` or `adjustConfidence` under the correction policy of the fact's predicate. For a caller, a fact it may not read is `not_found` and nothing is recorded (FL-147). Errors: `invalid_input`, `not_found`, `storage_failed`.
-- **`purgeContent`** is designed in [ADR 0012](adr/0012-purge-is-the-one-exception.md), "The phase 2 design", proven by the [purge spike](../../spikes/purge/README.md), and built in FL-061; the names below are the ones it uses. It covers the target source and every source with the same content hash; every fact whose sources are all among them, and every copy of one, a copy being a fact linked by supersession with the same subject, predicate and object; and the content of every source that explained a change to those facts. Facts that came only from an explaining source are left, as orphaned facts. Purged text becomes `[purged]`, a source's locator and hash become `null`, the new fact of every proposal explained by a purged source has its statement, and its value when the object is a value, replaced by `[purged]` (FL-070, Q-85), a live purged fact is also invalidated, and its keyword and vector entries are removed. Names: the change kind `purge_content`, `{ kind: 'purge_content', targetKind: 'source' | 'fact', targetId }`; the operation `purge`; the actions `source.purged` and `fact.purged`; the reason codes `erasure_requested` and `secret_stored`; and `purgedAt: Timestamp | null` on `Fact` and `Source`. Purging what is already purged changes nothing and writes no audit entry. A purged fact keeps its row, read by `getFact` and `listFacts` with the marker; neither lane returns it, and `recall`'s graph lane leaves it out. What the purge leaves in the database's files is cleared afterwards by `@kronomind/storage`: `clearFreedPages` on SQLite, `clearPurgedPostgresRows` on Postgres ([ADR 0047](adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md)). Errors: `not_found`, `storage_failed`.
+- **`purgeContent`** is designed in [ADR 0012](adr/0012-purge-is-the-one-exception.md), "The phase 2 design", proven by the [purge spike](../../spikes/purge/README.md), and built in FL-061; the names below are the ones it uses. It covers the target source and every source with the same content hash; every fact whose sources are all among them, and every copy of one, a copy being a fact linked by supersession with the same subject, predicate and object; and the content of every source that explained a change to those facts. Facts that came only from an explaining source are left, as orphaned facts. Purged text becomes `[purged]`, a source's locator and hash become `null`, the new fact of every proposal explained by a purged source has its statement, and its value when the object is a value, replaced by `[purged]` (FL-070, Q-85), as are the names of the entities it would create (FL-154), a live purged fact is also invalidated, and its keyword and vector entries are removed. Names: the change kind `purge_content`, `{ kind: 'purge_content', targetKind: 'source' | 'fact' | 'entity', targetId }`; the operation `purge`; the actions `source.purged` and `fact.purged`; the reason codes `erasure_requested` and `secret_stored`; and `purgedAt: Timestamp | null` on `Fact` and `Source`. Purging what is already purged changes nothing and writes no audit entry. A purged fact keeps its row, read by `getFact` and `listFacts` with the marker; neither lane returns it, and `recall`'s graph lane leaves it out. What the purge leaves in the database's files is cleared afterwards by `@kronomind/storage`: `clearFreedPages` on SQLite, `clearPurgedPostgresRows` on Postgres ([ADR 0047](adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md)). Errors: `not_found`, `storage_failed`.
+- **`purgeEntity`** removes an entity's name and everything about it ([ADR 0049](adr/0049-an-entity-can-be-purged-by-name.md), FL-154), in one commit under the operation `purge`. It takes `entityId` and, optionally, `alsoNamed`, other names the texts use for it. It covers the entity and every one merged with it by a merge in force; every fact about them, live or not, with its copies; the sources of those facts, of what explained them, of the feedback on them and of the proposals to change them, and every source with the same content hash; and every other fact from those sources whose statement or value holds one of the names. Any other fact from them is kept, as an orphaned fact. The commit purges facts, then sources, then entities: a store refuses with `conflict` to purge an entity that still has a fact that is not purged, which happens when one was recorded in the meantime, and nothing is changed. A purged entity keeps its row and identifier, its name reads `[purged]`, and its audit entry has the action `entity.purged`. `findEntities` and `listEntities` leave it out, and a fact, a merge or a merge proposal that names it is refused with `not_found`, so the same name recorded later is another entity. **`planEntityPurge`** returns what `purgeEntity` would do, with the facts it would keep and everything else that holds one of the names (`findNameMentions`), and changes nothing. Errors of both: `not_found`, also for an entity that is already purged, `storage_failed`; of `purgeEntity` also `conflict`.
 
 Each phase 2 operation adds what it needs: a `Change` kind, an `Operation` name, `AuditAction` values and reason codes. `reviseValidTime` adds only the reason code `period_corrected`: it is made of `record_fact` and `invalidate_fact` changes, and its operation is the existing `revision`. Adding a kind does not change the existing ones.
 

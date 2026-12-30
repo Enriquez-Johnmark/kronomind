@@ -15,6 +15,7 @@ import type { EntityMerge } from './entity-merge.ts';
 import type { EntityMergeProposal } from './entity-merge-proposal.ts';
 import type { FactUsage } from './fact-usage.ts';
 import type { FactVerification } from './fact-verification.ts';
+import type { NameMentions } from './find-names-in-text.ts';
 import type { Feedback } from './feedback.ts';
 import type { ProposedChange } from './proposed-change.ts';
 import type { ReadAccess } from './read-access.ts';
@@ -30,7 +31,7 @@ export interface MemoryStore {
   /** Applies every change or none, checks the single-value rule, and writes one audit entry per change. */
   commit(changeSet: ChangeSet): Promise<Result<CommitReceipt>>;
 
-  /** Entities with this name, by exact match on the normalised name. One type, or every type. */
+  /** Entities with this name, by exact match on the normalised name. One type, or every type. None that is purged. */
   findEntities(query: {
     readonly namespace: Namespace;
     readonly name: string;
@@ -113,6 +114,16 @@ export interface MemoryStore {
     readonly namespace: Namespace;
     readonly contentHash: string;
   }): Promise<Result<readonly Source[]>>;
+
+  /**
+   * FL-154, ADR 0049, for the purge of an entity. Every row that is not purged and whose text holds
+   * one of the names, as `createNameFinder` finds them: an entity's name, a fact's statement or
+   * value, a source's content or locator, and what `textsOfProposal` gives of a proposal.
+   */
+  findNameMentions(query: {
+    readonly namespace: Namespace;
+    readonly names: readonly string[];
+  }): Promise<Result<NameMentions>>;
 
   /**
    * Phase 3. Records that recall returned these facts: for each, the time and a count raised
@@ -218,8 +229,8 @@ export interface MemoryStore {
   }): Promise<Result<readonly Feedback[]>>;
 
   /**
-   * Phase 3. The entities of a namespace as stored, merged ones included, in the order of their
-   * identifiers: those after `afterEntityId`, or from the first when it is null, up to `limit`.
+   * Phase 3. The entities of a namespace as stored, merged ones included and purged ones left out,
+   * in the order of their identifiers: those after `afterEntityId`, or from the first when it is null, up to `limit`.
    */
   listEntities(query: {
     readonly namespace: Namespace;
