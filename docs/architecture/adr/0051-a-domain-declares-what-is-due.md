@@ -1,6 +1,6 @@
 # A domain declares what is due, and the server's time zone decides when
 
-Status: proposed. The author wrote it while building EPIC-21, for the owner's review. The owner had agreed, in rounds 1 to 3, on a read-only tool that lists what is due, on a report of what is late, on one time zone setting, and that only this domain has the tool. Built as FL-157 and FL-159 in [EPIC-21](../../roadmap/epics/EPIC-21.md).
+Status: accepted, by the owner on 2026-12-30, after review. The author wrote it while building EPIC-21. The owner had agreed, in rounds 1 to 3, on a read-only tool that lists what is due, on a report of what is late, on one time zone setting, and that only this domain has the tool. Built as FL-157 and FL-159 in [EPIC-21](../../roadmap/epics/EPIC-21.md).
 
 1. **A domain may declare a due list**: the entity type that can be due, the predicate that holds its date, the predicate that holds its state, and the states in which it is finished. Everything generic reads this declaration, so `core` and `graph-rag` still know no domain (REQ-31).
 2. **The use case `listDue`** answers from current facts: each unfinished entity of that type due up to a day, and apart from them those with no date. An entity with no state is unfinished. It makes no LLM call and changes nothing.

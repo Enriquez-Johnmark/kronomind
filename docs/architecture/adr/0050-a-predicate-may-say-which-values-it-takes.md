@@ -1,6 +1,6 @@
 # A predicate may say which values it takes
 
-Status: proposed. The author wrote it while building EPIC-21, for the owner's review. The owner had agreed that a due date is a checked calendar date (round 1) and which states a promise and a deal have (round 2). Built as FL-156 in [EPIC-21](../../roadmap/epics/EPIC-21.md).
+Status: accepted, by the owner on 2026-12-30, after review. The author wrote it while building EPIC-21. The owner had agreed that a due date is a checked calendar date (round 1) and which states a promise and a deal have (round 2). Built as FL-156 in [EPIC-21](../../roadmap/epics/EPIC-21.md).
 
 A predicate definition gains an optional **value rule**. It is one of two:
 

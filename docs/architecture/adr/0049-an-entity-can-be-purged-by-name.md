@@ -1,6 +1,6 @@
 # An entity can be purged by name
 
-Status: proposed. The author wrote it while building EPIC-21, for the owner's review. The owner had agreed, in `grilling` rounds 1 to 3 for personal business memory, that Kronomind can erase a person's name, what goes with it, and that only a person can ask for it, with a command. Built as FL-154 and FL-155 in [EPIC-21](../../roadmap/epics/EPIC-21.md). It answers question 7 of [ADR 0012](0012-purge-is-the-one-exception.md) and Q-84.
+Status: accepted, by the owner on 2026-12-30, after review. The author wrote it while building EPIC-21. The owner had agreed, in `grilling` rounds 1 to 3 for personal business memory, that Kronomind can erase a person's name, what goes with it, and that only a person can ask for it, with a command. Built as FL-154 and FL-155 in [EPIC-21](../../roadmap/epics/EPIC-21.md). It answers question 7 of [ADR 0012](0012-purge-is-the-one-exception.md) and Q-84.
 
 A **purge** can have an entity as its target, in every **domain** and on every store. It replaces the entity's name with the marker `[purged]`, once, and it takes everything Kronomind knows about that entity with it.
 
