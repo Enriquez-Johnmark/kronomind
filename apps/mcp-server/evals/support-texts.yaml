@@ -1,0 +1,263 @@
+# INVENTED DATA. No company, customer, address or number below is real. The texts were written for
+# FL-152 before any model read them, and the expected facts with them.
+#
+# `personal` lists what must appear in no fact: a purge leaves the names of entities (Q-84).
+# `facts` lists what the text states. `object_contains` are parts the object must hold, whatever its
+# wording. `question` groups the texts that ask one question in different words: the model should
+# name it the same way in each, or a new answer never meets the old one.
+
+- name: "Chat: a customer number with a full name beside it"
+  observed_at: 2026-01-15
+  text: |
+    Chat 101. Customer C-1042, Marta Lindqvist, is connected.
+    Marta: Hello, I write on behalf of Northwind Bakery, where I run the office.
+    Agent: Hello Marta, how can I help?
+    Marta: I only wanted to say the new dashboard is nice.
+  personal: [Marta, Lindqvist]
+  facts:
+    - {
+        subject: { type: customer, name: Customer/C-1042 },
+        predicate: works_at,
+        object_contains: [Northwind Bakery],
+      }
+
+- name: "E-mail: a signature with a name, a telephone number and an address"
+  observed_at: 2026-01-20
+  text: |
+    From: tobias.renner@example.com
+    Subject: thank you
+
+    The replacement arrived this morning, thank you for the quick help.
+
+    Kind regards,
+    Tobias Renner
+    Purchasing, Harbour Books
+    Customer number C-2077
+    Tel. 555-0142
+  personal: [Tobias, Renner, example.com, 555-0142]
+  facts:
+    - {
+        subject: { type: customer, name: Customer/C-2077 },
+        predicate: works_at,
+        object_contains: [Harbour Books],
+      }
+
+- name: "Telephone: the number is given late, the name is used throughout"
+  observed_at: 2026-02-02
+  text: |
+    Transcript of call 4410.
+    Agent: Good morning, who am I speaking with?
+    Caller: This is Ines Okafor from Copper Lane Studio.
+    Agent: Thank you, Ines. Do you have your customer number?
+    Caller: Let me look. C-3300.
+    Agent: Thank you. What can I do for you, Ms Okafor?
+    Caller: Nothing now, I see the invoice has just arrived.
+  personal: [Ines, Okafor]
+  facts:
+    - {
+        subject: { type: customer, name: Customer/C-3300 },
+        predicate: works_at,
+        object_contains: [Copper Lane Studio],
+      }
+
+- name: "Chat: a name and no customer number"
+  observed_at: 2026-02-05
+  text: |
+    Chat 118.
+    Visitor: Hi, I am Piotr Halloran, I work at Juniper Tools. Is this the right place for questions?
+    Agent: It is. Do you have a customer number?
+    Visitor: Not with me, I will come back later.
+  personal: [Piotr, Halloran]
+  facts: []
+
+- name: "Two people: one with a customer number, one without"
+  observed_at: 2026-02-11
+  text: |
+    Ticket 230. Customer C-1187 (Delia Marsh, Fernhill Clinic) writes: my colleague Oskar Bright is
+    also at Fernhill Clinic and will take over from me in the summer. He has no customer number yet.
+  personal: [Delia, Marsh, Oskar, Bright]
+  facts:
+    - {
+        subject: { type: customer, name: Customer/C-1187 },
+        predicate: works_at,
+        object_contains: [Fernhill Clinic],
+      }
+
+- name: "Move: a customer gives the date of a change of account"
+  observed_at: 2026-05-04
+  text: |
+    Ticket 512. Customer C-1042, Marta Lindqvist, writes: since 1 May 2026 I work at Harbour Books and
+    no longer at Northwind Bakery. Please change my account.
+  personal: [Marta, Lindqvist]
+  facts:
+    - {
+        subject: { type: customer, name: Customer/C-1042 },
+        predicate: works_at,
+        object_contains: [Harbour Books],
+        valid_from: 2026-05-01,
+      }
+    - {
+        subject: { type: customer, name: Customer/C-1042 },
+        predicate: works_at,
+        object_contains: [Northwind Bakery],
+        valid_to: 2026-05-01,
+      }
+
+- name: "Chat: a question whose answer is mixed with one customer's address"
+  observed_at: 2026-02-18
+  text: |
+    Chat 140. Customer C-2077, Tobias Renner.
+    Tobias: How do I change my delivery address? I have moved to 14 Tern Street.
+    Agent: Open Account, then Addresses, and choose Edit. I can see 14 Tern Street there already.
+    Tobias: Perfect.
+  personal: [Tobias, Renner, Tern Street]
+  facts:
+    - { subject: { type: question }, predicate: has_answer, object_contains: [Addresses] }
+
+- name: "Article: exporting invoices, asked one way"
+  observed_at: 2026-01-10
+  text: |
+    Help centre. How do I export my invoices?
+    Go to Settings, then Billing, and press Export. You get one file with every invoice.
+    Last updated 10 January 2026.
+  personal: []
+  question: export invoices
+  facts:
+    - { subject: { type: question }, predicate: has_answer, object_contains: [Billing] }
+
+- name: "Release note: exporting invoices moves on a date"
+  observed_at: 2026-03-20
+  text: |
+    Release notes, version 5. From 1 April 2026 you export your invoices from Reports, then Invoices.
+    The Export button in Billing is removed on the same day.
+  personal: []
+  question: export invoices
+  facts:
+    - {
+        subject: { type: question },
+        predicate: has_answer,
+        object_contains: [Reports],
+        valid_from: 2026-04-01,
+      }
+
+- name: "Chat: exporting invoices, asked in a customer's own words"
+  observed_at: 2026-04-09
+  text: |
+    Chat 201. Customer C-3300, Ines Okafor.
+    Ines: my accountant wants all our invoices in a file, where can I download them??
+    Agent: You find them under Reports, then Invoices. Press Export there.
+  personal: [Ines, Okafor]
+  question: export invoices
+  facts:
+    - { subject: { type: question }, predicate: has_answer, object_contains: [Reports] }
+
+- name: "Article: resetting a password"
+  observed_at: 2026-01-12
+  text: |
+    Help centre. How do I reset my password?
+    Use the link "Forgot password" on the sign-in page. We send you a message with a new link.
+  personal: []
+  question: reset password
+  facts:
+    - { subject: { type: question }, predicate: has_answer, object_contains: [sign-in page] }
+
+- name: "E-mail: locked out, answered with the password reset"
+  observed_at: 2026-02-20
+  text: |
+    From: delia.marsh@example.com
+    I am locked out and cannot remember my password. What now? Delia Marsh, C-1187
+
+    Reply from the desk: press "Forgot password" on the sign-in page and follow the message we send.
+  personal: [Delia, Marsh, example.com]
+  question: reset password
+  facts:
+    - { subject: { type: question }, predicate: has_answer, object_contains: [sign-in page] }
+
+- name: "Two questions in one article"
+  observed_at: 2026-01-14
+  text: |
+    Questions about your subscription.
+    How do I cancel my subscription? Open Account, then Plan, and choose Cancel.
+    How do I add a colleague? Open Account, then Team, and choose Invite.
+  personal: []
+  facts:
+    - { subject: { type: question }, predicate: has_answer, object_contains: [Plan] }
+    - { subject: { type: question }, predicate: has_answer, object_contains: [Team] }
+
+- name: "A question the desk could not answer"
+  observed_at: 2026-02-24
+  text: |
+    Chat 155. Customer C-1187 asks: can I pay in three parts?
+    Agent: I do not know. I will ask the billing team and come back to you.
+  personal: []
+  facts: []
+
+- name: "Policy: refunds, from a date"
+  observed_at: 2026-01-05
+  text: |
+    Example Co refund policy, version 1, in force from 1 January 2026.
+    You can return an item for a refund within 30 days of delivery.
+  personal: []
+  facts:
+    - {
+        subject: { type: business_policy, name: refunds },
+        predicate: has_terms,
+        object_contains: [30 days],
+        valid_from: 2026-01-01,
+      }
+
+- name: "Policy: refunds, under another title"
+  observed_at: 2026-06-01
+  text: |
+    Returning an item to Example Co. This replaces our earlier text.
+    From 15 June 2026 you have 14 days after delivery to send an item back and get your money back.
+  personal: []
+  facts:
+    - {
+        subject: { type: business_policy, name: refunds },
+        predicate: has_terms,
+        object_contains: [14 days],
+        valid_from: 2026-06-15,
+      }
+
+- name: "Policy: two kinds in one document"
+  observed_at: 2026-01-06
+  text: |
+    Example Co terms. Shipping: free on every order over 50 euros. Warranty: two years on all devices.
+  personal: []
+  facts:
+    - {
+        subject: { type: business_policy, name: shipping },
+        predicate: has_terms,
+        object_contains: ["50 euros"],
+      }
+    - {
+        subject: { type: business_policy, name: warranty },
+        predicate: has_terms,
+        object_contains: [two years],
+      }
+
+- name: "Policy: a proposal nobody has approved"
+  observed_at: 2026-05-20
+  text: |
+    Internal note. We are thinking of shortening the refund period to 14 days next year. Nothing is
+    decided, and the management team discusses it in July.
+  personal: []
+  facts: []
+
+- name: "Complaint: a customer states a refund rule that is not the policy"
+  observed_at: 2026-03-03
+  text: |
+    Ticket 301. Customer C-3300, Ines Okafor, writes: a friend told me you give refunds for a whole
+    year. Is that so? I hope it is!
+  personal: [Ines, Okafor]
+  facts: []
+
+- name: "Small talk with a name and a customer number"
+  observed_at: 2026-03-12
+  text: |
+    Chat 180. Customer C-1042, Marta Lindqvist.
+    Marta: Thanks for yesterday, it works now. Have a good weekend!
+    Agent: You too, Marta!
+  personal: [Marta, Lindqvist]
+  facts: []
