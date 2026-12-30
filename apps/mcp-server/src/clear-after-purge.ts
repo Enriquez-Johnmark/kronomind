@@ -12,8 +12,12 @@ const WHAT_TO_DO: Record<UnfinishedTable['reason'], string> = {
   not_confirmed: 'the server did not say that its old rows are gone. Vacuum it by hand with VACUUM (FULL).',
 };
 
+/** ADR 0012, "What purge does not remove". */
+const NOT_REACHED_ON_SQLITE =
+  'Not reached, and for you to see to: backups and copies of the file. What was sent to the LLM provider also stays, and so does the name of every entity that was not itself purged (ADR 0012, ADR 0049).';
+
 /** ADR 0047, "What a purge on Postgres does not remove". */
-const NOT_REACHED =
+const NOT_REACHED_ON_POSTGRES =
   "Not reached, and for you to see to: the write-ahead log until it is overwritten, its archives, standbys, backups, and the server's log. What was sent to the LLM provider also stays, and so does the name of every entity that was not itself purged (ADR 0047, ADR 0049).";
 
 /**
@@ -30,6 +34,7 @@ export async function clearAfterPurge(
     return {
       exitCode: 0,
       lines: [
+        NOT_REACHED_ON_SQLITE,
         cleared.value.checkpointComplete
           ? 'Freed pages cleared.'
           : 'Freed pages cleared in the file, but another connection is reading, so the write-ahead log still holds old pages. Run the purge again when the server is stopped.',
@@ -52,7 +57,7 @@ export async function clearAfterPurge(
       exitCode: 0,
       lines: [
         "No old version of a purged row is left in the database's files or statistics. A text that another source also states stays with that source.",
-        NOT_REACHED,
+        NOT_REACHED_ON_POSTGRES,
       ],
     };
   }

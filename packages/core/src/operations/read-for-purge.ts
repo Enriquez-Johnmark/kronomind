@@ -4,7 +4,8 @@ import type { Fact, FactId, FactWithSources, Namespace, SourceId } from '../fact
 import type { MemoryStore } from '../memory-store.ts';
 import type { Result } from '../result.ts';
 
-const UNLIMITED = 10_000;
+/** A cut-off list would leave facts behind, so the limit is one no memory reaches. */
+export const EVERY_FACT = 2_147_483_647;
 
 /** A failed read while a purge set is collected; turned back into its `Result`. */
 export class PurgeReadFailed extends Error {
@@ -33,8 +34,7 @@ function isCopy(first: Fact, second: Fact): boolean {
 /** The copies of a fact linked to it by one supersession, in either direction. */
 export async function readCopies(
   store: MemoryStore,
-  namespace: Namespace,
-  { fact }: FactWithSources,
+  { namespace, fact }: { readonly namespace: Namespace; readonly fact: Fact },
 ): Promise<FactWithSources[]> {
   const neighbours = [
     ...unwrapRead(
@@ -45,7 +45,7 @@ export async function readCopies(
         touchingEntityIds: null,
         supersededByFactId: fact.id,
         time: 'all',
-        limit: UNLIMITED,
+        limit: EVERY_FACT,
         access: null,
       }),
     ),
@@ -62,8 +62,7 @@ export async function readCopies(
 /** The sources that explained a change to a fact, hold an annotation of it, or hold feedback on it. */
 export async function readExplainingSourceIds(
   store: MemoryStore,
-  namespace: Namespace,
-  factId: FactId,
+  { namespace, factId }: { readonly namespace: Namespace; readonly factId: FactId },
 ): Promise<SourceId[]> {
   const entries = unwrapRead(
     await store.listAuditEntries({ namespace, targetKind: 'fact', targetId: factId }),

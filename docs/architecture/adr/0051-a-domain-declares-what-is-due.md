@@ -26,6 +26,8 @@ Status: proposed. The author wrote it while building EPIC-21, for the owner's re
 ## Consequences
 
 - **The setting does not change what a calendar date means in `as_of` or `valid_from`**: still 00:00 UTC of that day. A fact that became true "today" can therefore start some hours early or late by the writer's clock.
+  - The due list and the late report read what holds from the start of the owner's day, so what is done today counts at once. `recall` does not: east of UTC, it answers with the old state until 00:00 UTC.
+  - A second change on one day, such as a day that moves twice, takes the moment of the note as the moment of change (`remember`, in every domain). East of UTC, in the hours before 00:00 UTC, it is returned as skipped instead.
 - **The extraction input changes when a time zone is set or the domain declares a due list.** The recordings of the other domains use neither, so they stay as they are.
 - **It lists every unfinished commitment the notes state**, one that Ben made to Carol too. The owner asked for their own and those made to them; the facts of each say whose it is, and leaving some out would hide one whose maker was misread.
 - The HTTP API has no such route yet.

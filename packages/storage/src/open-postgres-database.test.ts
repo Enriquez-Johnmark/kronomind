@@ -204,6 +204,23 @@ describe.skipIf(POSTGRES_TEST_URL === null)('openPostgresDatabase', () => {
     await expect(again).rejects.toThrow('a fact changes only by being invalidated once, or purged once');
   });
 
+  it('lets an entity be purged once no unpurged fact names it, and refuses a second purge', async () => {
+    const schema = nextTestSchema();
+    await openOrThrow(schema);
+    await queryTestDatabase(`SET search_path = "${schema}", public; ${FIXTURE}`);
+    const purge = (id: string, extra = '') =>
+      queryTestDatabase(`SET search_path = "${schema}", public;
+        UPDATE entity SET name = '[purged]', name_key = '[purged] ' || id,
+          purged_at = '2026-06-02T00:00:00.000Z'${extra} WHERE id = '${id}'`);
+    const refusal = 'an entity changes only by being purged once';
+
+    // A fact names e-1, and none names e-2.
+    await expect(purge('e-1')).rejects.toThrow(refusal);
+    await expect(purge('e-2', ", type = 'person'")).rejects.toThrow(refusal);
+    await purge('e-2');
+    await expect(purge('e-2')).rejects.toThrow(refusal);
+  });
+
   it('leaves a purged fact out of the keyword index', async () => {
     const schema = nextTestSchema();
     await openOrThrow(schema);

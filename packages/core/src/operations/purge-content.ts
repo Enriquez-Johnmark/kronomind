@@ -3,7 +3,7 @@ import type { FactId, FactWithSources, Namespace, SourceId } from '../fact.ts';
 import type { MemoryStore } from '../memory-store.ts';
 import type { OperationDeps } from '../operation-deps.ts';
 import { err, ok, type Result } from '../result.ts';
-import { PurgeReadFailed, readCopies, readExplainingSourceIds, unwrapRead } from './collect-purge-set.ts';
+import { PurgeReadFailed, readCopies, readExplainingSourceIds, unwrapRead } from './read-for-purge.ts';
 import type { ChangeContext } from './operation-inputs.ts';
 
 export type PurgeContentInput = ChangeContext & { readonly sourceId: SourceId };
@@ -40,7 +40,7 @@ async function findPurgeSet(
   }
   const queue = [...facts.values()];
   for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-    for (const copy of await readCopies(store, namespace, next)) {
+    for (const copy of await readCopies(store, { namespace, fact: next.fact })) {
       if (!facts.has(copy.fact.id)) {
         facts.set(copy.fact.id, copy);
         queue.push(copy);
@@ -49,7 +49,7 @@ async function findPurgeSet(
   }
   const explaining = new Set<SourceId>();
   for (const factId of facts.keys()) {
-    for (const id of await readExplainingSourceIds(store, namespace, factId)) explaining.add(id);
+    for (const id of await readExplainingSourceIds(store, { namespace, factId })) explaining.add(id);
   }
   for (const id of sources) explaining.delete(id);
   return { sources: [...sources], facts: [...facts.values()], explaining: [...explaining] };

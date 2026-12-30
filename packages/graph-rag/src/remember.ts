@@ -1,6 +1,7 @@
 import {
   chooseCorrectionPolicy,
   type ConflictJudge,
+  DEFAULT_TIME_ZONE,
   type Domain,
   endFact,
   err,
@@ -91,8 +92,7 @@ function splitByValueRule(
   domain: Domain,
   facts: readonly StructuredFactInput[],
 ): { readonly accepted: readonly StructuredFactInput[]; readonly refused: readonly SkippedFact[] } {
-  const isRefused = (fact: StructuredFactInput) =>
-    findValueProblem(domain, fact.predicate, fact.object) !== null;
+  const isRefused = (fact: StructuredFactInput) => findValueProblem(domain, fact) !== null;
   return {
     accepted: facts.filter((fact) => !isRefused(fact)),
     refused: facts.filter(isRefused).map((fact) => ({
@@ -171,6 +171,7 @@ async function sortAgainstMemory(
         conflicting: conflicting.value,
         sourceText: input.text,
         observedAt: deps.now(),
+        timeZone: deps.timeZone ?? DEFAULT_TIME_ZONE,
       });
       if (resolution.kind === 'restates') return ok({ kind: 'restates', planned, factId: resolution.factId });
       if (resolution.kind === 'supersedes') return ok({ kind: 'supersedes', planned, resolution });

@@ -1,4 +1,4 @@
-import { createTestDeps, type Domain, TEST_DOMAIN } from '@kronomind/core';
+import { createTestDeps, type Domain, TEST_DOMAIN, toTimestamp } from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
 import { listDue } from './list-due.ts';
 import { recordStructuredFacts } from './record-structured-facts.ts';
@@ -132,6 +132,18 @@ describe('listDue', () => {
     // 04:30 on 9 January in UTC is the evening of 8 January in New York.
     expect(await isLateAt('2027-01-09T04:30:00.000Z', 'America/New_York')).toBe(false);
     expect(await isLateAt('2027-01-09T05:00:00.000Z', 'America/New_York')).toBe(true);
+  });
+
+  it("knows from the first hour of the owner's day what that day finished", async () => {
+    const shipped = { ...state('friday', 'shipped'), validFrom: toTimestamp(new Date('2027-01-08')) };
+
+    // 23:00 on 7 January in UTC is 08:00 on 8 January in Tokyo.
+    const listed = await dueAt('2027-01-07T23:00:00.000Z', [planned('friday', '2027-01-04'), shipped], {
+      timeZone: 'Asia/Tokyo',
+    });
+
+    expect(listed.today).toBe('2027-01-08');
+    expect(listed.due).toEqual([]);
   });
 
   it('returns every one, when there are more than one page of the store holds', async () => {

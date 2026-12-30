@@ -20,8 +20,8 @@ const value = (text: string) => ({ kind: 'value', value: text }) as const;
 
 describe('findValueProblem', () => {
   it('accepts a day that exists, and refuses any other text, with what is accepted', () => {
-    expect(findValueProblem(DOMAIN, 'due_on', value('2027-01-08'))).toBeNull();
-    expect(findValueProblem(DOMAIN, 'due_on', value('2028-02-29'))).toBeNull();
+    expect(findValueProblem(DOMAIN, { predicate: 'due_on', object: value('2027-01-08') })).toBeNull();
+    expect(findValueProblem(DOMAIN, { predicate: 'due_on', object: value('2028-02-29') })).toBeNull();
     for (const refused of [
       '2027-02-30',
       '2027-02-29',
@@ -29,29 +29,33 @@ describe('findValueProblem', () => {
       'next Friday',
       '2027-01-08T00:00:00.000Z',
     ]) {
-      expect(findValueProblem(DOMAIN, 'due_on', value(refused)), refused).toBe(
+      expect(findValueProblem(DOMAIN, { predicate: 'due_on', object: value(refused) }), refused).toBe(
         `The predicate "due_on" takes a calendar date written as 2026-03-15, and "${refused}" was given.`,
       );
     }
   });
 
   it('accepts a value of the list as it is written, and refuses any other', () => {
-    expect(findValueProblem(DOMAIN, 'has_status', value('done'))).toBeNull();
-    expect(findValueProblem(DOMAIN, 'has_status', value('Done'))).toContain(
+    expect(findValueProblem(DOMAIN, { predicate: 'has_status', object: value('done') })).toBeNull();
+    expect(findValueProblem(DOMAIN, { predicate: 'has_status', object: value('Done') })).toContain(
       'one of these values: open, done',
     );
-    expect(findValueProblem(DOMAIN, 'has_status', value('completed'))).not.toBeNull();
+    expect(findValueProblem(DOMAIN, { predicate: 'has_status', object: value('completed') })).not.toBeNull();
   });
 
   it('refuses an entity and a value with a unit where there is a rule', () => {
-    expect(findValueProblem(DOMAIN, 'due_on', { kind: 'entity' })).toContain('an entity was given');
-    expect(findValueProblem(DOMAIN, 'has_status', { ...value('done'), unit: 'd' })).toContain('the unit "d"');
+    expect(findValueProblem(DOMAIN, { predicate: 'due_on', object: { kind: 'entity' } })).toContain(
+      'an entity was given',
+    );
+    expect(
+      findValueProblem(DOMAIN, { predicate: 'has_status', object: { ...value('done'), unit: 'd' } }),
+    ).toContain('the unit "d"');
   });
 
   it('accepts everything where there is no rule', () => {
-    expect(findValueProblem(DOMAIN, 'said', value('anything'))).toBeNull();
-    expect(findValueProblem(DOMAIN, 'said', { kind: 'entity' })).toBeNull();
-    expect(findValueProblem(DOMAIN, 'unknown', value('anything'))).toBeNull();
+    expect(findValueProblem(DOMAIN, { predicate: 'said', object: value('anything') })).toBeNull();
+    expect(findValueProblem(DOMAIN, { predicate: 'said', object: { kind: 'entity' } })).toBeNull();
+    expect(findValueProblem(DOMAIN, { predicate: 'unknown', object: value('anything') })).toBeNull();
   });
 
   it('is part of a domain only when it is a rule the check knows', () => {

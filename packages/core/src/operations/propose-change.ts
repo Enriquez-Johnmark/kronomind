@@ -32,7 +32,7 @@ export async function proposeChange(
   if (problem !== null) return err('invalid_input', problem);
   // A replacement no approval could record is refused now, as a person could only reject it.
   const given = input.newFact?.fact;
-  const valueProblem = given ? findValueProblem(deps.domain, given.predicate, given.object) : null;
+  const valueProblem = given ? findValueProblem(deps.domain, given) : null;
   if (valueProblem !== null) return err('invalid_input', valueProblem);
   const found = await readLiveFact(deps, { namespace, factId: storedFactId });
   if (!found.ok) return found;

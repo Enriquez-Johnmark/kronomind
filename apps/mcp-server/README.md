@@ -130,7 +130,7 @@ The agent's own plan and Kronomind's key are separate ([`MCP-TOOLS.md`](../../do
 | `node src/main.ts hook recall` | The prompt hook: reads a host's hook input on standard input and prints the facts that match its prompt as the hook's context (FL-080) |
 | `node src/main.ts purge sources <fact-id>` | Lists the sources behind a fact, without their content (FL-072) |
 | `node src/main.ts purge source <source-id> --reason secret_stored\|erasure_requested` | Purges one source ([ADR 0012](../../docs/architecture/adr/0012-purge-is-the-one-exception.md)), then clears its old text from the database's files. See "Purging a source of an API on Postgres" below |
-| `node src/main.ts purge entity <type> <name> --reason secret_stored\|erasure_requested [--also-named <name>]... [--confirm]` | Shows, and with `--confirm` erases, one entity's name and everything about it (FL-155). See "Purging an entity" below |
+| `node src/main.ts purge entity <type> <name> --reason secret_stored\|erasure_requested [--also-named <name>]... [--confirm]` | Shows, and with `--confirm` purges, one entity's name and everything about it (FL-155). See "Purging an entity" below |
 | `node src/main.ts proposals list` | Lists the pending proposals, oldest first (FL-070) |
 | `node src/main.ts proposals approve <proposal-id>` | Makes the proposed change, as a person |
 | `node src/main.ts proposals reject <proposal-id>` | Rejects the proposal; no fact changes |
@@ -151,10 +151,10 @@ The agent's own plan and Kronomind's key are separate ([`MCP-TOOLS.md`](../../do
 node src/main.ts purge entity person "Anna Reyes" --reason erasure_requested --also-named "Anna"
 ```
 
-- **It shows and changes nothing.** It prints what would be erased, what would be kept although its text goes, and what else holds the name, with its text. A name is common: look whether it is the same person. Then run the same command with `--confirm`. It cannot be undone.
-- **It looks only for the names it is given.** "my sister", a nickname or a spelling mistake is found only when you give it with `--also-named`. That erases more: every fact, from the erased texts, that holds that word.
-- **A fact about someone else is kept** when it does not hold a name, although nobody can read the text it came from any more. Once erased, the same name in a later text makes a new entity.
-- **With `--confirm` it prints identifiers and no text**, and clears the database's files as `purge source` does, with the same limits. Stop the server first on SQLite. A name it does not know is `not_found`; with `--confirm` it still clears the files, so running the same purge again finishes a clearing that could not finish.
+- **It shows and changes nothing.** It prints what would be purged, what would be kept although its text goes, and what stays and holds the name, each with its text. A name is common: look whether it is the same person. Then run the same command with `--confirm`. It cannot be undone.
+- **It looks only for the names it is given.** "my sister", a nickname or a spelling mistake is found only when you give it with `--also-named`. That purges more: every fact, from the purged texts, that holds that word.
+- **A fact about someone else is kept** when it does not hold a name, although nobody can read the text it came from any more. Once purged, the same name in a later text makes a new entity.
+- **With `--confirm` it prints identifiers and no text**, with those of everything that still holds the name: note them, because the name can no longer be asked about. `purge source` removes such a text. It says what it could not reach, and clears the database's files as `purge source` does, with the same limits. Stop the server first on SQLite. A name it does not know is `not_found`; with `--confirm` it still clears the files, so running the same purge again finishes a clearing that could not finish.
 
 ## Purging a source of an API on Postgres
 

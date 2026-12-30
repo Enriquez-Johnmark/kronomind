@@ -128,7 +128,7 @@ Then purge one source, with the reason `secret_stored` or `erasure_requested`:
 node src/main.ts purge source <source-id> --reason secret_stored
 ```
 
-To remove everything about one entity, such as a person, purge the entity by its type and name. Without `--confirm` the command only shows what it would erase, what it would keep and what else holds the name ([ADR 0049](docs/architecture/adr/0049-an-entity-can-be-purged-by-name.md)):
+To remove everything about one entity, such as a person, purge the entity by its type and name. Without `--confirm` the command only shows what it would purge, what it would keep and what else holds the name ([ADR 0049](docs/architecture/adr/0049-an-entity-can-be-purged-by-name.md)):
 
 ```sh
 node src/main.ts purge entity person "Anna Reyes" --reason erasure_requested

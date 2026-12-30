@@ -521,7 +521,7 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
         textsOf: (row: Row) => readonly (string | null)[],
       ): Row[] => {
         const kept: Row[] = [];
-        // Row by row, so that a large memory's texts are never all held at once.
+        // Row by row, so that the texts of a large memory's facts and sources are never all held at once.
         for (const row of rows)
           if (textsOf(row).some((text) => text !== null && holdsName(text))) kept.push(row);
         return kept;
@@ -537,7 +537,10 @@ export function createReads(db: Database, embeddingModel: EmbeddingModel): Sqlit
         sources: keepNamed(selectUnpurgedSources.iterate(namespace), (row) => [row.content, row.locator]).map(
           toSource,
         ),
-        proposals: keepNamed(selectProposals.all(namespace).map(toProposedChange), textsOfProposal),
+        proposals: selectProposals
+          .all(namespace)
+          .map(toProposedChange)
+          .filter((proposal) => textsOfProposal(proposal).some(holdsName)),
       };
     },
 

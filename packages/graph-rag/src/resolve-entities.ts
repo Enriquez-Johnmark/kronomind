@@ -27,7 +27,10 @@ type Candidate = { readonly id: EntityId; readonly type: string };
  * one of the mentioned type is used. A domain that keeps its entity types apart uses only the one of
  * the mentioned type (FL-158). Returns null when a new entity is needed.
  */
-function chooseEntity(domain: Domain, candidates: readonly Candidate[], type: string): EntityId | null {
+function chooseEntity(
+  domain: Domain,
+  { type, candidates }: { readonly type: string; readonly candidates: readonly Candidate[] },
+): EntityId | null {
   const [only] = candidates;
   if (domain.keepsEntityTypesApart !== true && candidates.length === 1 && only !== undefined) return only.id;
   return candidates.find((candidate) => candidate.type === type)?.id ?? null;
@@ -57,7 +60,10 @@ export async function resolveEntities(
     if (!found.ok) return found;
     const nameKey = normaliseEntityName(mention.name);
     const plannedWithName = planned.get(nameKey) ?? [];
-    const existing = chooseEntity(deps.domain, [...found.value, ...plannedWithName], mention.type);
+    const existing = chooseEntity(deps.domain, {
+      type: mention.type,
+      candidates: [...found.value, ...plannedWithName],
+    });
     if (existing !== null) {
       entityIds.push(existing);
       continue;

@@ -59,7 +59,7 @@ function findInputProblem(domain: Domain, input: ChangeFactInput): string | null
   if (unknownType !== undefined) {
     return `The entity type "${unknownType}" is not in the ${domain.name} domain. Use one of: ${domain.entityTypes.join(', ')}.`;
   }
-  return findValueProblem(domain, replacement.predicate, replacement.object);
+  return findValueProblem(domain, replacement);
 }
 
 /** The text of the input that would be stored: the explanation and every name and value of the replacement. */

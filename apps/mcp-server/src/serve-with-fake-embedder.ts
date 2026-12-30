@@ -41,7 +41,7 @@ if (!configuration.ok) {
   await waitForOutput();
   process.exit(1);
 }
-const { databasePath, namespace, domain, anthropicApiKey } = configuration.value;
+const { databasePath, namespace, domain, anthropicApiKey, timeZone } = configuration.value;
 
 mkdirSync(dirname(databasePath), { recursive: true });
 const embedder = createFakeEmbedder();
@@ -125,6 +125,7 @@ serveKronomind(
     newId: () => randomUUID(),
     log,
     caller: null,
+    ...(timeZone === null ? {} : { timeZone }),
   }),
   chooseTools(domain),
 );

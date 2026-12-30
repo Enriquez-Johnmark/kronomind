@@ -7,13 +7,11 @@ import {
   proposeEntityMerge,
   type OperationDeps,
   ok,
+  readAllEntities,
   type Result,
 } from '@kronomind/core';
 import { normaliseNameStrictly } from './normalise-name-strictly.ts';
 import type { JobCounts } from './run-maintenance.ts';
-
-/** Entities read per page. */
-const ENTITY_PAGE_SIZE = 500;
 
 /** Two entities of one namespace, the one created earlier first. */
 export type EntityPair = { readonly earlier: Entity; readonly later: Entity };
@@ -51,22 +49,6 @@ export type FindDuplicateEntitiesDeps = Pick<OperationDeps, 'store' | 'domain' |
    */
   readonly exactEntityTypes?: readonly string[];
 };
-
-async function readAllEntities(
-  deps: FindDuplicateEntitiesDeps,
-  namespace: Namespace,
-): Promise<Result<Entity[]>> {
-  const entities: Entity[] = [];
-  let after: string | null = null;
-  for (;;) {
-    const page = await deps.store.listEntities({ namespace, afterEntityId: after, limit: ENTITY_PAGE_SIZE });
-    if (!page.ok) return page;
-    entities.push(...page.value);
-    const last = page.value.at(-1);
-    if (last === undefined || page.value.length < ENTITY_PAGE_SIZE) return ok(entities);
-    after = last.id;
-  }
-}
 
 const pairKey = (first: string, second: string): string => JSON.stringify([first, second].sort());
 
@@ -143,7 +125,7 @@ export async function findDuplicateEntities(
   const { namespace } = input;
   // A maintenance job has no caller (ADR 0038).
   const withNoCaller = { ...deps, caller: null };
-  const read = await readAllEntities(deps, namespace);
+  const read = await readAllEntities(deps.store, namespace);
   if (!read.ok) return read;
   const exactTypes = deps.exactEntityTypes ?? [];
   const entities = ok(read.value.filter((entity) => !exactTypes.includes(entity.type)));

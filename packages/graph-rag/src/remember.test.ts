@@ -766,6 +766,60 @@ describe('remember with a conflict judge', () => {
     expect((await listAll(first.store)).every((fact) => fact.fact.invalidatedAt === null)).toBe(true);
   });
 
+  // A text that says only "today" gives the start of the day, which the fact it replaces can start at too.
+  describe('when a fact changes again on the day it began', () => {
+    async function changeAgainAt(moment: string, timeZone?: string) {
+      const first = createTestDeps({
+        now: '2026-04-02T09:00:00.000Z',
+        llmResponses: [{ facts: [postgres('15', '2026-04-02')] }],
+      });
+      const input = { namespace: NAMESPACE, source: SOURCE, trigger: 'agent' } as const;
+      await remember(first, { ...input, text: 'Postgres 15 from today.' });
+      const { judge } = scriptedJudge({
+        ok: true,
+        value: [{ kind: 'succession', changedAt: at('2026-04-02') }],
+      });
+      const second = createTestDeps({
+        now: moment,
+        store: first.store,
+        newId: first.newId,
+        llmResponses: [{ facts: [postgres('16', '2026-04-02')] }],
+      });
+      const result = await remember(
+        { ...second, judge, ...(timeZone === undefined ? {} : { timeZone }) },
+        { ...input, text: 'No, Postgres 16 from today.' },
+      );
+      if (!result.ok) throw new Error(result.error.message);
+      const live = (await listAll(first.store)).filter(({ fact }) => fact.invalidatedAt === null);
+      return {
+        skipped: result.value.skipped.length,
+        live: live.map(({ fact }) => [
+          fact.object.kind === 'value' && fact.object.value,
+          fact.validFrom,
+          fact.validTo,
+        ]),
+      };
+    }
+
+    it('takes the moment of the text as the moment of change', async () => {
+      const changed = await changeAgainAt('2026-04-02T15:30:00.000Z');
+
+      expect(changed.skipped).toBe(0);
+      expect(changed.live).toEqual(
+        expect.arrayContaining([
+          ['postgres 15', at('2026-04-02'), '2026-04-02T15:30:00.000Z'],
+          ['postgres 16', '2026-04-02T15:30:00.000Z', null],
+        ]),
+      );
+    });
+
+    it('counts the day in the time zone of the writer', async () => {
+      // 03:00 on 3 April in UTC is still 2 April in New York.
+      expect((await changeAgainAt('2026-04-03T03:00:00.000Z', 'America/New_York')).skipped).toBe(0);
+      expect((await changeAgainAt('2026-04-03T03:00:00.000Z')).skipped).toBe(1);
+    });
+  });
+
   it('keeps the facts of the first commit and skips the new fact when the commit of a succession fails with conflict', async () => {
     const { judge } = scriptedJudge({
       ok: true,

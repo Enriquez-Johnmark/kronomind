@@ -1,4 +1,5 @@
 import {
+  calendarDayIn,
   type ConflictJudge,
   type ConflictVerdict,
   type FactDraft,
@@ -31,6 +32,25 @@ function isChange(verdict: ConflictVerdict): boolean {
 }
 
 /**
+ * When the stored fact gave way, or null when that is not after its own start. A text that says
+ * only "today" gives the start of that day. If the stored fact began on the same day, the change
+ * came after it and no later than the text, so the moment of the text stands for it.
+ */
+function findMomentOfChange(
+  changedAt: Timestamp,
+  given: {
+    readonly storedStart: Timestamp | null;
+    readonly observedAt: Timestamp;
+    readonly timeZone: string;
+  },
+): Timestamp | null {
+  const { storedStart, observedAt, timeZone } = given;
+  if (storedStart === null || changedAt > storedStart) return changedAt;
+  const startOfToday = `${calendarDayIn(timeZone, observedAt).day}T00:00:00.000Z`;
+  return changedAt === startOfToday && observedAt > storedStart ? observedAt : null;
+}
+
+/**
  * Asks the judge about a new fact and the stored facts it conflicts with, and turns the
  * verdicts into what to do. Anything uncertain is a skip, as in phase 1: a failed judge, more
  * candidates than one call takes, more than one stored fact to give way, a stored fact judged
@@ -44,6 +64,8 @@ export async function resolveConflict(
     readonly conflicting: readonly FactWithSources[];
     readonly sourceText: string;
     readonly observedAt: Timestamp;
+    /** The time zone of whoever wrote the text, which decides what "today" is in it. */
+    readonly timeZone: string;
   },
 ): Promise<ConflictResolution> {
   const { planned, conflicting } = input;
@@ -78,11 +100,15 @@ export async function resolveConflict(
     };
   }
   if (verdict.kind !== 'succession') return SKIP;
-  const { changedAt } = verdict;
-  if (stored.fact.validFrom !== null && changedAt <= stored.fact.validFrom) return SKIP;
-  // A successor with no start would overlap the ended fact; it became true when the other ended.
+  const changedAt = findMomentOfChange(verdict.changedAt, {
+    storedStart: stored.fact.validFrom,
+    observedAt: input.observedAt,
+    timeZone: input.timeZone,
+  });
+  if (changedAt === null) return SKIP;
+  // A successor with no start, or one that starts at the change, became true when the other ended.
   const fact =
-    planned.draft.fact.validFrom === null
+    planned.draft.fact.validFrom === null || planned.draft.fact.validFrom === verdict.changedAt
       ? { ...planned.draft.fact, validFrom: changedAt }
       : planned.draft.fact;
   return {

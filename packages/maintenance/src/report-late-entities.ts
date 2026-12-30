@@ -1,11 +1,4 @@
-import {
-  calendarDayIn,
-  listUnfinishedEntities,
-  type Namespace,
-  type OperationDeps,
-  ok,
-  type Result,
-} from '@kronomind/core';
+import { listUnfinishedEntities, type Namespace, type OperationDeps, ok, type Result } from '@kronomind/core';
 import type { JobCounts } from './run-maintenance.ts';
 
 /**
@@ -17,15 +10,13 @@ export async function reportLateEntities(
   deps: Pick<OperationDeps, 'store' | 'domain' | 'now'> & { readonly timeZone: string },
   input: { readonly namespace: Namespace },
 ): Promise<Result<JobCounts>> {
-  const at = deps.now();
-  const listed = await listUnfinishedEntities(deps, { namespace: input.namespace, at });
+  const listed = await listUnfinishedEntities(deps, input);
   if (!listed.ok) return listed;
-  const today = calendarDayIn(deps.timeZone, at).day;
-  const flaggedItems = listed.value.flatMap(({ entity, dueOn }) =>
-    dueOn !== null && dueOn < today ? [{ id: entity.id, reason: `late: due on ${dueOn}` }] : [],
+  const flaggedItems = listed.value.entities.flatMap(({ entity, dueOn, isLate }) =>
+    isLate ? [{ id: entity.id, reason: `late: due on ${dueOn}` }] : [],
   );
   return ok({
-    examined: listed.value.length,
+    examined: listed.value.entities.length,
     changed: 0,
     flagged: flaggedItems.length,
     failed: 0,

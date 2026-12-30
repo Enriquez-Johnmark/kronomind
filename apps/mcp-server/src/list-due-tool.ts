@@ -7,12 +7,12 @@ import { toToolSuccess } from './to-tool-success.ts';
 
 /** Registers `list_due`: what is unfinished and due, and what is late (FL-159). Read-only. */
 export const registerListDueTool: RegisterTool = (server, deps) => {
-  const kind = deps.domain.dueList?.entityType ?? 'thing';
+  const entityType = deps.domain.dueList?.entityType ?? 'thing';
   server.registerTool(
     'list_due',
     {
       title: 'List what is due',
-      description: `Lists every unfinished ${kind} due up to a day, the late ones included, soonest first, and apart from them those with no day. Use it, not recall, to answer what is due or late: recall may leave some out. Days are counted in the owner's time zone; the answer says which day today is.`,
+      description: `Lists every unfinished ${entityType} due up to a day, the late ones included, soonest first, and apart from them those with no day. Use it, not recall, to answer what is due or late: recall may leave some out. Days are counted in the owner's time zone; the answer says which day today is.`,
       inputSchema: z.object({
         until: z
           .string()

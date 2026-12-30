@@ -8,8 +8,9 @@ import type { Result } from '../result.ts';
 import { toTimestamp } from '../timestamp.ts';
 import { endFact } from './end-fact.ts';
 import { mergeEntities } from './merge-entities.ts';
+import { planEntityPurge } from './plan-entity-purge.ts';
 import { proposeChange } from './propose-change.ts';
-import { planEntityPurge, purgeEntity } from './purge-entity.ts';
+import { purgeEntity } from './purge-entity.ts';
 import { recordFacts } from './record-facts.ts';
 import { recordFeedback } from './record-feedback.ts';
 import { undoEntityMerge } from './undo-entity-merge.ts';
@@ -136,7 +137,7 @@ const TWO_PEOPLE: readonly Told[] = [
 ];
 
 describe('purgeEntity', () => {
-  it('erases the name, every fact about the entity and the note, and keeps a fact about someone else', async () => {
+  it('purges the name, every fact about the entity and the note, and keeps a fact about someone else', async () => {
     const deps = createTestDeps({ domain: DOMAIN });
     await note(deps, 'Anna Reyes is at Northwind, and Ben Okoro moved to Contoso.', ...TWO_PEOPLE);
     const entityId = await idOf(deps, 'person:Anna Reyes');
@@ -185,6 +186,36 @@ describe('purgeEntity', () => {
 
     expect(await liveStatements(deps)).toEqual(['The website quote is due on 2027-01-08.']);
     expect(await readEverything(deps)).not.toMatch(/anna/i);
+  });
+
+  it('lists a kept fact that holds the name without its part in brackets as one to look at', async () => {
+    const deps = createTestDeps({ domain: DOMAIN });
+    await note(
+      deps,
+      'Anna Reyes from Contoso wants the list. Ben is ill.',
+      [
+        'commitment:list',
+        'promised_to',
+        'person:Anna Reyes (Contoso)',
+        'The list is for Anna Reyes (Contoso).',
+      ],
+      ['commitment:list', 'has_note', '=due soon', 'The list for Anna Reyes is due soon.'],
+      ['person:Ben', 'has_note', '=ill', 'Ben is ill.'],
+    );
+    const input = { namespace: NAMESPACE, entityId: await idOf(deps, 'person:Anna Reyes (Contoso)') };
+
+    const plan = unwrap(await planEntityPurge(deps, input));
+    const purged = unwrap(await purgeEntity(deps, { ...PURGE, ...input }));
+
+    expect(plan.keptFacts.map(({ fact }) => fact.statement).sort()).toEqual([
+      'Ben is ill.',
+      'The list for Anna Reyes is due soon.',
+    ]);
+    for (const { mentions } of [plan, purged]) {
+      expect(mentions.facts.map(({ fact }) => fact.statement)).toEqual([
+        'The list for Anna Reyes is due soon.',
+      ]);
+    }
   });
 
   it('follows a purged fact into its other notes, and their facts that hold the name', async () => {
@@ -249,7 +280,7 @@ describe('purgeEntity', () => {
     ]);
   });
 
-  it('erases the name from a proposal to change a fact about the entity', async () => {
+  it('purges the name from a proposal to change a fact about the entity', async () => {
     const deps = createTestDeps({ domain: DOMAIN });
     const { factIds } = await note(deps, 'It is for her.', [
       'commitment:quote',

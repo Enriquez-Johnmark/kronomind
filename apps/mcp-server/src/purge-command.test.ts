@@ -250,35 +250,41 @@ describe('the command that purges an entity', () => {
   ];
   const PURGE_ZEBRA = ['purge', 'entity', 'person', `${MARKER} Reyes`, '--reason', 'erasure_requested'];
 
-  it('shows what it would erase, keep and leave, and changes nothing without --confirm', async () => {
+  it('shows what it would purge, keep and leave, and changes nothing without --confirm', async () => {
     const { directory, path } = await createDatabase(recordPeople);
     const before = findMarkerInTables(path);
 
     const shown = await run(directory, path, PURGE_ZEBRA);
 
     expect(shown.code).toBe(0);
-    const [erased = '', kept = '', left = ''] = shown.standardOutput.split(/\n(?=Kept|Left)/u);
-    expect(erased).toContain(`person ${MARKER} Reyes`);
-    expect(erased).toContain(`f-zebra\t${MARKER} Reyes said yes.`);
-    expect(erased).toContain('s-both');
+    const [toPurge = '', kept = '', left = ''] = shown.standardOutput.split(/\n(?=Kept|Left)/u);
+    expect(toPurge).toContain(`person ${MARKER} Reyes`);
+    expect(toPurge).toContain(`f-zebra\t${MARKER} Reyes said yes.`);
+    expect(toPurge).toContain('s-both');
     expect(kept).toContain('f-ben\tBen Okoro said yes.');
     expect(left).toContain(`e-other\tperson\t${MARKER} Reyes (Contoso)`);
     expect(left).toContain('f-other');
-    expect(left).toContain('s-other');
+    expect(left).toContain(`s-other\tsource\t${MARKER} Reyes (Contoso) said yes.`);
     expect(shown.standardOutput).toContain('Only these names were looked for');
     expect(shown.standardOutput).toContain('Nothing was changed.');
     expect(findMarkerInTables(path)).toEqual(before);
     expect(purgeEntries(path)).toEqual([]);
   }, 30_000);
 
-  it('erases with --confirm, prints no text, and leaves the name in no table or file', async () => {
+  it('purges with --confirm, prints no text, and leaves the name in no table or file', async () => {
     const { directory, path } = await createDatabase(recordPeople);
 
     const other = await run(directory, path, [...PURGE_OTHER, '--confirm']);
     const zebra = await run(directory, path, [...PURGE_ZEBRA, '--confirm']);
 
     expect([other.code, zebra.code]).toEqual([0, 0]);
+    // The first purge leaves the other person of that name, and says where the name still is.
+    const left = other.standardOutput.slice(other.standardOutput.indexOf('Still holds'));
+    for (const id of ['e-zebra', 'f-zebra', 's-both']) expect(left).toContain(id);
+    expect(left).not.toContain('f-ben');
     expect(zebra.standardOutput).toContain('Purged entities: e-zebra');
+    expect(zebra.standardOutput).toContain('Still holds one of the names: nothing');
+    expect(zebra.standardOutput).toContain('Not reached');
     expect(zebra.standardOutput).toContain('Purged facts: f-zebra');
     expect(zebra.standardOutput).toContain('Purged sources: s-both');
     expect(zebra.standardOutput).toContain('Freed pages cleared.');

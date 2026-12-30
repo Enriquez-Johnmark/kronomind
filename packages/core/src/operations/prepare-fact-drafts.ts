@@ -86,7 +86,7 @@ export async function prepareFactDrafts(
       const reasons = parsed.error.issues.map((issue) => issue.message).join(' ');
       return err('invalid_input', `The fact "${draft.fact.statement}" is not valid. ${reasons}`);
     }
-    const valueProblem = findValueProblem(deps.domain, draft.fact.predicate, draft.fact.object);
+    const valueProblem = findValueProblem(deps.domain, draft.fact);
     if (valueProblem !== null) return err('invalid_input', valueProblem);
     facts.push(parsed.data);
   }

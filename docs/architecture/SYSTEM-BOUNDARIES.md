@@ -70,6 +70,7 @@ Each package exports only what another package needs. Everything else stays priv
 | Annotations, phase 6 | `Annotation`, its schema and `ANNOTATION_KINDS`; `recordAnnotation`, with `RecordAnnotationInput` (FL-115, ADR 0036) |
 | Access, phase 4 | `AccessLabel` and its schema; `ReadAccess`, what a read may return; `canReadSource` and `canReadFact`, the rule of ADR 0031 that the in-memory store applies and the SQLite store writes once in SQL, and `readAccessOf`, a caller's labels (FL-108) |
 | Read log, phase 4 | `ReadRecord`, `ReadKind`, `ReadOutcome`, their schemas and `READ_KINDS` (FL-109, ADR 0032) |
+| Paged read | `readAllEntities`, every entity of a namespace, for the merge proposals of `graph-rag` and the duplicate job of `maintenance` |
 | Test helpers | `createInMemoryStore`, `createFakeEmbedder`, `createScriptedLlm`, `createTestDeps`, `withPredicatePolicy`, which gives one predicate of a domain a correction policy of its own (FL-146), and `createTestCaller`, an invented caller stored so that its reads can be recorded (FL-109) |
 
 The test helpers are ordinary exports of the one `index.ts`. They import no test framework, so nothing in `core`'s source does. The operations of phases 2 and 3 in [`INTERFACES.md`](INTERFACES.md) are added to this list in their phase.
@@ -78,7 +79,7 @@ The test helpers are ordinary exports of the one `index.ts`. They import no test
 
 | Group | Exports |
 |---|---|
-| Use cases | `remember`, `recordStructuredFacts`, `changeFact`, `recall`, `getFactHistory`, and from phase 2 `giveFeedback`, with their input and output types; from phase 4 `listPendingProposals`, with `PendingProposal`, which records a caller's read as `recall` and `getFactHistory` do (FL-109) |
+| Use cases | `remember`, `recordStructuredFacts`, `changeFact`, `recall`, `getFactHistory`, and from phase 2 `giveFeedback`, with their input and output types; from phase 4 `listPendingProposals`, with `PendingProposal`, which records a caller's read as `recall` and `getFactHistory` do (FL-109); from phase 6 `listDue`, with `DueListResult` (FL-159) |
 | Secret check, phase 3 | `checkForSecrets`, with `CheckedField`: the check of FL-022, passed by the composition root to the LLM verification rung of `@kronomind/maintenance`, which may not import this package, so that no file it matches is sent to the LLM (FL-051) |
 | Retrieval eval | `recallWithSettings`, with `RecallSettings` and `DEFAULT_RECALL_SETTINGS`: recall with explicit lane weights, lane list length and fusion constant, for the eval in `apps/mcp-server/evals/` (FL-033) |
 
@@ -109,6 +110,7 @@ The SQL, the migration runner and the row mappers are internal. So is the storag
 |---|---|
 | Conflict judge | `judgeConflicts`, with `JudgeConflictsDeps`: it implements `ConflictJudge` from `core` (FL-041) |
 | Feedback responder | `actOnFeedback`, which implements `FeedbackResponder` from `core`, and its two steps `FEEDBACK_CONFIDENCE_RAISE` and `FEEDBACK_CONFIDENCE_DROP` (FL-060) |
+| Late report, phase 6 | `reportLateEntities` (FL-159) |
 
 Its prompt and the schema of the model's answer are internal. It builds no `ChangeSet`, calls no `MemoryStore.commit` and contains no SQL: every change it makes is a call to a fact operation in `core`.
 
@@ -129,7 +131,7 @@ Its prompt and the schema of the model's answer are internal. It builds no `Chan
 | Group | Exports |
 |---|---|
 | Input | `buildFactInputShape`, `readFactInput` and `FactInput`, a fact's input checked against the domain; `readOptionalDate` |
-| Output | `FactOutputSchema`, `toFactOutput` and `FactOutput`; `RecordedFactOutputSchema`, `toRecordedFactOutput`; `RecallOutputSchema`, `toRecallOutput`; `FactHistoryOutputSchema`, `toFactHistoryOutput`; `RememberOutputSchema`, `toRememberOutput` and `REMEMBER_TEXT_LIMIT`, what remembering a text answers in the MCP tool and the documents route (FL-142); `GiveFeedbackInputShape`, `GiveFeedbackOutputSchema` and `toGiveFeedbackOutput`, feedback in the MCP tool and the feedback route (FL-147) |
+| Output | `FactOutputSchema`, `toFactOutput` and `FactOutput`; `RecordedFactOutputSchema`, `toRecordedFactOutput`; `RecallOutputSchema`, `toRecallOutput`; `FactHistoryOutputSchema`, `toFactHistoryOutput`; `ListDueOutputSchema`, `toListDueOutput` (FL-159); `RememberOutputSchema`, `toRememberOutput` and `REMEMBER_TEXT_LIMIT`, what remembering a text answers in the MCP tool and the documents route (FL-142); `GiveFeedbackInputShape`, `GiveFeedbackOutputSchema` and `toGiveFeedbackOutput`, feedback in the MCP tool and the feedback route (FL-147) |
 
 ### `apps/mcp-server`
 

@@ -59,7 +59,7 @@ function findFactProblem(domain: Domain, fact: StructuredFactInput, position: st
     const names = domain.predicates.map((predicate) => predicate.name).join(', ');
     return `${position}: the predicate "${fact.predicate}" is not in the ${domain.name} domain. Use one of: ${names}.`;
   }
-  const valueProblem = findValueProblem(domain, fact.predicate, fact.object);
+  const valueProblem = findValueProblem(domain, fact);
   if (valueProblem !== null) return `${position}: ${valueProblem}`;
   if (!(fact.confidence >= 0 && fact.confidence <= 1)) {
     return `${position}: the confidence must be from 0 to 1, and ${fact.confidence} was given.`;

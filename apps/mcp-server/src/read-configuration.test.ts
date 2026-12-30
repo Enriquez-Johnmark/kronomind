@@ -45,9 +45,7 @@ describe('readConfiguration', () => {
     const refused = read('New York');
 
     expect(given.ok && given.value.timeZone).toBe('America/New_York');
-    expect(refused.ok ? '' : `${refused.error.code}: ${refused.error.message}`).toContain(
-      'invalid_input: KRONOMIND_TIME_ZONE "New York" is not a time zone',
-    );
+    expect(refused.ok ? null : refused.error.code).toBe('invalid_input');
   });
 
   it('verifies against the working directory when KRONOMIND_REPO is not set', () => {

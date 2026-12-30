@@ -1,7 +1,5 @@
 import {
   type CalendarDay,
-  calendarDayIn,
-  DEFAULT_TIME_ZONE,
   err,
   isCalendarDate,
   listUnfinishedEntities,
@@ -23,11 +21,7 @@ export type ListDueDeps = Pick<OperationDeps, 'store' | 'domain' | 'now'> & {
 };
 
 /** Something unfinished whose day is known. */
-export type DueEntity = UnfinishedEntity & {
-  readonly dueOn: CalendarDay;
-  /** Whether its day has passed: it is late from the day after. */
-  readonly isLate: boolean;
-};
+export type DueEntity = UnfinishedEntity & { readonly dueOn: CalendarDay };
 
 export type DueListResult = {
   /** The day it is for the owner. */
@@ -56,19 +50,16 @@ export async function listDue(
       `"${input.until}" is not a day. Give a day that exists, written as 2026-03-15.`,
     );
   }
-  const at = deps.now();
-  const listed = await listUnfinishedEntities(deps, { namespace: input.namespace, at });
+  const listed = await listUnfinishedEntities(deps, { namespace: input.namespace });
   if (!listed.ok) return listed;
-  const today = calendarDayIn(deps.timeZone ?? DEFAULT_TIME_ZONE, at).day;
+  const { today, entities } = listed.value;
   const until = input.until ?? today;
   return ok({
     today,
     until,
-    due: listed.value.flatMap((found) =>
-      found.dueOn === null || found.dueOn > until
-        ? []
-        : [{ ...found, dueOn: found.dueOn, isLate: found.dueOn < today }],
+    due: entities.flatMap((found) =>
+      found.dueOn === null || found.dueOn > until ? [] : [{ ...found, dueOn: found.dueOn }],
     ),
-    undated: listed.value.filter((found) => found.dueOn === null),
+    undated: entities.filter((found) => found.dueOn === null),
   });
 }

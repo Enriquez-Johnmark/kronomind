@@ -184,7 +184,8 @@ const STATEMENTS = {
   ),
   unpurgedFactsOfEntity: commitStatement(
     'unpurged_facts_of_entity',
-    `SELECT id FROM fact WHERE (subject_entity_id = @id OR object_entity_id = @id) AND purged_at IS NULL
+    `SELECT id FROM fact
+     WHERE namespace = @namespace AND (subject_entity_id = @id OR object_entity_id = @id) AND purged_at IS NULL
      ORDER BY seq`,
   ),
   // The twenty-first migration's trigger permits exactly this update: the key becomes one no name has.
@@ -772,6 +773,7 @@ async function applyChange(scope: CommitScope, change: Change): Promise<AuditEnt
       if (targetKind === 'entity') {
         const remaining = await queryRows<{ id: string }>(client, STATEMENTS.unpurgedFactsOfEntity, {
           id: targetId,
+          namespace: changeSet.namespace,
         });
         if (remaining.length > 0) {
           refuse('conflict', `The entity ${targetId} still has facts that are not purged. Purge it again.`, {

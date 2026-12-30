@@ -150,8 +150,9 @@ export function createCommit(
       'SELECT purged_at FROM entity WHERE id = ? AND namespace = ?',
     ),
   };
-  const selectUnpurgedFactsOfEntity = db.prepare<{ id: string }, { readonly id: string }>(
-    `SELECT id FROM fact WHERE (subject_entity_id = @id OR object_entity_id = @id) AND purged_at IS NULL
+  const selectUnpurgedFactsOfEntity = db.prepare<{ id: string; namespace: string }, { readonly id: string }>(
+    `SELECT id FROM fact
+     WHERE namespace = @namespace AND (subject_entity_id = @id OR object_entity_id = @id) AND purged_at IS NULL
      ORDER BY rowid`,
   );
   // The triggers of the fourth migration permit exactly these two updates, and the fact's
@@ -551,7 +552,7 @@ export function createCommit(
           return null;
         }
         if (targetKind === 'entity') {
-          const remaining = selectUnpurgedFactsOfEntity.all({ id: targetId });
+          const remaining = selectUnpurgedFactsOfEntity.all({ id: targetId, namespace: changeSet.namespace });
           if (remaining.length > 0) {
             refuse(
               'conflict',

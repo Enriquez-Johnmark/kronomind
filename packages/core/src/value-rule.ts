@@ -25,8 +25,7 @@ function isAccepted(rule: ValueRule, object: CheckedObject): boolean {
  */
 export function findValueProblem(
   domain: Domain,
-  predicateName: string,
-  object: CheckedObject,
+  { predicate: predicateName, object }: { readonly predicate: string; readonly object: CheckedObject },
 ): string | null {
   const rule = domain.predicates.find((predicate) => predicate.name === predicateName)?.valueRule;
   if (rule === undefined || isAccepted(rule, object)) return null;
