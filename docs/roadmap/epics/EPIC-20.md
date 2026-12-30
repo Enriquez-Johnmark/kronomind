@@ -412,3 +412,11 @@ The epic's code review, by two agents on the standards and the specification, fo
 **Validation.** The recording run, and `pnpm check` without a key.
 
 **Completion evidence.** The commits, the report of each run, the tokens used and the `pnpm check` output.
+
+**Progress.** The texts, the scorer and the command are on `main`. On 2026-12-30 the recording run was tried with the key in `OWNER_ANTHROPIC_API_KEY`, as in FL-025. The API refused it with 401, "invalid x-api-key", so no text was read, no token was used and nothing was measured. The item waits for a working key, which only the owner can give. Then, from `apps/mcp-server`, with `ANTHROPIC_API_KEY` set for this command only:
+
+```sh
+pnpm run record:support-texts
+```
+
+It makes 100 calls and prints the five reports. What remains after it: a replay test beside `extraction-replay.test.ts`, the answer to Q-98, and the evidence.
