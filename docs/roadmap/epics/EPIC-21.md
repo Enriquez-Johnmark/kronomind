@@ -91,7 +91,7 @@ One person types what happened: who works where, what was promised to whom, and 
 | FL-157 | The server's time zone | 6 | None | Completed |
 | FL-158 | The personal business domain | 6 | FL-156 | Completed |
 | FL-159 | The due list, and the report of what is late | 6 | FL-157, FL-158 | Completed |
-| FL-160 | Six invented stories | 6 | FL-155, FL-158, FL-159 | Pending |
+| FL-160 | Six invented stories | 6 | FL-155, FL-158, FL-159 | Completed |
 | FL-161 | A real model reads invented notes | 6 | FL-158 | Pending |
 
 ### FL-153: Whether a name can be erased, and what the GDPR says about personal notes
@@ -428,7 +428,7 @@ One person types what happened: who works where, what was promised to whom, and 
 
 | | |
 |---|---|
-| Status | Pending |
+| Status | Completed |
 | Phase | 6 |
 | Depends on | FL-155, FL-158, FL-159 |
 | Requirements | REQ-34 |
@@ -462,12 +462,14 @@ One person types what happened: who works where, what was promised to whom, and 
 - [Testing rules](../../../.claude/rules/testing.md): a scenario asserts on memory.
 
 **Acceptance criteria.**
-- [ ] The six pass on SQLite, and on Postgres when a database is given.
-- [ ] Each fails when the rule it shows is broken by hand.
+- [x] The six pass on SQLite, and on Postgres when a database is given.
+- [x] Each fails when the rule it shows is broken by hand.
 
 **Validation.** `pnpm check` with and without Postgres.
 
 **Completion evidence.** The commits, the rates and the `pnpm check` output.
+
+**Recorded evidence.** On 2026-12-30 in a cloud session on Linux x64. `16d9955` adds the six stories in `apps/mcp-server/evals/scenarios-personal-business/`, each starting with `# INVENTED DATA.`, with answers written by hand. They pass on SQLite and on PostgreSQL 18.7, with a staleness rate and a false invalidation rate of 0. Each was then run with its rule broken by hand, and failed: the due day held as many values, late from the day itself, done no longer a finished state, the rule on ideas taken out of the instructions, the day counted in UTC for the model and again for the list, names compared without their part in brackets, and every fact of a purged note purged. The story of the idea shows that the rule is sent to the model and that nothing else stores one; whether a model obeys it is FL-161. `pnpm check` with Postgres: `2212 passed | 7 skipped (2219)`.
 
 ### FL-161: A real model reads invented notes
 
@@ -504,10 +506,18 @@ One person types what happened: who works where, what was promised to whom, and 
 - No made-up result stands in for a missing run.
 
 **Acceptance criteria.**
-- [ ] The scorer's tests pass.
+- [x] The scorer's tests pass.
 - [ ] The default model has read every note five times, and the numbers are recorded here.
 - [ ] Q-99 says what was found.
 
 **Validation.** `pnpm check`, and the recording command.
 
 **Completion evidence.** The commits, the numbers and the tokens used.
+
+**Progress.** `91820c9` adds 21 invented notes with the facts expected of each, the scorer with its tests, and the recording command, before any model has read a note. The report counts, for each run, facts found and unexpected, ideas stored as commitments, days wrong, people in the name of a commitment or a deal, private details in a fact, and commitments named alike in every note. No run was made: the key in this environment is refused with 401 (FL-152), so nothing is measured. The item waits for a working key, which only the owner can give. Then, from `apps/mcp-server`, with `ANTHROPIC_API_KEY` set for this command only:
+
+```sh
+pnpm run record:personal-notes
+```
+
+It makes 105 calls and prints the five reports. What remains after it: a replay test, the answer to Q-99, and the evidence.
