@@ -81,7 +81,7 @@ function listCheckedFields(input: ChangeFactInput): CheckedField[] {
 
 /** Resolves the replacement's entities by name and builds the draft the fact operation records. */
 async function draftReplacement(
-  deps: Pick<OperationDeps, 'store' | 'newId'>,
+  deps: Pick<OperationDeps, 'store' | 'newId' | 'domain'>,
   input: { readonly namespace: Namespace; readonly replacement: StructuredFactInput },
 ): Promise<Result<FactDraft>> {
   const { replacement } = input;

@@ -372,12 +372,12 @@ describe('the extraction instructions', () => {
 });
 
 describe('the day a text was written', () => {
-  const inputWith = async (timeZone?: string) => {
+  const inputWith = async (timeZone?: string, domain: Domain = REPOSITORY_DOMAIN) => {
     const { llm, requests } = scripted([{ facts: [] }]);
     const extracted = await extractFacts(
       {
         llm,
-        domain: REPOSITORY_DOMAIN,
+        domain,
         now: () => at('2027-01-08T04:30:00.000Z'),
         ...(timeZone === undefined ? {} : { timeZone }),
       },
@@ -394,6 +394,19 @@ The writer's day: Thursday 2027-01-07. Count relative dates, such as "tomorrow" 
 
 Text:
 I will send it tomorrow.`,
+    );
+  });
+
+  it('is the day in UTC when the server has no time zone and the domain has a due list', async () => {
+    const dueList = {
+      entityType: 'repository',
+      datePredicate: 'deploys_to',
+      statePredicate: 'deploys_to',
+      finishedStates: ['done'],
+    };
+
+    expect(await inputWith(undefined, { ...REPOSITORY_DOMAIN, dueList })).toContain(
+      "The writer's day: Friday 2027-01-08.",
     );
   });
 

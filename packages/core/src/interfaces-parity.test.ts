@@ -337,6 +337,13 @@ type RefDomain = {
   readonly predicates: readonly RefPredicateDefinition[];
   readonly extractionInstructions: string;
   readonly correctionPolicy: 'automatic' | 'human_approval';
+  readonly keepsEntityTypesApart?: boolean;
+  readonly dueList?: {
+    readonly entityType: string;
+    readonly datePredicate: string;
+    readonly statePredicate: string;
+    readonly finishedStates: readonly string[];
+  };
 };
 
 type RefLlmTask = 'extraction' | 'conflict_detection' | 'verification' | 'entity_matching';

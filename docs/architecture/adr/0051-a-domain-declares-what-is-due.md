@@ -27,4 +27,5 @@ Status: proposed. The author wrote it while building EPIC-21, for the owner's re
 
 - **The setting does not change what a calendar date means in `as_of` or `valid_from`**: still 00:00 UTC of that day. A fact that became true "today" can therefore start some hours early or late by the writer's clock.
 - **The extraction input changes when a time zone is set or the domain declares a due list.** The recordings of the other domains use neither, so they stay as they are.
+- **It lists every unfinished commitment the notes state**, one that Ben made to Carol too. The owner asked for their own and those made to them; the facts of each say whose it is, and leaving some out would hide one whose maker was misread.
 - The HTTP API has no such route yet.

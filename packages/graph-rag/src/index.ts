@@ -15,6 +15,8 @@ export type { ExplainedAuditEntry, FactHistoryEntry, GetFactHistoryInput } from 
 export { getFactHistory } from './get-fact-history.ts';
 export type { GiveFeedbackDeps, GiveFeedbackInput } from './give-feedback.ts';
 export { giveFeedback } from './give-feedback.ts';
+export type { DueEntity, DueListResult, ListDueDeps } from './list-due.ts';
+export { listDue } from './list-due.ts';
 export type { PendingMergeProposal } from './list-pending-merge-proposals.ts';
 export { listPendingMergeProposals } from './list-pending-merge-proposals.ts';
 export type { PendingProposal } from './list-pending-proposals.ts';

@@ -1,4 +1,11 @@
-import { createTestDeps, err, type MemoryStore, type OperationDeps, parseDateInput } from '@kronomind/core';
+import {
+  createTestDeps,
+  err,
+  type MemoryStore,
+  type OperationDeps,
+  parseDateInput,
+  TEST_DOMAIN,
+} from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
 import { type EntityMention, resolveEntities } from './resolve-entities.ts';
 
@@ -43,6 +50,22 @@ describe('resolveEntities', () => {
     const resolved = await resolve(deps, [{ type: 'repository', name: 'redis' }]);
 
     expect(resolved).toEqual({ entityIds: ['e-redis'], newEntities: [] });
+  });
+
+  it('plans a new entity for a name held under another type when the domain keeps its types apart', async () => {
+    const deps = createTestDeps({ domain: { ...TEST_DOMAIN, keepsEntityTypesApart: true } });
+    await createEntities(deps.store, [{ id: 'e-redis', type: 'dependency', name: 'redis' }]);
+
+    const resolved = await resolve(deps, [
+      { type: 'repository', name: 'redis' },
+      { type: 'dependency', name: 'Redis' },
+      { type: 'repository', name: 'Redis' },
+    ]);
+
+    expect(resolved).toEqual({
+      entityIds: ['id-1', 'e-redis', 'id-1'],
+      newEntities: [{ id: 'id-1', type: 'repository', name: 'redis' }],
+    });
   });
 
   it('chooses the entity of the mentioned type when several share the name', async () => {

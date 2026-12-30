@@ -128,7 +128,7 @@ async function decide(stages: readonly DuplicateStage[], pair: EntityPair): Prom
 
 /**
  * The duplicate entity job: compares the entities of a namespace pair by pair, within one type
- * or across types for a stage that takes such pairs, through the stages in order. A likely pair a
+ * or across types for a stage that takes such pairs unless the domain keeps its types apart, through the stages in order. A likely pair a
  * stage cannot decide is reported, not merged. A pair found to be the same is merged into the entity created
  * earlier under the domain's policy `automatic`; under `human_approval` it is proposed for a
  * person to decide, once (FL-117, ADR 0037), and a pair with a proposal is not proposed again. A merge refused with `conflict` is flagged with the facts in the way. A
@@ -163,7 +163,8 @@ export async function findDuplicateEntities(
   const flaggedItems: { id: string; reason: string }[] = [];
   // An entity merged in this run is read as the one it was merged into from then on.
   const mergedNow = new Set<string>();
-  const withCrossType = deps.stages.some((stage) => stage.crossType);
+  const withCrossType =
+    deps.domain.keepsEntityTypesApart !== true && deps.stages.some((stage) => stage.crossType);
   const pairs = listCandidatePairs({
     entities: entities.value,
     merges: merges.value,

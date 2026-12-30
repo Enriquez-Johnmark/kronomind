@@ -21,6 +21,7 @@ import {
   NAME_STAGE,
   type RepositoryReader,
   repairMovedAnchors,
+  reportLateEntities,
   verifyAnchoredFacts,
 } from '@kronomind/maintenance';
 import type { ServerDeps } from './create-kronomind-server.ts';
@@ -79,6 +80,8 @@ export function buildMaintenanceJobs(
     readonly repository: RepositoryReader & CodebaseReader;
     /** How many days a fact must go unrecalled before it is archived. */
     readonly archiveAfterDays: number;
+    /** The time zone that decides which day it is, for what is late. */
+    readonly timeZone: string;
     /** The LLM for the last verification rung and for entity matching, or null when no key is set. */
     readonly llm: LlmClient | null;
   },
@@ -124,5 +127,9 @@ export function buildMaintenanceJobs(
           { namespace },
         ),
     },
+    // Only where the domain says what can be due (FL-159).
+    ...(deps.domain.dueList === undefined
+      ? []
+      : [{ name: 'report_late_entities', run: () => reportLateEntities(deps, { namespace }) }]),
   ];
 }

@@ -4,6 +4,7 @@
 // optional field (an absent value is null), and at most 16 union-typed or nullable fields.
 import {
   calendarDayIn,
+  DEFAULT_TIME_ZONE,
   describeValueRule,
   type Domain,
   type LlmClient,
@@ -20,7 +21,10 @@ export type ExtractFactsDeps = Pick<OperationDeps, 'domain' | 'now'> & {
   readonly llm: LlmClient;
   /** The repository the memory is about, the subject of "we" in a text (FL-078). */
   readonly repositoryName?: string;
-  /** The time zone the writer's days are counted in (FL-157). Left out, the input names no day. */
+  /**
+   * The time zone the writer's days are counted in (FL-157). Left out, UTC where the domain has a due list, and
+   * otherwise the input names no day.
+   */
   readonly timeZone?: string;
 };
 
@@ -133,13 +137,14 @@ function toStructuredFact(fact: ExtractedFact): StructuredFactInput {
 }
 
 /**
- * What the input says of the moment: the reference time and, when the server has a time zone, the
- * writer's own day, which in the evening is not always the day in UTC (ADR 0051).
+ * What the input says of the moment: the reference time and, when the server has a time zone or
+ * the domain has things that can be due, the writer's own day, which in the evening is not always the day in UTC (ADR 0051).
  */
-function describeMoment(deps: Pick<ExtractFactsDeps, 'now' | 'timeZone'>): string {
+function describeMoment(deps: Pick<ExtractFactsDeps, 'now' | 'timeZone' | 'domain'>): string {
   const now = deps.now();
-  if (deps.timeZone === undefined) return `Reference time: ${now}`;
-  const { day, weekday } = calendarDayIn(deps.timeZone, now);
+  const timeZone = deps.timeZone ?? (deps.domain.dueList === undefined ? null : DEFAULT_TIME_ZONE);
+  if (timeZone === null) return `Reference time: ${now}`;
+  const { day, weekday } = calendarDayIn(timeZone, now);
   return `Reference time: ${now}\nThe writer's day: ${weekday} ${day}. Count relative dates, such as "tomorrow" or "by Friday", from this day.`;
 }
 

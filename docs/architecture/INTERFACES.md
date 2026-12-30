@@ -746,6 +746,17 @@ export type Domain = {
   readonly extractionInstructions: string;
   /** What applies to a predicate that names no policy of its own, and to every entity merge. */
   readonly correctionPolicy: 'automatic' | 'human_approval';
+  /** Phase 6 (FL-158). Whether two entities of different types are never the same, though their names are equal. */
+  readonly keepsEntityTypesApart?: boolean;
+  /** Phase 6 (FL-159, ADR 0051). What can be due, and when it is finished. Left out, nothing is ever due. */
+  readonly dueList?: {
+    readonly entityType: string;
+    /** Single-valued, with the value rule `calendar_date`. */
+    readonly datePredicate: string;
+    /** Single-valued, with a value rule `one_of` that holds every finished state. */
+    readonly statePredicate: string;
+    readonly finishedStates: readonly string[];
+  };
 };
 
 /** Which policy applies to the facts of a predicate: its own where it names one, the domain's otherwise. */
@@ -753,6 +764,8 @@ export declare function chooseCorrectionPolicy(domain: Domain, predicateName: st
 ```
 
 A predicate's **value rule** is checked by one function, `findValueProblem`, on every write ([ADR 0050](adr/0050-a-predicate-may-say-which-values-it-takes.md)): `recordFacts`, `invalidateFact`, `endFact` and `proposeChange` answer `invalid_input` for a draft that breaks it, and so do `recordStructuredFacts` and `changeFact`; `remember` skips that one fact. `calendar_date` takes a day that exists, written `2026-03-15`; `one_of` takes a value of its list, letter for letter. An entity and a value with a unit break every rule. The extraction instructions say the rule on the predicate's own line. Facts already stored are not checked again.
+
+A domain that **keeps its entity types apart** changes two things: entity resolution uses an entity only when its type is the one mentioned, and the duplicate job never compares two types. `listUnfinishedEntities` reads the **due list** for both the `listDue` use case and the late report of maintenance.
 
 There is one domain at first, software development, defined in `@kronomind/graph-rag`. It moves to its own adapter package in phase 4.
 
@@ -824,6 +837,7 @@ export type FactDraft = { readonly fact: NewFact; readonly newEntities: readonly
 | `recordVerification` | 3 | Records the outcome of verifying a fact |
 | `listStaleFacts` | 3 | Lists facts due for verification |
 | `listOrphanedFacts` | 3 | Lists facts whose source is gone |
+| `listUnfinishedEntities` | 6 | Lists what the domain's due list calls unfinished |
 | `mergeEntities`, `undoEntityMerge` | 3 | Records, or withdraws, that two entities are the same |
 
 ### Phase 1
@@ -1038,6 +1052,24 @@ export declare function listOrphanedFacts(
   input: { readonly namespace: Namespace; readonly limit: number },
 ): Promise<Result<readonly FactWithSources[]>>;
 
+export type UnfinishedEntity = {
+  readonly entity: Entity;
+  /** The last day on which it is on time, or null when no day is known. */
+  readonly dueOn: CalendarDay | null;
+  /** Every fact that is current and touches it. */
+  readonly facts: readonly FactWithSources[];
+};
+
+/**
+ * Phase 6 (FL-159). Every entity of the due list's type that is not in a finished state, soonest
+ * first. One with no state is unfinished; one that no current fact is about is left out; archived
+ * facts count. `invalid_input` for a domain with no due list.
+ */
+export declare function listUnfinishedEntities(
+  deps: Pick<OperationDeps, 'store' | 'domain'>,
+  input: { readonly namespace: Namespace; readonly at: Timestamp },
+): Promise<Result<readonly UnfinishedEntity[]>>;
+
 /** Marks live facts as archived facts, in one commit. Recall leaves them out from FL-073. */
 export declare function archiveFacts(
   deps: Pick<OperationDeps, 'store' | 'now' | 'newId'>,
@@ -1232,6 +1264,22 @@ export declare function getFactHistory(
   input: { readonly namespace: Namespace; readonly factId: FactId },
 ): Promise<Result<{ readonly entries: readonly FactHistoryEntry[] }>>;
 
+/**
+ * Phase 6 (FL-159, ADR 0051). What is unfinished and due up to a day, today when none is given, and
+ * apart from it what has no day. Only for a server with no caller. Makes no LLM call.
+ */
+export declare function listDue(
+  deps: Pick<OperationDeps, 'store' | 'domain' | 'now'> & { readonly timeZone?: string; readonly caller: null },
+  input: { readonly namespace: Namespace; readonly until: CalendarDay | null },
+): Promise<
+  Result<{
+    readonly today: CalendarDay;
+    readonly until: CalendarDay;
+    readonly due: readonly (UnfinishedEntity & { readonly dueOn: CalendarDay; readonly isLate: boolean })[];
+    readonly undated: readonly UnfinishedEntity[];
+  }>
+>;
+
 export type RecalledFact = FactWithSources & {
   /** Rank-fusion result. How well the fact matches the question, not how true it is. */
   readonly score: number;
@@ -1243,7 +1291,7 @@ export type ExplainedAuditEntry = AuditEntry & { readonly explanation: string | 
 export type FactHistoryEntry = FactWithSources & { readonly auditEntries: readonly ExplainedAuditEntry[] };
 ```
 
-- **`remember`** asks the LLM for facts using the domain's entity types and predicates, which the extraction schema lists as closed sets. It resolves each entity by name, preferring an existing entity of any type when exactly one has that name. It then sorts the extracted facts with `findConflictCandidates`: a fact that restates a live one gains the source; a fact that conflicts with a stored fact, or with another fact from the same text, is returned in `skipped`; the rest are recorded. One call to `recordFacts` writes everything but the corrections. From phase 2 (FL-042), with a conflict judge in its dependencies and the correction policy `automatic`, a fact that conflicts with a stored fact goes to the judge: on `succession` the stored fact is ended by `endFact` with the new fact as successor, on `correction` it is invalidated by `invalidateFact` with the new fact as replacement, each in its own commit after the first, with its own source holding the same text and the reason code `judged_ended` or `judged_wrong` ([ADR 0022](adr/0022-remember-commits-each-correction-on-its-own.md)). Purge covers every one of those sources, since they share a content hash. Under the policy `human_approval` (FL-070) the same judgement stores a proposal with `proposeChange` instead, with the text as its source and the reason code `judged_ended` or `judged_wrong`; the stored fact is not changed, and the new fact is returned in `skipped` with the reason `proposal_stored` and the proposal's identifier. A fact judged `unrelated` that still overlaps, a judge that fails, a succession whose moment of change is not after the stored fact's start, and a fact that more than one stored fact would give way to are skipped as in phase 1. A fact whose text gives no date has `validFrom: null`, meaning the start is unknown, so it is returned for any earlier as-of date.
+- **`remember`** asks the LLM for facts using the domain's entity types and predicates, which the extraction schema lists as closed sets. It resolves each entity by name, preferring an existing entity of any type when exactly one has that name, unless the domain keeps its entity types apart. It then sorts the extracted facts with `findConflictCandidates`: a fact that restates a live one gains the source; a fact that conflicts with a stored fact, or with another fact from the same text, is returned in `skipped`; the rest are recorded. One call to `recordFacts` writes everything but the corrections. From phase 2 (FL-042), with a conflict judge in its dependencies and the correction policy `automatic`, a fact that conflicts with a stored fact goes to the judge: on `succession` the stored fact is ended by `endFact` with the new fact as successor, on `correction` it is invalidated by `invalidateFact` with the new fact as replacement, each in its own commit after the first, with its own source holding the same text and the reason code `judged_ended` or `judged_wrong` ([ADR 0022](adr/0022-remember-commits-each-correction-on-its-own.md)). Purge covers every one of those sources, since they share a content hash. Under the policy `human_approval` (FL-070) the same judgement stores a proposal with `proposeChange` instead, with the text as its source and the reason code `judged_ended` or `judged_wrong`; the stored fact is not changed, and the new fact is returned in `skipped` with the reason `proposal_stored` and the proposal's identifier. A fact judged `unrelated` that still overlaps, a judge that fails, a succession whose moment of change is not after the stored fact's start, and a fact that more than one stored fact would give way to are skipped as in phase 1. A fact whose text gives no date has `validFrom: null`, meaning the start is unknown, so it is returned for any earlier as-of date.
 - **`recordStructuredFacts`** applies the same restatement rule, and returns `conflict` instead of skipping.
 - **Secrets are refused.** `remember`, `recordStructuredFacts`, `changeFact` and `giveFeedback` check their text against a fixed list of secret patterns before anything is stored or sent to the LLM, and return `invalid_input` naming the kind of secret, never the secret.
 - **`giveFeedback`** checks the comment against the secret patterns and refuses it with `invalid_input` before anything is stored. Otherwise it calls `recordFeedback` once, with reason code `feedback_given` and the comment, if any, as the content of a source observed now. With a feedback responder among its dependencies (FL-060), it then calls the responder with its own dependencies and the new feedback's identifier, and `followUp` is what the responder did; the composition root passes `actOnFeedback` from `@kronomind/maintenance`. That is a second commit: if it fails, the result is its error and the feedback stays on record. Without a responder, no fact changes and `followUp` is `none`.

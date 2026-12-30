@@ -125,7 +125,7 @@ The agent's own plan and Kronomind's key are separate ([`MCP-TOOLS.md`](../../do
 
 | Command | Does |
 |---|---|
-| `node src/main.ts` | Serves MCP over stdio: the six tools of [`MCP-TOOLS.md`](../../docs/architecture/MCP-TOOLS.md) |
+| `node src/main.ts` | Serves MCP over stdio: the six tools of [`MCP-TOOLS.md`](../../docs/architecture/MCP-TOOLS.md), and `list_due` under `personal_business` |
 | `node src/main.ts maintenance` | Runs the maintenance jobs once, prints one JSON report and exits (FL-048) |
 | `node src/main.ts hook recall` | The prompt hook: reads a host's hook input on standard input and prints the facts that match its prompt as the hook's context (FL-080) |
 | `node src/main.ts purge sources <fact-id>` | Lists the sources behind a fact, without their content (FL-072) |
@@ -201,6 +201,8 @@ The third job, `record_codebase_map` (FL-084), runs after the repair, so that a 
 The fourth job, `find_duplicate_entities` (FL-053), compares the entities of the namespace within each type. Symbols are left out: a symbol is named exactly as the code names it, so two with different names are never the same (FL-084). Two whose names are equal once case, punctuation, spaces and Unicode compatibility forms are set aside, such as `Node.js` and `nodejs`, are merged into the one created earlier. The domain's correction policy decides whether it merges or only reports the pair. A pair whose merge someone undid is not merged again, and a merge refused because the two hold different values is reported with the facts in the way. With an API key it then compares the names of the remaining pairs by embedding similarity, from 0.65, and asks the LLM about each candidate, with up to five facts of each entity: only an answer of "same" merges, and "unsure" is reported. A pair of two types with equal names goes to the LLM directly. At most 20 such calls are made per run. Without a key, the similar pairs are only reported (FL-064).
 
 The fifth job, `archive_unused_facts` (FL-073), archives the current facts that were recorded more than `KRONOMIND_ARCHIVE_AFTER_DAYS` days ago (180 by default) and not recalled within that time, with the reason `unused`. It archives nothing until usage tracking has run for a whole period, so a fact is never taken as unused before its use was counted. Under `human_approval` it only reports them. An archived fact stays live: `recall` leaves it out of a question about now unless `include_archived` is set, and returns it for a dated question.
+
+A sixth job, `report_late_entities` (FL-159), is in the run only under a domain with a due list, such as `personal_business`. It flags each unfinished commitment whose day has passed in `KRONOMIND_TIME_ZONE`, by its identifier with the reason `late: due on <day>`, and changes nothing.
 
 By hand, from `apps/mcp-server`:
 

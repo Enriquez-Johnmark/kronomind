@@ -11,7 +11,7 @@ import { openSqliteMemoryStore } from '@kronomind/storage';
 import { createAnthropicLlmClient, createAnthropicMessageSender, DEFAULT_LLM_MODELS } from '@kronomind/llm';
 import { buildServerDeps } from './build-server-deps.ts';
 import type { Logger } from './create-kronomind-server.ts';
-import { KRONOMIND_TOOLS } from './kronomind-tools.ts';
+import { chooseTools } from './kronomind-tools.ts';
 import { readCommand } from './read-command.ts';
 import { readConfiguration } from './read-configuration.ts';
 import { runHealthcareDemo } from './run-healthcare-demo.ts';
@@ -126,5 +126,5 @@ serveKronomind(
     log,
     caller: null,
   }),
-  KRONOMIND_TOOLS,
+  chooseTools(domain),
 );

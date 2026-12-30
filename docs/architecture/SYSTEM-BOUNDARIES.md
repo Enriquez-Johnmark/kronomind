@@ -58,9 +58,10 @@ Each package exports only what another package needs. Everything else stays priv
 | Time | `toTimestamp`, `parseDateInput`, and the two pure functions every store shares: `matchesTimeFilter`, the time predicate, and `periodsOverlap`, the test behind the single-value rule |
 | Names | `normaliseEntityName`, so that every store matches entity names the same way |
 | Correction policy | `CorrectionPolicy` and `chooseCorrectionPolicy`, which says which policy applies to the facts of a predicate (FL-146, ADR 0046) |
+| Value rules and days, phase 6 | `findValueProblem` and `describeValueRule` (FL-156, ADR 0050); `calendarDayIn`, `isTimeZone`, `isCalendarDate`, `DEFAULT_TIME_ZONE` and `CalendarDay` (FL-157); `listUnfinishedEntities`, with `UnfinishedEntity`, which the use case `listDue` and the late report of `maintenance` share (FL-159, ADR 0051) |
 | Interfaces | `MemoryStore`, `LlmClient`, `Embedder` |
 | Fact operations, phase 1 | `recordFacts`, `invalidateFact`, `endFact`, `findConflictCandidates`, with `OperationDeps`, `ChangeContext`, `NewSource`, `NewEntity`, `NewFact`, `FactDraft` |
-| Fact operations, phase 2 | `reviseValidTime`, with `ReviseValidTimeInput` and `ValidTimeRevision`; `adjustConfidence`, with `AdjustConfidenceInput`; `recordFeedback`, with `RecordFeedbackInput`; `purgeContent`, with `PurgeContentInput`, and `PURGED_MARKER`; since FL-154 `purgeEntity` and `planEntityPurge`, with `PurgeEntityInput`, `PlanEntityPurgeInput` and `EntityPurgePlan`; `findValueProblem` and `describeValueRule` (FL-156); `calendarDayIn`, `isTimeZone`, `isCalendarDate`, `DEFAULT_TIME_ZONE` and `CalendarDay` (FL-157); `createNameFinder`, `textsOfProposal` and `NameMentions`, so that every store finds a name in the same way |
+| Fact operations, phase 2 | `reviseValidTime`, with `ReviseValidTimeInput` and `ValidTimeRevision`; `adjustConfidence`, with `AdjustConfidenceInput`; `recordFeedback`, with `RecordFeedbackInput`; `purgeContent`, with `PurgeContentInput`, and `PURGED_MARKER`; since FL-154 `purgeEntity` and `planEntityPurge`, with `PurgeEntityInput`, `PlanEntityPurgeInput` and `EntityPurgePlan`; `createNameFinder`, `textsOfProposal` and `NameMentions`, so that every store finds a name in the same way |
 | Fact operations, phase 3 | `mergeEntities`, with `MergeEntitiesInput`, `undoEntityMerge`, with `UndoEntityMergeInput`, and `EntityMerge`; `FactUsage`, the usage that `MemoryStore.recordFactUsage` writes |
 | Conflict judge, phase 2 | `ConflictJudge`, `ConflictJudgeInput`, `ConflictVerdict`, `JUDGE_CANDIDATE_LIMIT` |
 | Feedback responder, phase 2 | `FeedbackResponder`, and `FeedbackFollowUp`, what it did (FL-060) |
@@ -87,7 +88,7 @@ Rank fusion and entity resolution are internal.
 
 | Group | Exports |
 |---|---|
-| Domains | `KNOWN_DOMAINS`, the domains both apps can run under, by name (FL-150). `customerSupportDomain` (FL-150). `softwareDevelopmentDomain`, with `EXACT_NAME_ENTITY_TYPES`, `PATH_VALUED_PREDICATES` and `findSymbolNames` (FL-071), and the verification job's `readDependencyVersion` and `describeDependencyVersion` (FL-062), moved from `graph-rag` in FL-124 and its review; `healthcareDomain`, for a proof on invented data only (FL-091) |
+| Domains | `KNOWN_DOMAINS`, the domains both apps can run under, by name (FL-150). `customerSupportDomain` (FL-150). `personalBusinessDomain` (FL-158). `softwareDevelopmentDomain`, with `EXACT_NAME_ENTITY_TYPES`, `PATH_VALUED_PREDICATES` and `findSymbolNames` (FL-071), and the verification job's `readDependencyVersion` and `describeDependencyVersion` (FL-062), moved from `graph-rag` in FL-124 and its review; `healthcareDomain`, for a proof on invented data only (FL-091) |
 | Code base map | `recordCodebaseMap`, with `CodebaseReader`, `CodebaseMapCounts` and `MAP_FILE_SIZE_LIMIT`, and `readDeclarations`, `isMappedSourcePath` and `Declaration` (FL-084), moved from `graph-rag` in FL-124 because they record the software development domain's `defined_in` facts |
 | FHIR import | `importFhirResources`, with `ImportFhirResourcesInput`, `FhirImportEntry` and `FhirImportOutcome` (FL-092) |
 

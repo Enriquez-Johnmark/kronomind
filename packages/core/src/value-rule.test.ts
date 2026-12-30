@@ -67,3 +67,23 @@ describe('findValueProblem', () => {
     expect(withRule({ kind: 'number' })).toBe(false);
   });
 });
+
+describe('the due list of a domain', () => {
+  const dueList = {
+    entityType: 'repository',
+    datePredicate: 'due_on',
+    statePredicate: 'has_status',
+    finishedStates: ['done'],
+  };
+  const accepts = (changes: object) =>
+    DomainSchema.safeParse({ ...DOMAIN, dueList: { ...dueList, ...changes } }).success;
+
+  it('names an entity type of the domain, a predicate that takes a day and one that takes each finished state', () => {
+    expect(accepts({})).toBe(true);
+    expect(accepts({ entityType: 'ghost' })).toBe(false);
+    expect(accepts({ datePredicate: 'said' })).toBe(false);
+    expect(accepts({ datePredicate: 'has_status' })).toBe(false);
+    expect(accepts({ statePredicate: 'said' })).toBe(false);
+    expect(accepts({ finishedStates: ['done', 'completed'] })).toBe(false);
+  });
+});

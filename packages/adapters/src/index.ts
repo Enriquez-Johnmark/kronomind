@@ -1,4 +1,5 @@
 export { customerSupportDomain } from './customer-support-domain.ts';
+export { personalBusinessDomain } from './personal-business-domain.ts';
 export { KNOWN_DOMAINS } from './known-domains.ts';
 export { healthcareDomain } from './healthcare-domain.ts';
 export type {

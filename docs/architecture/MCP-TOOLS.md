@@ -22,7 +22,7 @@ Configuration, read from environment variables by the composition root:
 | `KRONOMIND_ARCHIVE_AFTER_DAYS` | How many days a fact must go unrecalled before the maintenance command archives it (FL-073). A placeholder until Q-57 is answered. The tools do not read it | `180` |
 | `KRONOMIND_REPO` | The git repository that the maintenance command verifies facts against (FL-050). The tools do not read it | The working directory |
 | `KRONOMIND_TIME_ZONE` | The name of the time zone the owner's days are counted in, such as `Europe/Berlin` (FL-157, [ADR 0051](adr/0051-a-domain-declares-what-is-due.md)). `remember` tells the model the owner's day, so that "tomorrow" written late in the evening is the right day. An unknown name stops the server. It does not change what a calendar date means in `as_of` or `valid_from`: still 00:00 UTC of that day | none, and days are counted in UTC |
-| `KRONOMIND_DOMAIN` | The domain the tools and commands run under: `software_development`, `healthcare` for the proof on invented data only (FL-091, [ADR 0026](adr/0026-healthcare-proof-before-phase-4.md)), or `customer_support`, also shown on invented data only (FL-150). Any other name stops the server with the list of known ones. The `import fhir <file>` command runs only under `healthcare` (FL-092) | `software_development` |
+| `KRONOMIND_DOMAIN` | The domain the tools and commands run under: `software_development`, `healthcare` for the proof on invented data only (FL-091, [ADR 0026](adr/0026-healthcare-proof-before-phase-4.md)), `customer_support`, also shown on invented data only (FL-150), or `personal_business`, one person's people, companies, commitments and deals, on invented data only and not ready for real notes (FL-158). Any other name stops the server with the list of known ones. The `import fhir <file>` command runs only under `healthcare` (FL-092) | `software_development` |
 
 `KRONOMIND_NAMESPACE` has no default. The server refuses to start without it and says why: the default database is one file per user, so a shared default namespace would mix the memory of every repository that user works in.
 
@@ -41,14 +41,14 @@ So a user with a subscription and no API key can use everything except `remember
 
 | Tool | Needs a key of Kronomind's own |
 |---|---|
-| `recall`, `record_fact`, `invalidate_fact`, `get_fact_history`, `give_feedback` | No |
+| `recall`, `record_fact`, `invalidate_fact`, `get_fact_history`, `give_feedback`, `list_due` | No |
 | `remember` | Yes, `ANTHROPIC_API_KEY` |
 
 Extraction through another provider's key, such as OpenAI's, is not planned for phase 1. The LLM sits behind an interface, so a second provider can be added when someone needs it.
 
 ## Tools
 
-Six tools, in this order: the five of phase 1 and `give_feedback`, added in phase 2 as [ADR 0016](adr/0016-mcp-stdio-server-with-five-tools.md) provides. Every input field has a description in its schema. Every tool declares an output schema and returns the same JSON both as `structuredContent` and as text.
+Six tools, in this order: the five of phase 1 and `give_feedback`, added in phase 2 as [ADR 0016](adr/0016-mcp-stdio-server-with-five-tools.md) provides. A server whose domain declares a due list offers a seventh, `list_due` ([ADR 0051](adr/0051-a-domain-declares-what-is-due.md)); of the domains, only `personal_business` does. Every input field has a description in its schema. Every tool declares an output schema and returns the same JSON both as `structuredContent` and as text.
 
 | Tool | Does | Calls an LLM | Read-only |
 |---|---|---|---|
@@ -58,6 +58,7 @@ Six tools, in this order: the five of phase 1 and `give_feedback`, added in phas
 | `invalidate_fact` | Says a fact is wrong or no longer true | No | No |
 | `get_fact_history` | Shows how a fact changed and why | No | Yes |
 | `give_feedback` | Records that a fact was found right, wrong or out of date | No | No |
+| `list_due`, only where the domain has a due list | Lists what is unfinished and due, and what is late | No | Yes |
 
 `recall` is first because it is the tool an agent should reach for most.
 
@@ -234,6 +235,18 @@ Output: `{ feedback_id, follow_up }`, where `follow_up` is one of `confidence_ra
 
 The handler calls `giveFeedback` with the configured namespace and the trigger `agent`. The feedback row changes no fact; what follows from it is a second commit, with the trigger `feedback`. Feedback is accepted for a fact that is no longer live, because a fact recalled with a past `known_at` can be one. Nothing is deleted: a retraction or an end keeps the fact on record, so the annotations say the tool is not destructive. Its description tells the agent to use `invalidate_fact` instead when it knows what replaced the fact or when it stopped being true.
 
+### `list_due`
+
+Use case: `listDue`. Phase 6 (FL-159). Offered only by a server whose domain declares a due list.
+
+| Input | Type | Required | Meaning |
+|---|---|---|---|
+| `until` | calendar date | No | The last day to include. Left out: today, so what is due today and what is late |
+
+Output: `{ today, until, due, undated }`. `today` is the day in `KRONOMIND_TIME_ZONE`, or in UTC. `due` is a list of `{ name, due_on, is_late, facts }`, soonest first, and `undated` a list of `{ name, facts }` for what is unfinished with no day; each fact is a `RecalledFact` without `score`. Every unfinished thing is returned, however many there are, where `recall` ranks and leaves some out. Under `personal_business` it lists commitments: the writer's, those made to the writer, and any the notes say others made to each other; the facts say whose each is.
+
+A thing is late from the day after its day. One that is done or cancelled is in neither list, and one whose state nobody gave is unfinished. A full timestamp is refused with `invalid_input`: something is due on a day.
+
 ## Secrets
 
 `remember`, `record_fact`, `invalidate_fact` and `give_feedback` refuse input that contains a recognisable secret, such as an API key or a private key block. The check is a fixed list of patterns and runs before anything is stored or sent to the LLM. The result is `invalid_input`, and the message names the kind of secret found without repeating it. A pattern list cannot catch every secret; content that slips through is removed with a purge, which is phase 2. See [ADR 0019](adr/0019-writes-containing-a-secret-are-refused.md).
@@ -244,7 +257,7 @@ A failure the agent can act on is returned as a normal tool result with `isError
 
 | Code | When | Tools |
 |---|---|---|
-| `invalid_input` | A field fails its schema, a date is malformed, or an entity type or predicate is not in the domain | All |
+| `invalid_input` | A field fails its schema, a date is malformed, a value breaks its predicate's value rule, or an entity type or predicate is not in the domain | All |
 | `not_found` | `fact_id` does not exist in the namespace | `invalidate_fact`, `get_fact_history`, `give_feedback` |
 | `already_invalidated` | The fact is no longer live. The message gives the identifier of the fact that superseded it, if there is one | `invalidate_fact` |
 | `already_exists` | An entity with that name and type, or a row with that identifier, was created by another process between the lookup and the commit. Calling the tool again succeeds | `remember`, `record_fact`, `invalidate_fact` |
@@ -268,6 +281,7 @@ Input that fails the tool's own schema is rejected by the SDK before the handler
 | `invalidate_fact` | false | false | false | false |
 | `get_fact_history` | true | | | false |
 | `give_feedback` | false | false | false | false |
+| `list_due` | true | | | false |
 
 `remember` is open-world because it sends the text to the LLM provider.
 

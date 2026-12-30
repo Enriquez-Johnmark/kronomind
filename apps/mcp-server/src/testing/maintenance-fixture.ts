@@ -10,6 +10,7 @@ import { softwareDevelopmentDomain } from '@kronomind/adapters';
 import {
   createFakeEmbedder,
   createTestDeps,
+  DEFAULT_TIME_ZONE,
   type Domain,
   type MemoryStore,
   recordFacts,
@@ -190,6 +191,7 @@ export function runOn(
       namespace: NAMESPACE,
       repository: createGitRepositoryReader(repositoryDirectory),
       archiveAfterDays: 180,
+      timeZone: DEFAULT_TIME_ZONE,
       // No key: the LLM rung leaves a fact it would ask about inconclusive.
       llm: null,
     }),

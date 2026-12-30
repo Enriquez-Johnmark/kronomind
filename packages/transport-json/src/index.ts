@@ -9,6 +9,7 @@ export {
   GiveFeedbackOutputSchema,
   toGiveFeedbackOutput,
 } from './to-give-feedback-output.ts';
+export { ListDueOutputSchema, toListDueOutput } from './to-list-due-output.ts';
 export { RecallOutputSchema, toRecallOutput } from './to-recall-output.ts';
 export { RecordedFactOutputSchema, toRecordedFactOutput } from './to-recorded-fact-output.ts';
 export { REMEMBER_TEXT_LIMIT, RememberOutputSchema, toRememberOutput } from './to-remember-output.ts';

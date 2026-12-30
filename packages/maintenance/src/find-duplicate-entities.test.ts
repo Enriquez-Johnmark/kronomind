@@ -13,7 +13,7 @@ import {
   withPredicatePolicy,
 } from '@kronomind/core';
 import { describe, expect, it } from 'vitest';
-import { findDuplicateEntities, NAME_STAGE } from './find-duplicate-entities.ts';
+import { type DuplicateStage, findDuplicateEntities, NAME_STAGE } from './find-duplicate-entities.ts';
 
 const NAMESPACE = 'repo:shop-api';
 
@@ -120,6 +120,23 @@ describe('findDuplicateEntities', () => {
 
     expect(result.ok && result.value.examined).toBe(0);
     expect(await merges(store)).toEqual([]);
+  });
+
+  it('offers a pair of two types with equal names to a stage that takes it, unless the domain keeps its types apart', async () => {
+    const examinedUnder = async (domain: Domain) => {
+      const store = createInMemoryStore();
+      await createEntities(store, [
+        { id: 'e-tool', name: 'Vitest', type: 'dependency', day: '2026-01-10' },
+        { id: 'e-repo', name: 'vitest', type: 'repository', day: '2026-02-01' },
+      ]);
+      const alwaysSame: DuplicateStage = { name: 'any', crossType: true, decide: async () => ok('same') };
+      const deps = { ...createTestDeps({ now: '2026-03-01', store, domain }), stages: [alwaysSame] };
+      const result = await findDuplicateEntities(deps, { namespace: NAMESPACE });
+      return [result.ok && result.value.examined, (await merges(store)).length];
+    };
+
+    expect(await examinedUnder(TEST_DOMAIN)).toEqual([1, 1]);
+    expect(await examinedUnder({ ...TEST_DOMAIN, keepsEntityTypesApart: true })).toEqual([0, 0]);
   });
 
   it('proposes the merge under human_approval, merges nothing, and proposes the pair only once', async () => {

@@ -6,14 +6,14 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { toTimestamp } from '@kronomind/core';
+import { DEFAULT_TIME_ZONE, toTimestamp } from '@kronomind/core';
 import { runMaintenance } from '@kronomind/maintenance';
 import { openPostgresMemoryStore, openSqliteMemoryStore } from '@kronomind/storage';
 import { chooseCommandDatabase } from './choose-command-database.ts';
 import { createAnthropicLlmClient, createAnthropicMessageSender, DEFAULT_LLM_MODELS } from '@kronomind/llm';
 import { buildServerDeps } from './build-server-deps.ts';
 import type { Logger } from './create-kronomind-server.ts';
-import { KRONOMIND_TOOLS } from './kronomind-tools.ts';
+import { chooseTools } from './kronomind-tools.ts';
 import { createFileSourceAnchorer } from './anchor-file-source.ts';
 import { createGitRepositoryReader } from './create-git-repository-reader.ts';
 import { createLocalEmbedder } from '@kronomind/embedder';
@@ -110,6 +110,7 @@ if (command.kind === 'maintenance') {
       newId: () => randomUUID(),
       repository: createGitRepositoryReader(repositoryDirectory),
       archiveAfterDays,
+      timeZone: timeZone ?? DEFAULT_TIME_ZONE,
       // With no key the LLM rung is skipped, and the facts it would ask about stay inconclusive.
       llm: anthropicApiKey === null ? null : llm,
     }),
@@ -173,5 +174,5 @@ serveKronomind(
     caller: null,
     ...(timeZone === null ? {} : { timeZone }),
   }),
-  KRONOMIND_TOOLS,
+  chooseTools(domain),
 );

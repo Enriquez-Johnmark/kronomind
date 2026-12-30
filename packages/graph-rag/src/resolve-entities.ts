@@ -1,4 +1,5 @@
 import {
+  type Domain,
   type EntityId,
   type Namespace,
   type NewEntity,
@@ -23,11 +24,12 @@ type Candidate = { readonly id: EntityId; readonly type: string };
 /**
  * Chooses among the entities that share a name. The only one is used whatever its type, so
  * that one thing extracted under two types does not become two entities. Among several, the
- * one of the mentioned type is used. Returns null when a new entity is needed.
+ * one of the mentioned type is used. A domain that keeps its entity types apart uses only the one of
+ * the mentioned type (FL-158). Returns null when a new entity is needed.
  */
-function chooseEntity(candidates: readonly Candidate[], type: string): EntityId | null {
+function chooseEntity(domain: Domain, candidates: readonly Candidate[], type: string): EntityId | null {
   const [only] = candidates;
-  if (candidates.length === 1 && only !== undefined) return only.id;
+  if (domain.keepsEntityTypesApart !== true && candidates.length === 1 && only !== undefined) return only.id;
   return candidates.find((candidate) => candidate.type === type)?.id ?? null;
 }
 
@@ -38,7 +40,7 @@ function chooseEntity(candidates: readonly Candidate[], type: string): EntityId 
  * creates the planned entities in its commit.
  */
 export async function resolveEntities(
-  deps: Pick<OperationDeps, 'store' | 'newId'>,
+  deps: Pick<OperationDeps, 'store' | 'newId' | 'domain'>,
   input: { readonly namespace: Namespace; readonly mentions: readonly EntityMention[] },
 ): Promise<Result<ResolvedEntities>> {
   const entityIds: EntityId[] = [];
@@ -55,7 +57,7 @@ export async function resolveEntities(
     if (!found.ok) return found;
     const nameKey = normaliseEntityName(mention.name);
     const plannedWithName = planned.get(nameKey) ?? [];
-    const existing = chooseEntity([...found.value, ...plannedWithName], mention.type);
+    const existing = chooseEntity(deps.domain, [...found.value, ...plannedWithName], mention.type);
     if (existing !== null) {
       entityIds.push(existing);
       continue;

@@ -39,3 +39,4 @@ export type {
   VerifyAnchoredFactsDeps,
 } from './verify-anchored-facts.ts';
 export { CONFIDENCE_STEP, VERIFICATION_INTERVAL_MS, verifyAnchoredFacts } from './verify-anchored-facts.ts';
+export { reportLateEntities } from './report-late-entities.ts';
