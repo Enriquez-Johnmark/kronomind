@@ -34,5 +34,5 @@ The mirror's statements in [other-industries.md](other-industries.md), R1 and R2
 
 ## Not read
 
-- Articles 4, 5, 9, 12, 18, 21 and 30, and the household exemption (Q-61 for some of them).
+- Articles 4, 12, 18 and 21. Articles 5, 9 and 30 and the household exemption are in [personal-notes-and-gdpr.md](personal-notes-and-gdpr.md).
 - The EDPB's guidelines, beyond what [other-industries.md](other-industries.md), R3, already cites.
