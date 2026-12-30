@@ -19,6 +19,8 @@ describe('chooseCommandDatabase', () => {
       { kind: 'list_reads', callerId: null, factId: null, readFrom: null, readUntil: null, limit: 50 },
       { kind: 'list_proposals' },
       { kind: 'list_annotations', factId: 'f-1' },
+      { kind: 'list_sources', factId: 'f-1' },
+      { kind: 'purge', sourceId: 's-1', reason: 'erasure_requested' },
     ];
 
     const chosen = commands.map((command) => chooseCommandDatabase(command, POSTGRES));
@@ -41,12 +43,11 @@ describe('chooseCommandDatabase', () => {
     });
   });
 
-  it('refuses a Postgres database for the MCP server, its hooks, maintenance, purge and the import, which run on SQLite only', () => {
+  it('refuses a Postgres database for the MCP server, its hooks, maintenance and the import, which run on SQLite only', () => {
     const commands: Command[] = [
       { kind: 'serve' },
       { kind: 'recall_hook' },
       { kind: 'maintenance' },
-      { kind: 'purge', sourceId: 's-1', reason: 'erasure_requested' },
       { kind: 'import_fhir', path: 'records.json', labelSystem: null },
     ];
 

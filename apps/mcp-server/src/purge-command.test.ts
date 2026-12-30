@@ -3,11 +3,17 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type ChangeSet, createInMemoryStore, parseDateInput } from '@kronomind/core';
-import { openSqliteMemoryStore } from '@kronomind/storage';
+import { type ChangeSet, createInMemoryStore, type MemoryStore, parseDateInput } from '@kronomind/core';
+import {
+  createThrowawayPostgresDatabase,
+  openPostgresMemoryStore,
+  openSqliteMemoryStore,
+  type ThrowawayPostgresDatabase,
+} from '@kronomind/storage';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createLocalEmbedder } from '@kronomind/embedder';
+import { POSTGRES_TEST_URL } from '../evals/open-throwaway-postgres-store.ts';
 import { KRONOMIND_TOOLS } from './kronomind-tools.ts';
 import { connectInProcess, UNREACHABLE_LLM } from './testing/connect-in-process.ts';
 import { startServerProcess } from './testing/server-process.ts';
@@ -16,8 +22,10 @@ const MAIN = join(import.meta.dirname, 'main.ts');
 const NAMESPACE = 'repo:shop-api';
 const MARKER = 'ZEBRA7731';
 const directories: string[] = [];
+const databases: ThrowawayPostgresDatabase[] = [];
 
-afterEach(() => {
+afterEach(async () => {
+  for (const database of databases.splice(0)) await database.drop();
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
 });
 
@@ -41,6 +49,13 @@ async function createDatabase(): Promise<{ directory: string; path: string }> {
     embeddingDimensions: embedder.dimensions,
   });
   if (!opened.ok) throw new Error(opened.error.message);
+  await recordDeployKey(opened.value, embedder.dimensions);
+  await opened.value.close();
+  return { directory, path };
+}
+
+/** Records the fact about the deploy key, with the source it came from. */
+async function recordDeployKey(store: MemoryStore, dimensions: number): Promise<void> {
   const at = day('2026-01-10');
   const changeSet: ChangeSet = {
     namespace: NAMESPACE,
@@ -90,15 +105,13 @@ async function createDatabase(): Promise<{ directory: string; path: string }> {
           purgedAt: null,
         },
         sourceIds: ['s-key'],
-        embedding: new Float32Array(embedder.dimensions).fill(0.01),
+        embedding: new Float32Array(dimensions).fill(0.01),
         singleValued: true,
       },
     ],
   };
-  const committed = await opened.value.commit(changeSet);
+  const committed = await store.commit(changeSet);
   if (!committed.ok) throw new Error(committed.error.message);
-  await opened.value.close();
-  return { directory, path };
 }
 
 async function run(
@@ -210,4 +223,80 @@ describe('the purge command', () => {
 
     expect(tools.map((tool) => tool.name).filter((name) => name.includes('purge'))).toEqual([]);
   });
+});
+
+// FL-149, ADR 0047. Each test has a Postgres database of its own.
+describe.skipIf(POSTGRES_TEST_URL === null)('the purge command on Postgres', () => {
+  async function createPostgresDatabase() {
+    if (POSTGRES_TEST_URL === null) throw new Error('No Postgres database is given for the tests.');
+    const directory = mkdtempSync(join(tmpdir(), 'kronomind-purge-'));
+    directories.push(directory);
+    const database = await createThrowawayPostgresDatabase(POSTGRES_TEST_URL);
+    databases.push(database);
+    const embedder = createLocalEmbedder({ cacheDirectory: join(directory, 'models'), allowDownload: false });
+    const opened = await openPostgresMemoryStore({
+      connectionString: database.connectionString,
+      embeddingModel: embedder.model,
+      embeddingDimensions: embedder.dimensions,
+    });
+    if (!opened.ok) throw new Error(opened.error.message);
+    await recordDeployKey(opened.value, embedder.dimensions);
+    await opened.value.close();
+    await database.query('ANALYZE');
+    const runOnPostgres = async (args: readonly string[]) => {
+      const started = startServerProcess(
+        MAIN,
+        {
+          KRONOMIND_NAMESPACE: NAMESPACE,
+          KRONOMIND_POSTGRES_URL: database.connectionString,
+          PGUSER: process.env.PGUSER ?? '',
+          PGPASSWORD: process.env.PGPASSWORD ?? '',
+        },
+        directory,
+        args,
+      );
+      started.close();
+      return started.finished;
+    };
+    return { database, run: runOnPostgres };
+  }
+
+  it('lists the sources of a fact, purges one, and clears its text from every file of the database', async () => {
+    const { database, run: runOnPostgres } = await createPostgresDatabase();
+
+    const listed = await runOnPostgres(['purge', 'sources', 'f-key']);
+    const purged = await runOnPostgres(['purge', 'source', 's-key', '--reason', 'erasure_requested']);
+
+    expect([listed.code, listed.standardOutput]).toEqual([
+      0,
+      's-key\tagent_note\tnotes/deploy.md\t2026-01-10T00:00:00.000Z\n',
+    ]);
+    expect(purged.code).toBe(0);
+    expect(purged.standardOutput).toContain('Purged facts: f-key');
+    expect(purged.standardOutput).toContain('The purged text is in no table of the database');
+    expect(purged.standardOutput).toContain('write-ahead log');
+    expect(await database.findInFiles(MARKER)).toEqual([]);
+    for (const output of [listed, purged]) {
+      const said = `${output.standardOutput}${output.standardError}`;
+      expect(said).not.toContain(MARKER);
+      expect(said).not.toContain(new URL(database.connectionString).pathname.slice(1));
+    }
+  }, 60_000);
+
+  it('exits with 1 when a table could not be cleared, and finishes when the same purge is run again', async () => {
+    const { database, run: runOnPostgres } = await createPostgresDatabase();
+    const purge = ['purge', 'source', 's-key', '--reason', 'erasure_requested'];
+    const reader = await database.holdSnapshot();
+
+    const whileReading = await runOnPostgres(purge);
+    await reader.release();
+    const afterwards = await runOnPostgres(purge);
+
+    expect(whileReading.code).toBe(1);
+    expect(whileReading.standardOutput).toContain('Purged facts: f-key');
+    expect(whileReading.standardOutput).toContain('fact: another transaction still keeps old rows');
+    expect(whileReading.standardOutput).toContain('run the same purge again');
+    expect(afterwards.code).toBe(0);
+    expect(await database.findInFiles(MARKER)).toEqual([]);
+  }, 60_000);
 });

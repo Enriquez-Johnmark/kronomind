@@ -146,7 +146,7 @@ if (command.kind !== 'serve') {
       namespace,
       now: () => toTimestamp(new Date()),
       newId: () => randomUUID(),
-      databasePath,
+      purgedDatabase: where.kind === 'postgres' ? where : { kind: 'sqlite', path: databasePath },
       write: (line) => process.stdout.write(`${line}\n`),
     },
     command,

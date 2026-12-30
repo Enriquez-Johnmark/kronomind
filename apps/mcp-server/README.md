@@ -129,7 +129,7 @@ The agent's own plan and Kronomind's key are separate ([`MCP-TOOLS.md`](../../do
 | `node src/main.ts maintenance` | Runs the maintenance jobs once, prints one JSON report and exits (FL-048) |
 | `node src/main.ts hook recall` | The prompt hook: reads a host's hook input on standard input and prints the facts that match its prompt as the hook's context (FL-080) |
 | `node src/main.ts purge sources <fact-id>` | Lists the sources behind a fact, without their content (FL-072) |
-| `node src/main.ts purge source <source-id> --reason secret_stored` | Purges one source ([ADR 0012](../../docs/architecture/adr/0012-purge-is-the-one-exception.md)) |
+| `node src/main.ts purge source <source-id> --reason secret_stored\|erasure_requested` | Purges one source ([ADR 0012](../../docs/architecture/adr/0012-purge-is-the-one-exception.md)), then clears its old text from the database's files. See "Purging a source of an API on Postgres" below |
 | `node src/main.ts proposals list` | Lists the pending proposals, oldest first (FL-070) |
 | `node src/main.ts proposals approve <proposal-id>` | Makes the proposed change, as a person |
 | `node src/main.ts proposals reject <proposal-id>` | Rejects the proposal; no fact changes |
@@ -141,6 +141,18 @@ The agent's own plan and Kronomind's key are separate ([`MCP-TOOLS.md`](../../do
 | `node src/main.ts reads list [--caller <caller-id>] [--fact <fact-id>] [--since <date>] [--until <date>] [--limit <n>]` | Lists the read log of the HTTP API, newest first, one tab-separated line per read: when, the caller or `-` for a refused request, the kind, the outcome, and the facts returned. The period is half-open; the limit is 100 unless given (FL-109) |
 | `node src/main.ts annotations add <fact-id> --kind <kind> --file <file>` and `annotations list <fact-id>` | Adds an annotation to a fact, with the text of the file and the trigger `person`, or lists a fact's annotations, one tab-separated line each: when, the kind, the identifier and the text. The kinds are `amendment_request`, `amendment_denial`, `statement_of_disagreement` and `rebuttal`, in that order on a fact; one out of order exits with 1 (FL-116, ADR 0036) |
 | `node src/main.ts demo healthcare` | Runs the healthcare demo on invented records, in a temporary database it removes afterwards (FL-094) |
+
+## Purging a source of an API on Postgres
+
+With `KRONOMIND_POSTGRES_URL` set, as for the API, both `purge` commands work on its database (FL-149, [ADR 0047](../../docs/architecture/adr/0047-a-purge-on-postgres-rewrites-the-tables-it-touched.md)):
+
+```sh
+KRONOMIND_POSTGRES_URL=postgres://db.example/kronomind KRONOMIND_NAMESPACE=support:invented node apps/mcp-server/src/main.ts purge source <source-id> --reason erasure_requested
+```
+
+- **It rewrites four tables and the planner's statistics.** Each table is locked while it is rewritten, so the API waits, and the server needs free disk space for a second copy of the largest one. Run it as the role that owns the database.
+- **It exits with 1 when a table may still hold the text**, names the table and says what to do: another transaction still keeps old rows after 5 seconds, the table stayed locked for 30 seconds, or the role may not vacuum it. The purge itself is done. Running the same purge again clears what is left.
+- **It names what it cannot reach**: the write-ahead log, its archives, standbys, backups, the server's log, entity names, and what was sent to the LLM provider. Kronomind makes no claim that a purge satisfies any law (Q-64).
 
 ## Importing FHIR records, on invented data only
 

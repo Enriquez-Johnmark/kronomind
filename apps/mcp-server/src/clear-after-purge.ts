@@ -1,0 +1,65 @@
+import { clearFreedPages, clearPurgedPostgresRows, type UnfinishedTable } from '@kronomind/storage';
+
+/** Where the memory a command purged is: a SQLite file, or a schema of a Postgres database. */
+export type PurgedDatabase =
+  | { readonly kind: 'sqlite'; readonly path: string }
+  | { readonly kind: 'postgres'; readonly connectionString: string; readonly schema: string };
+
+/** What each unfinished table is said to wait for, and what the person can do about it. */
+const WHAT_TO_DO: Record<UnfinishedTable['reason'], string> = {
+  old_rows_kept: 'another transaction still keeps old rows. End it, or wait for it.',
+  locked: 'another transaction kept the table locked. End it, or wait for it.',
+  not_permitted: 'this role may not vacuum it. Use the role that owns the database.',
+  not_confirmed: 'the server did not say that its old rows are gone. Vacuum it by hand with VACUUM (FULL).',
+};
+
+/** ADR 0047, "What a purge on Postgres does not remove". */
+const NOT_REACHED =
+  "Not reached, and for you to see to: the write-ahead log until it is overwritten, its archives, standbys, backups, and the server's log. Entity names and what was sent to the LLM provider also stay (ADR 0047).";
+
+/**
+ * Clears what a purge leaves in the database's files (ADR 0012 for SQLite, ADR 0047 for Postgres)
+ * and says what a person should know. Run it once the store is closed. The exit code is 1 when a
+ * table of a Postgres database may still hold purged text, or when the clearing failed.
+ */
+export async function clearAfterPurge(
+  database: PurgedDatabase,
+): Promise<{ readonly exitCode: number; readonly lines: readonly string[] }> {
+  if (database.kind === 'sqlite') {
+    const cleared = clearFreedPages(database.path);
+    if (!cleared.ok) return { exitCode: 1, lines: [`${cleared.error.code}: ${cleared.error.message}`] };
+    return {
+      exitCode: 0,
+      lines: [
+        cleared.value.checkpointComplete
+          ? 'Freed pages cleared.'
+          : 'Freed pages cleared in the file, but another connection is reading, so the write-ahead log still holds old pages. Run the purge again when the server is stopped.',
+      ],
+    };
+  }
+  const cleared = await clearPurgedPostgresRows(database);
+  if (!cleared.ok) {
+    return {
+      exitCode: 1,
+      lines: [
+        `${cleared.error.code}: ${cleared.error.message}`,
+        "The purge is done, but its old text may still be in the database's files. To clear them, run the same purge again.",
+      ],
+    };
+  }
+  const { unfinished } = cleared.value;
+  if (unfinished.length === 0) {
+    return {
+      exitCode: 0,
+      lines: ['The purged text is in no table of the database, nor in its statistics.', NOT_REACHED],
+    };
+  }
+  return {
+    exitCode: 1,
+    lines: [
+      'The purge is done, but its old text may still be in the files of these tables:',
+      ...unfinished.map(({ table, reason }) => `  ${table}: ${WHAT_TO_DO[reason]}`),
+      'Then run the same purge again to clear them.',
+    ],
+  };
+}

@@ -8,8 +8,8 @@ export type CommandDatabase =
 
 /**
  * The commands a person runs for the HTTP API, which may run on Postgres as the API does (FL-129):
- * its callers, its read log, its proposals and its annotations. Without them, an API on Postgres
- * would have no way to get a caller.
+ * its callers, its read log, its proposals, its annotations and purge (FL-149). Without them, an
+ * API on Postgres would have no way to get a caller, or to have a text removed.
  */
 const COMMANDS_OF_THE_API: ReadonlySet<Command['kind']> = new Set([
   'add_caller',
@@ -23,12 +23,14 @@ const COMMANDS_OF_THE_API: ReadonlySet<Command['kind']> = new Set([
   'reject_proposal',
   'add_annotation',
   'list_annotations',
+  'list_sources',
+  'purge',
 ]);
 
 /**
  * Chooses the database a command opens. `KRONOMIND_POSTGRES_URL`, with `KRONOMIND_POSTGRES_SCHEMA`,
  * names the API's Postgres database; only the commands of the API may use it. The MCP server, its
- * hooks, maintenance, purge and the import run on SQLite only (ADR 0039), and are refused it.
+ * hooks, maintenance and the import run on SQLite only (ADR 0039), and are refused it.
  */
 export function chooseCommandDatabase(
   command: Command,
@@ -39,7 +41,7 @@ export function chooseCommandDatabase(
   if (!COMMANDS_OF_THE_API.has(command.kind)) {
     return err(
       'invalid_input',
-      'KRONOMIND_POSTGRES_URL is for the HTTP API and its callers, reads, proposals and annotations commands. The MCP server, its hooks, maintenance, purge and the import run on SQLite: unset it.',
+      'KRONOMIND_POSTGRES_URL is for the HTTP API and its callers, reads, proposals, annotations and purge commands. The MCP server, its hooks, maintenance and the import run on SQLite: unset it.',
     );
   }
   return ok({

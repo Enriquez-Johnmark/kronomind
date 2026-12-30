@@ -8,13 +8,13 @@ import {
   type Result,
   type Source,
 } from '@kronomind/core';
-import { clearFreedPages } from '@kronomind/storage';
+import { clearAfterPurge, type PurgedDatabase } from './clear-after-purge.ts';
 import type { Command } from './read-command.ts';
 
 export type PurgeCommandDeps = Pick<OperationDeps, 'store' | 'now' | 'newId'> & {
   readonly namespace: Namespace;
-  /** The database file, for clearing freed pages after a purge. */
-  readonly databasePath: string;
+  /** The database the store is on, whose files are cleared after a purge. */
+  readonly purgedDatabase: PurgedDatabase;
   /** Writes one line for the person running the command. */
   readonly write: (line: string) => void;
 };
@@ -66,8 +66,8 @@ function describeSource(source: Source): string {
 
 /**
  * Runs a purge command and returns the exit code. It prints identifiers, kinds, locators and
- * times, and never content. After a purge it closes the store and clears freed pages, and
- * says whether the write-ahead log could be truncated.
+ * times, and never content. After a purge it closes the store, clears what the purge left in
+ * the database's files, and says whether that finished.
  */
 export async function runPurgeCommand(
   deps: PurgeCommandDeps,
@@ -110,15 +110,7 @@ export async function runPurgeCommand(
   deps.write(`Purged sources: ${purged.value.purgedSourceIds.join(', ')}`);
   deps.write(`Purged facts: ${purged.value.purgedFactIds.join(', ') || 'none'}`);
   await deps.store.close();
-  const cleared = clearFreedPages(deps.databasePath);
-  if (!cleared.ok) {
-    deps.write(`${cleared.error.code}: ${cleared.error.message}`);
-    return 1;
-  }
-  deps.write(
-    cleared.value.checkpointComplete
-      ? 'Freed pages cleared.'
-      : 'Freed pages cleared in the file, but another connection is reading, so the write-ahead log still holds old pages. Run the purge again when the server is stopped.',
-  );
-  return 0;
+  const cleared = await clearAfterPurge(deps.purgedDatabase);
+  for (const line of cleared.lines) deps.write(line);
+  return cleared.exitCode;
 }
