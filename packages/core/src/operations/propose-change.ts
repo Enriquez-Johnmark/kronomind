@@ -3,6 +3,7 @@ import type { FactId } from '../fact.ts';
 import type { OperationDeps } from '../operation-deps.ts';
 import { findNewFactProblem, type ProposedChange } from '../proposed-change.ts';
 import { err, ok, type Result } from '../result.ts';
+import { findValueProblem } from '../value-rule.ts';
 import { buildSource } from './build-source.ts';
 import type { ChangeContext, FactDraft, NewSource } from './operation-inputs.ts';
 import { readLiveFact } from './read-live-fact.ts';
@@ -29,6 +30,10 @@ export async function proposeChange(
   const { namespace, storedFactId, supersession } = input;
   const problem = findNewFactProblem(input);
   if (problem !== null) return err('invalid_input', problem);
+  // A replacement no approval could record is refused now, as a person could only reject it.
+  const given = input.newFact?.fact;
+  const valueProblem = given ? findValueProblem(deps.domain, given.predicate, given.object) : null;
+  if (valueProblem !== null) return err('invalid_input', valueProblem);
   const found = await readLiveFact(deps, { namespace, factId: storedFactId });
   if (!found.ok) return found;
   const { validFrom } = found.value.fact;

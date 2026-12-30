@@ -1,5 +1,13 @@
 import { join } from 'node:path';
-import { type Domain, err, type Namespace, NamespaceSchema, ok, type Result } from '@kronomind/core';
+import {
+  type Domain,
+  err,
+  isTimeZone,
+  type Namespace,
+  NamespaceSchema,
+  ok,
+  type Result,
+} from '@kronomind/core';
 import { z } from 'zod';
 import { KNOWN_DOMAINS } from '@kronomind/adapters';
 
@@ -17,6 +25,8 @@ export type ServerConfiguration = {
   readonly repositoryDirectory: string;
   /** How many days a fact must go unrecalled before maintenance archives it. */
   readonly archiveAfterDays: number;
+  /** The time zone the owner's days are counted in, or null when none is set (FL-157, ADR 0051). */
+  readonly timeZone: string | null;
 };
 
 /** The default archiving period: a placeholder until Q-57 is answered. */
@@ -31,6 +41,7 @@ const EnvironmentSchema = z.object({
   KRONOMIND_DOMAIN: optionalText,
   ANTHROPIC_API_KEY: optionalText,
   KRONOMIND_REPO: optionalText,
+  KRONOMIND_TIME_ZONE: optionalText,
   KRONOMIND_ARCHIVE_AFTER_DAYS: z.preprocess(
     (value) => (value === '' || value === undefined ? undefined : Number(value)),
     z.number().int().positive().optional(),
@@ -42,7 +53,7 @@ const EnvironmentSchema = z.object({
  * defaults to `~/.kronomind/kronomind.db`; `KRONOMIND_NAMESPACE` is required; `ANTHROPIC_API_KEY`
  * is optional; `KRONOMIND_REPO` defaults to the working directory; `KRONOMIND_ARCHIVE_AFTER_DAYS`
  * defaults to 180; `KRONOMIND_DOMAIN` names one of the known domains and defaults to software
- * development. Pure: the caller passes the
+ * development; `KRONOMIND_TIME_ZONE` is the name of a time zone, and none by default. Pure: the caller passes the
  * environment and the two directories.
  */
 export function readConfiguration(
@@ -57,6 +68,7 @@ export function readConfiguration(
     KRONOMIND_DOMAIN,
     ANTHROPIC_API_KEY,
     KRONOMIND_REPO,
+    KRONOMIND_TIME_ZONE,
     KRONOMIND_ARCHIVE_AFTER_DAYS,
   } = parsed.data;
 
@@ -87,6 +99,13 @@ export function readConfiguration(
     );
   }
 
+  if (KRONOMIND_TIME_ZONE !== undefined && !isTimeZone(KRONOMIND_TIME_ZONE)) {
+    return err(
+      'invalid_input',
+      `KRONOMIND_TIME_ZONE "${KRONOMIND_TIME_ZONE}" is not a time zone this computer knows. Give a name such as Europe/Berlin or America/New_York.`,
+    );
+  }
+
   const kronomindDirectory = join(directories.homeDirectory, '.kronomind');
   return ok({
     databasePath: KRONOMIND_DB ?? join(kronomindDirectory, 'kronomind.db'),
@@ -96,5 +115,6 @@ export function readConfiguration(
     modelCacheDirectory: join(kronomindDirectory, 'models'),
     repositoryDirectory: KRONOMIND_REPO ?? directories.workingDirectory,
     archiveAfterDays: KRONOMIND_ARCHIVE_AFTER_DAYS ?? DEFAULT_ARCHIVE_AFTER_DAYS,
+    timeZone: KRONOMIND_TIME_ZONE ?? null,
   });
 }

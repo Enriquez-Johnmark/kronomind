@@ -4,6 +4,7 @@ import { type Entity, type Fact, FactSchema, type Namespace, type SourceId } fro
 import type { OperationDeps } from '../operation-deps.ts';
 import { err, ok, type Result } from '../result.ts';
 import type { Timestamp } from '../timestamp.ts';
+import { findValueProblem } from '../value-rule.ts';
 import type { FactDraft } from './operation-inputs.ts';
 
 /** A fact ready to be recorded: validated, with its vector and its predicate's cardinality. */
@@ -85,6 +86,8 @@ export async function prepareFactDrafts(
       const reasons = parsed.error.issues.map((issue) => issue.message).join(' ');
       return err('invalid_input', `The fact "${draft.fact.statement}" is not valid. ${reasons}`);
     }
+    const valueProblem = findValueProblem(deps.domain, draft.fact.predicate, draft.fact.object);
+    if (valueProblem !== null) return err('invalid_input', valueProblem);
     facts.push(parsed.data);
   }
   if (facts.length === 0) return ok({ facts: [], newEntities: [] });

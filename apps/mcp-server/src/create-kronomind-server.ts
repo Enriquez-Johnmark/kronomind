@@ -25,6 +25,8 @@ export type ServerDeps = {
   readonly llm: LlmClient;
   /** Used only by `remember`: the repository the memory is about, the subject of "we" (FL-078). */
   readonly repositoryName?: string;
+  /** The time zone the owner's days are counted in (FL-157). Left out, none is set. */
+  readonly timeZone?: string;
   /** Used only by `remember`, to decide whether a stored fact gives way to a new one (FL-042). */
   readonly judge?: ConflictJudge;
   /** Used only by `giveFeedback`, to act on feedback once it is recorded (FL-060). */

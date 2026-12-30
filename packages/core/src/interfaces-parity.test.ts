@@ -326,6 +326,9 @@ type RefPredicateDefinition = {
   readonly description: string;
   readonly cardinality: 'single' | 'multi';
   readonly correctionPolicy?: 'automatic' | 'human_approval';
+  readonly valueRule?:
+    | { readonly kind: 'calendar_date' }
+    | { readonly kind: 'one_of'; readonly values: readonly string[] };
 };
 
 type RefDomain = {

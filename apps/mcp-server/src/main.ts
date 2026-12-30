@@ -56,6 +56,7 @@ const {
   anthropicApiKey,
   repositoryDirectory,
   archiveAfterDays,
+  timeZone,
 } = configuration.value;
 
 const database = chooseCommandDatabase(command, process.env);
@@ -170,6 +171,7 @@ serveKronomind(
     newId: () => randomUUID(),
     log,
     caller: null,
+    ...(timeZone === null ? {} : { timeZone }),
   }),
   KRONOMIND_TOOLS,
 );

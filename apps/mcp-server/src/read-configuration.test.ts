@@ -35,6 +35,21 @@ describe('readConfiguration', () => {
     expect(refused.ok ? null : refused.error.code).toBe('invalid_input');
   });
 
+  it('takes the time zone given in KRONOMIND_TIME_ZONE, and refuses a name that is not one', () => {
+    const read = (timeZone: string) =>
+      readConfiguration(
+        { KRONOMIND_NAMESPACE: 'invented:notes', KRONOMIND_TIME_ZONE: timeZone },
+        { homeDirectory: HOME, workingDirectory: WORKING },
+      );
+    const given = read('America/New_York');
+    const refused = read('New York');
+
+    expect(given.ok && given.value.timeZone).toBe('America/New_York');
+    expect(refused.ok ? '' : `${refused.error.code}: ${refused.error.message}`).toContain(
+      'invalid_input: KRONOMIND_TIME_ZONE "New York" is not a time zone',
+    );
+  });
+
   it('verifies against the working directory when KRONOMIND_REPO is not set', () => {
     const configuration = readConfiguration(
       { KRONOMIND_NAMESPACE: 'repo:shop-api', KRONOMIND_REPO: '' },
@@ -65,6 +80,7 @@ describe('readConfiguration', () => {
         modelCacheDirectory: join(HOME, '.kronomind', 'models'),
         repositoryDirectory: '/repos/shop-api',
         archiveAfterDays: 180,
+        timeZone: null,
       },
     });
   });

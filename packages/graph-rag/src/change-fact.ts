@@ -8,6 +8,7 @@ import {
   type FactId,
   type FactObject,
   type FactWithSources,
+  findValueProblem,
   invalidateFact,
   type Namespace,
   type NewSource,
@@ -58,7 +59,7 @@ function findInputProblem(domain: Domain, input: ChangeFactInput): string | null
   if (unknownType !== undefined) {
     return `The entity type "${unknownType}" is not in the ${domain.name} domain. Use one of: ${domain.entityTypes.join(', ')}.`;
   }
-  return null;
+  return findValueProblem(domain, replacement.predicate, replacement.object);
 }
 
 /** The text of the input that would be stored: the explanation and every name and value of the replacement. */

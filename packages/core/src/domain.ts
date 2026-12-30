@@ -4,6 +4,16 @@ import { z } from 'zod';
 export const CorrectionPolicySchema = z.enum(['automatic', 'human_approval']);
 export type CorrectionPolicy = z.infer<typeof CorrectionPolicySchema>;
 
+/** Which objects a predicate's facts may have (ADR 0050): a day that exists, or a value of a fixed list. */
+const ValueRuleSchema = z
+  .discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('calendar_date') }).readonly(),
+    z
+      .strictObject({ kind: z.literal('one_of'), values: z.array(z.string().min(1)).min(1).readonly() })
+      .readonly(),
+  ])
+  .readonly();
+
 /** One named relationship a fact can assert, and whether a subject can hold one value of it at a time. */
 export const PredicateDefinitionSchema = z
   .strictObject({
@@ -13,6 +23,8 @@ export const PredicateDefinitionSchema = z
     cardinality: z.enum(['single', 'multi']),
     /** The correction policy of this predicate's facts, where it is not the domain's (ADR 0046). */
     correctionPolicy: CorrectionPolicySchema.exactOptional(),
+    /** What the object must be. Left out, any object is accepted. */
+    valueRule: ValueRuleSchema.exactOptional(),
   })
   .readonly();
 export type PredicateDefinition = z.infer<typeof PredicateDefinitionSchema>;

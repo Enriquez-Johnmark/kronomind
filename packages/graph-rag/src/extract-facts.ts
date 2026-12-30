@@ -3,6 +3,8 @@
 // docs/research/technical/llm-anthropic.md, section 3: no recursion, every object closed, no
 // optional field (an absent value is null), and at most 16 union-typed or nullable fields.
 import {
+  calendarDayIn,
+  describeValueRule,
   type Domain,
   type LlmClient,
   type OperationDeps,
@@ -18,6 +20,8 @@ export type ExtractFactsDeps = Pick<OperationDeps, 'domain' | 'now'> & {
   readonly llm: LlmClient;
   /** The repository the memory is about, the subject of "we" in a text (FL-078). */
   readonly repositoryName?: string;
+  /** The time zone the writer's days are counted in (FL-157). Left out, the input names no day. */
+  readonly timeZone?: string;
 };
 
 /** One of a closed set of names. The domain's lists are never empty for predicates in use. */
@@ -83,7 +87,11 @@ Rules:
 export function buildExtractionInstructions(domain: Domain, repositoryName?: string): string {
   const predicates = domain.predicates.map(
     (predicate) =>
-      `- ${predicate.name} (${predicate.cardinality === 'single' ? 'one value at a time' : 'several values at once'}): ${predicate.description}`,
+      `- ${predicate.name} (${predicate.cardinality === 'single' ? 'one value at a time' : 'several values at once'}): ${predicate.description}${
+        predicate.valueRule === undefined
+          ? ''
+          : ` The object is a value: ${describeValueRule(predicate.valueRule)}.`
+      }`,
   );
   // Part of the stable instructions, not of the input, so that one server's calls share a cache.
   const repository =
@@ -125,8 +133,20 @@ function toStructuredFact(fact: ExtractedFact): StructuredFactInput {
 }
 
 /**
+ * What the input says of the moment: the reference time and, when the server has a time zone, the
+ * writer's own day, which in the evening is not always the day in UTC (ADR 0051).
+ */
+function describeMoment(deps: Pick<ExtractFactsDeps, 'now' | 'timeZone'>): string {
+  const now = deps.now();
+  if (deps.timeZone === undefined) return `Reference time: ${now}`;
+  const { day, weekday } = calendarDayIn(deps.timeZone, now);
+  return `Reference time: ${now}\nThe writer's day: ${weekday} ${day}. Count relative dates, such as "tomorrow" or "by Friday", from this day.`;
+}
+
+/**
  * Extracts the facts a text states, with one LLM call, in the shape `recordStructuredFacts`
- * takes. The reference time for relative dates is `now`, sent in the input with the text.
+ * takes. The reference time for relative dates is `now`, sent in the input with the text, and with
+ * the writer's day when there is a time zone.
  * A response outside the schema, or a failed call, is `llm_failed`.
  */
 export async function extractFacts(
@@ -136,7 +156,7 @@ export async function extractFacts(
   const extracted = await deps.llm.generateObject({
     task: 'extraction',
     instructions: buildExtractionInstructions(deps.domain, deps.repositoryName),
-    input: `Reference time: ${deps.now()}\n\nText:\n${text}`,
+    input: `${describeMoment(deps)}\n\nText:\n${text}`,
     schema: buildExtractionSchema(deps.domain),
   });
   if (!extracted.ok) return extracted;

@@ -370,3 +370,56 @@ describe('the extraction instructions', () => {
     expect(buildExtractionInstructions(REPOSITORY_DOMAIN, 'shop-api').replace(without, '')).not.toBe('');
   });
 });
+
+describe('the day a text was written', () => {
+  const inputWith = async (timeZone?: string) => {
+    const { llm, requests } = scripted([{ facts: [] }]);
+    const extracted = await extractFacts(
+      {
+        llm,
+        domain: REPOSITORY_DOMAIN,
+        now: () => at('2027-01-08T04:30:00.000Z'),
+        ...(timeZone === undefined ? {} : { timeZone }),
+      },
+      'I will send it tomorrow.',
+    );
+    if (!extracted.ok) throw new Error(extracted.error.message);
+    return requests[0]?.input;
+  };
+
+  it('is the day where the writer is, with its name, when the server has a time zone', async () => {
+    expect(await inputWith('America/New_York')).toBe(
+      `Reference time: 2027-01-08T04:30:00.000Z
+The writer's day: Thursday 2027-01-07. Count relative dates, such as "tomorrow" or "by Friday", from this day.
+
+Text:
+I will send it tomorrow.`,
+    );
+  });
+
+  it('is left out, and the input is as it was before, when the server has none', async () => {
+    expect(await inputWith()).toBe(
+      'Reference time: 2027-01-08T04:30:00.000Z\n\nText:\nI will send it tomorrow.',
+    );
+  });
+});
+
+describe('the value rule of a predicate in the instructions', () => {
+  it('is said on the line of its predicate, and changes no other line', () => {
+    const [first, ...others] = REPOSITORY_DOMAIN.predicates;
+    if (first === undefined) throw new Error('The domain has predicates.');
+    const withRule = (valueRule: Domain['predicates'][number]['valueRule'] & object) =>
+      buildExtractionInstructions({ ...REPOSITORY_DOMAIN, predicates: [{ ...first, valueRule }, ...others] });
+    const line =
+      '- uses_test_framework (one value at a time): A repository runs its tests with a dependency.';
+    const without = buildExtractionInstructions(REPOSITORY_DOMAIN);
+
+    expect(without).toContain(`${line}\n`);
+    expect(withRule({ kind: 'calendar_date' })).toBe(
+      without.replace(line, `${line} The object is a value: a calendar date written as 2026-03-15.`),
+    );
+    expect(withRule({ kind: 'one_of', values: ['open', 'done'] })).toBe(
+      without.replace(line, `${line} The object is a value: one of these values: open, done.`),
+    );
+  });
+});

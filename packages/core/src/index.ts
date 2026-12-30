@@ -8,7 +8,9 @@ export const corePackageName = '@kronomind/core';
 export type { ErrorCode, KronomindError, Failure, Result, Success } from './result.ts';
 export { ERROR_CODES, err, ok } from './result.ts';
 export type { Timestamp } from './timestamp.ts';
-export { parseDateInput, TimestampSchema, toTimestamp } from './timestamp.ts';
+export { isCalendarDate, parseDateInput, TimestampSchema, toTimestamp } from './timestamp.ts';
+export type { CalendarDay } from './calendar-day.ts';
+export { calendarDayIn, DEFAULT_TIME_ZONE, isTimeZone } from './calendar-day.ts';
 export type { AuditAction, AuditEntry, Operation, ReasonCode, Trigger } from './audit.ts';
 export {
   AuditActionSchema,
@@ -23,6 +25,7 @@ export { ChangeSchema, ChangeSetSchema, CommitReceiptSchema } from './change-set
 export type { CorrectionPolicy, Domain, PredicateDefinition } from './domain.ts';
 export { DomainSchema, PredicateDefinitionSchema } from './domain.ts';
 export { chooseCorrectionPolicy } from './choose-correction-policy.ts';
+export { describeValueRule, findValueProblem } from './value-rule.ts';
 export type { Embedder } from './embedder.ts';
 export type { EntityMerge } from './entity-merge.ts';
 export { EntityMergeSchema } from './entity-merge.ts';

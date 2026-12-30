@@ -1,11 +1,13 @@
 import {
   chooseCorrectionPolicy,
   type ConflictJudge,
+  type Domain,
   endFact,
   err,
   type FactDraft,
   type FactId,
   type FactWithSources,
+  findValueProblem,
   invalidateFact,
   type LlmClient,
   proposeChange,
@@ -25,6 +27,7 @@ import { type PlannedFact, planFacts } from './plan-facts.ts';
 import { type RememberedFact, readRememberedFacts } from './read-remembered-facts.ts';
 import { type ConflictResolution, resolveConflict } from './resolve-conflict.ts';
 import type { SourceInput } from './source-input.ts';
+import type { StructuredFactInput } from './structured-fact-input.ts';
 
 export type RememberDeps = OperationDeps & {
   readonly llm: LlmClient;
@@ -32,6 +35,8 @@ export type RememberDeps = OperationDeps & {
   readonly judge?: ConflictJudge;
   /** The repository the memory is about, the subject of "we" in a text (FL-078). */
   readonly repositoryName?: string;
+  /** The time zone the writer's days are counted in (FL-157). */
+  readonly timeZone?: string;
 };
 
 export type RememberInput = {
@@ -44,8 +49,15 @@ export type RememberInput = {
 /** An extracted fact that was not recorded. */
 export type SkippedFact = {
   readonly statement: string;
-  /** `proposal_stored` (FL-070): under `human_approval`, a proposal waits for a person to decide. */
-  readonly reason: 'conflicts_with_stored_fact' | 'conflicts_within_text' | 'proposal_stored';
+  /**
+   * `proposal_stored` (FL-070): under `human_approval`, a proposal waits for a person to decide.
+   * `value_not_accepted` (FL-156): the object breaks the predicate's value rule.
+   */
+  readonly reason:
+    | 'conflicts_with_stored_fact'
+    | 'conflicts_within_text'
+    | 'proposal_stored'
+    | 'value_not_accepted';
   readonly conflictingFactIds: readonly FactId[];
   /** The proposal stored in its place, for `proposal_stored`; otherwise null. */
   readonly proposalId: string | null;
@@ -72,6 +84,24 @@ function listCheckedFields(input: RememberInput): CheckedField[] {
   if (input.source.locator !== null) fields.push({ name: 'source.locator', value: input.source.locator });
   if (input.source.version !== null) fields.push({ name: 'source.version', value: input.source.version });
   return fields;
+}
+
+/** Parts the facts whose object their predicate's value rule accepts from those it refuses (ADR 0050). */
+function splitByValueRule(
+  domain: Domain,
+  facts: readonly StructuredFactInput[],
+): { readonly accepted: readonly StructuredFactInput[]; readonly refused: readonly SkippedFact[] } {
+  const isRefused = (fact: StructuredFactInput) =>
+    findValueProblem(domain, fact.predicate, fact.object) !== null;
+  return {
+    accepted: facts.filter((fact) => !isRefused(fact)),
+    refused: facts.filter(isRefused).map((fact) => ({
+      statement: fact.statement,
+      reason: 'value_not_accepted',
+      conflictingFactIds: [],
+      proposalId: null,
+    })),
+  };
 }
 
 /** Keeps the first of the facts that the text states more than once. */
@@ -262,7 +292,7 @@ async function proposeSupersession(
  * the single-value rule, with a stored fact or with another fact from the same text, is not
  * recorded and is returned in `skipped`, unless a judge decides a stored fact gives way: then
  * the stored fact is ended or invalidated, in a commit of its own, with the new fact in its
- * place (FL-042, ADR 0022). Refuses text that contains a secret before the LLM call. Makes no
+ * place (FL-042, ADR 0022). A fact whose object its predicate does not take is skipped too. Refuses text that contains a secret before the LLM call. Makes no
  * commit when nothing is recorded, restated or superseded. For a caller, it records the read of
  * the facts it answers with, as a recording does (FL-114), when it succeeds.
  */
@@ -287,9 +317,10 @@ async function rememberText(deps: RememberDeps, input: RememberInput): Promise<R
 
   const extracted = await extractFacts(deps, input.text);
   if (!extracted.ok) return extracted;
-  if (extracted.value.length === 0) return ok({ facts: [], skipped: [] });
+  const { accepted, refused } = splitByValueRule(deps.domain, extracted.value);
+  if (accepted.length === 0) return ok({ facts: [], skipped: refused });
 
-  const planned = await planFacts(deps, { namespace: input.namespace, facts: extracted.value });
+  const planned = await planFacts(deps, { namespace: input.namespace, facts: accepted });
   if (!planned.ok) return planned;
   const sortedAgainstMemory: Sorted[] = [];
   for (const fact of dropRepeats(planned.value)) {
@@ -298,7 +329,10 @@ async function rememberText(deps: RememberDeps, input: RememberInput): Promise<R
     sortedAgainstMemory.push(sorted.value);
   }
   const sorted = skipConflictsWithinText(sortedAgainstMemory);
-  const skipped = sorted.flatMap((entry) => (entry.kind === 'skipped' ? [entry.skipped] : []));
+  const skipped = [
+    ...refused,
+    ...sorted.flatMap((entry) => (entry.kind === 'skipped' ? [entry.skipped] : [])),
+  ];
   const newFacts = sorted.flatMap((entry) => (entry.kind === 'new' ? [entry.planned.draft] : []));
   const restatedFactIds = [
     ...new Set(sorted.flatMap((entry) => (entry.kind === 'restates' ? [entry.factId] : []))),

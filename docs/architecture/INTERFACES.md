@@ -733,6 +733,10 @@ export type PredicateDefinition = {
   readonly cardinality: 'single' | 'multi';
   /** Phase 6 (FL-146, ADR 0046). The correction policy of this predicate's facts, where it is not the domain's. */
   readonly correctionPolicy?: 'automatic' | 'human_approval';
+  /** Phase 6 (FL-156, ADR 0050). What the object must be. Left out, any object is accepted. */
+  readonly valueRule?:
+    | { readonly kind: 'calendar_date' }
+    | { readonly kind: 'one_of'; readonly values: readonly string[] };
 };
 
 export type Domain = {
@@ -747,6 +751,8 @@ export type Domain = {
 /** Which policy applies to the facts of a predicate: its own where it names one, the domain's otherwise. */
 export declare function chooseCorrectionPolicy(domain: Domain, predicateName: string): 'automatic' | 'human_approval';
 ```
+
+A predicate's **value rule** is checked by one function, `findValueProblem`, on every write ([ADR 0050](adr/0050-a-predicate-may-say-which-values-it-takes.md)): `recordFacts`, `invalidateFact`, `endFact` and `proposeChange` answer `invalid_input` for a draft that breaks it, and so do `recordStructuredFacts` and `changeFact`; `remember` skips that one fact. `calendar_date` takes a day that exists, written `2026-03-15`; `one_of` takes a value of its list, letter for letter. An entity and a value with a unit break every rule. The extraction instructions say the rule on the predicate's own line. Facts already stored are not checked again.
 
 There is one domain at first, software development, defined in `@kronomind/graph-rag`. It moves to its own adapter package in phase 4.
 
@@ -1111,6 +1117,8 @@ export type RememberDeps = OperationDeps & {
   readonly judge?: ConflictJudge;
   /** FL-078. The repository the memory is about; the extraction reads "we" and "this repository" as it. */
   readonly repositoryName?: string;
+  /** FL-157. The time zone the writer's days are counted in; the extraction input then names the writer's day. */
+  readonly timeZone?: string;
 };
 
 /** Where new information came from, as a caller gives it. */
@@ -1139,7 +1147,12 @@ export type RememberedFact = FactWithSources & {
 /** An extracted fact that was not recorded. */
 export type SkippedFact = {
   readonly statement: string;
-  readonly reason: 'conflicts_with_stored_fact' | 'conflicts_within_text' | 'proposal_stored';
+  /** `value_not_accepted` (FL-156): the object breaks the predicate's value rule. */
+  readonly reason:
+    | 'conflicts_with_stored_fact'
+    | 'conflicts_within_text'
+    | 'proposal_stored'
+    | 'value_not_accepted';
   readonly conflictingFactIds: readonly FactId[];
   /** Phase 2 (FL-070). The proposal stored in its place, for `proposal_stored`; otherwise null. */
   readonly proposalId: string | null;

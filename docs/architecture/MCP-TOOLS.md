@@ -21,6 +21,7 @@ Configuration, read from environment variables by the composition root:
 | `ANTHROPIC_API_KEY` | Key for extraction. Needed only by `remember` | none |
 | `KRONOMIND_ARCHIVE_AFTER_DAYS` | How many days a fact must go unrecalled before the maintenance command archives it (FL-073). A placeholder until Q-57 is answered. The tools do not read it | `180` |
 | `KRONOMIND_REPO` | The git repository that the maintenance command verifies facts against (FL-050). The tools do not read it | The working directory |
+| `KRONOMIND_TIME_ZONE` | The name of the time zone the owner's days are counted in, such as `Europe/Berlin` (FL-157, [ADR 0051](adr/0051-a-domain-declares-what-is-due.md)). `remember` tells the model the owner's day, so that "tomorrow" written late in the evening is the right day. An unknown name stops the server. It does not change what a calendar date means in `as_of` or `valid_from`: still 00:00 UTC of that day | none, and days are counted in UTC |
 | `KRONOMIND_DOMAIN` | The domain the tools and commands run under: `software_development`, `healthcare` for the proof on invented data only (FL-091, [ADR 0026](adr/0026-healthcare-proof-before-phase-4.md)), or `customer_support`, also shown on invented data only (FL-150). Any other name stops the server with the list of known ones. The `import fhir <file>` command runs only under `healthcare` (FL-092) | `software_development` |
 
 `KRONOMIND_NAMESPACE` has no default. The server refuses to start without it and says why: the default database is one file per user, so a shared default namespace would mix the memory of every repository that user works in.
@@ -144,7 +145,7 @@ type RecordedFact = {
 
 type SkippedFact = {
   statement: string;
-  reason: 'conflicts_with_stored_fact' | 'conflicts_within_text' | 'proposal_stored';
+  reason: 'conflicts_with_stored_fact' | 'conflicts_within_text' | 'proposal_stored' | 'value_not_accepted';
   conflicting_fact_ids: string[];
   /** Phase 2 (FL-070). The proposal stored in its place under human_approval, or null. */
   proposal_id: string | null;
@@ -154,6 +155,7 @@ type SkippedFact = {
 In phase 1 `remember` does not judge conflicts. It applies two deterministic rules to each extracted fact.
 
 - **Restatement.** A fact with the same subject, predicate and object as a live fact is not recorded again. The new source is attached to the existing fact, which is returned with `outcome: "restated"`.
+- **Value rule.** Where a domain says which values a predicate takes, a fact with any other object is returned in `skipped` with `reason: "value_not_accepted"`, and the rest of the text is recorded ([ADR 0050](adr/0050-a-predicate-may-say-which-values-it-takes.md)). `record_fact` and `invalidate_fact` answer `invalid_input` instead, and say what is accepted. Of the domains, only `personal_business` has such rules.
 - **Single-value rule.** For a single-valued predicate, a fact whose valid period overlaps that of a live fact with a different object is not recorded. It is returned in `skipped` with `reason: "conflicts_with_stored_fact"` and the identifiers of the facts in the way. Two facts from the same text that would overlap each other are both skipped, with `reason: "conflicts_within_text"` and an empty `conflicting_fact_ids`, because neither has an identifier.
 
 The agent then decides, and calls `invalidate_fact` with a replacement if the stored fact should give way. Phase 2 replaces the second rule with conflict detection and the correction policy of the stored fact's predicate.

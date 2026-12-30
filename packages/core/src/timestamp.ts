@@ -22,6 +22,11 @@ function isTimestamp(text: string): text is Timestamp {
   return !Number.isNaN(moment.getTime()) && moment.toISOString() === text;
 }
 
+/** Whether a text is a calendar date, written YYYY-MM-DD, that names a day that exists. */
+export function isCalendarDate(text: string): boolean {
+  return CALENDAR_DATE_FORM.test(text) && isTimestamp(`${text}T00:00:00.000Z`);
+}
+
 /** The schema of a stored timestamp. Accepts the full form only. */
 export const TimestampSchema = z.custom<Timestamp>(
   (value) => typeof value === 'string' && isTimestamp(value),

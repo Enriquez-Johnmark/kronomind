@@ -11,7 +11,12 @@ export const RememberOutputSchema = z.object({
   skipped: z.array(
     z.object({
       statement: z.string(),
-      reason: z.enum(['conflicts_with_stored_fact', 'conflicts_within_text', 'proposal_stored']),
+      reason: z.enum([
+        'conflicts_with_stored_fact',
+        'conflicts_within_text',
+        'proposal_stored',
+        'value_not_accepted',
+      ]),
       conflicting_fact_ids: z.array(z.string()),
       /** The proposal stored in its place under human_approval (FL-070), or null. */
       proposal_id: z.string().nullable(),
